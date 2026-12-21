@@ -70,6 +70,7 @@ String receiptText(ReceiptData r, {bool copy = false, int width = 32}) {
   b.writeln(line);
   for (final p in r.payments) {
     b.writeln(row(paymentLabels[p.method] ?? p.method, amount(p.method == 'cash' ? p.tenderedCents : p.amountCents)));
+    if (p.reference.isNotEmpty) b.writeln('  ${p.reference}');
     if (p.changeCents > 0) b.writeln(row('Change', amount(p.changeCents)));
   }
   b.writeln(line);

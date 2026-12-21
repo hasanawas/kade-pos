@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../data/models.dart';
 import '../state/app_state.dart';
 import 'common.dart';
+import 'payment_picker.dart';
 
 /// Take payment for the bill on screen. Pops with the saved Sale.
 class PayScreen extends StatefulWidget {
@@ -14,9 +15,9 @@ class PayScreen extends StatefulWidget {
 
 class _PayScreenState extends State<PayScreen> {
   final payments = <PaymentInput>[];
-  String method = 'cash';
+  var choice = PaymentChoice();
+  String get method => choice.method;
   final amountCtl = TextEditingController();
-  final refCtl = TextEditingController();
   String? error;
   bool busy = false;
   int balance = 0;
@@ -48,7 +49,7 @@ class _PayScreenState extends State<PayScreen> {
     final paid = payments.fold(0, (s, p) => s + p.amountCents);
     final remaining = (total - paid).clamp(0, total);
     final typed = amountCtl.text.trim().isEmpty ? remaining : toCents(amountCtl.text);
-    final methods = ['cash', 'card', 'qr', 'bank', if (f.credit) 'credit'];
+    final methods = [...payMethods, if (f.credit) 'credit'];
     final quick = <int>{remaining, for (final n in [50000, 100000, 500000]) if (n > remaining) n}.take(4).toList();
 
     Future<void> addPayment(int cents) async {
@@ -61,24 +62,20 @@ class _PayScreenState extends State<PayScreen> {
           return setState(() => error = '${customer!.name} would owe ${app.money(balance + cents)}, above the limit of ${app.money(customer!.creditLimitCents)}');
         }
       }
-      payments.add(PaymentInput(method, cents, reference: refCtl.text.trim()));
+      payments.add(PaymentInput(method, cents, reference: choice.reference));
       amountCtl.clear();
-      refCtl.clear();
-      setState(() {});
+      setState(() => choice = PaymentChoice(method == 'credit' ? 'cash' : method));
       if (payments.fold(0, (s, p) => s + p.amountCents) >= total) await finish();
     }
 
     return Scaffold(
       appBar: AppBar(title: Text('Pay ${app.money(total)}')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final m in methods)
-            ChoiceChip(label: Text(paymentLabels[m]!), selected: method == m, onSelected: (_) => setState(() => method = m)),
-        ]),
+        PaymentPicker(key: ObjectKey(choice), value: choice, methods: methods, onChanged: () => setState(() {})),
         const SizedBox(height: 16),
         if (payments.isNotEmpty) ...[
           for (final p in payments)
-            ListTile(dense: true, title: Text(paymentLabels[p.method]!), subtitle: p.reference.isEmpty ? null : Text('#${p.reference}'), trailing: Text(amount(p.amountCents))),
+            ListTile(dense: true, title: Text(paymentLabels[p.method]!), subtitle: p.reference.isEmpty ? null : Text(p.reference), trailing: Text(amount(p.amountCents))),
           ListTile(dense: true, title: const Text('Still to pay', style: TextStyle(fontWeight: FontWeight.bold)), trailing: Text(amount(remaining), style: const TextStyle(fontWeight: FontWeight.bold))),
           const Divider(),
         ],
@@ -97,10 +94,6 @@ class _PayScreenState extends State<PayScreen> {
           Wrap(spacing: 8, children: [
             for (var i = 0; i < quick.length; i++) ActionChip(label: Text(i == 0 ? 'Exact' : amount(quick[i])), onPressed: () => addPayment(quick[i])),
           ]),
-        ],
-        if (method == 'card' || method == 'qr' || method == 'bank') ...[
-          const SizedBox(height: 12),
-          TextField(controller: refCtl, decoration: const InputDecoration(labelText: 'Reference (optional)', hintText: 'Approval code on the slip')),
         ],
         if (method == 'credit' && customer != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text('${customer!.name} owes ${app.money(balance)} now.')),
         const SizedBox(height: 16),

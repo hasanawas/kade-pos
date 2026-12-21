@@ -81,6 +81,8 @@ void main() {
     final app = await boot(t, BusinessType.restaurant, pin: true);
     await snap('01-login');
     await enterPin(t, '0000');
+    await t.tap(find.text('Sell'));
+    await settle(t);
     expect(find.text('Takeaway'), findsWidgets);
 
     await t.tap(find.textContaining('Tables'));
@@ -111,6 +113,10 @@ void main() {
   testWidgets('grocery: search, weighed item, cash with change', (t) async {
     // No PIN lock: the app opens straight on the till.
     final app = await boot(t, BusinessType.grocery);
+    expect(find.text("Today's sales"), findsOneWidget);
+    await snap('00-home');
+    await t.tap(find.text('Sell'));
+    await settle(t);
     await t.enterText(find.byType(TextField).first, 'samba');
     await settle(t);
     await t.tap(find.text('Samba rice'));
@@ -141,9 +147,13 @@ void main() {
     await t.tap(find.text('New sale'));
     await settle(t);
 
-    await t.tap(find.text('Reports'));
+    await t.tap(find.text('Accounts').last);
     await settle(t, 20);
-    await snap('08-reports');
+    expect(find.text('Money in and out'), findsOneWidget);
+    await snap('08-accounts');
+    await t.tap(find.text('Owed'));
+    await settle(t, 20);
+    await snap('08a-owed');
     await t.tap(find.text('More'));
     await settle(t);
     await t.tap(find.text('Settings'));
@@ -155,11 +165,12 @@ void main() {
 
   testWidgets('first run: business details, invoice, payment, second business', (t) async {
     final app = await boot(t, null);
-    expect(find.text('Welcome to Kadé POS'), findsOneWidget);
+    expect(find.text('Welcome to Kadé POS / ERP'), findsOneWidget);
     await snap('10-setup');
     await t.enterText(find.widgetWithText(TextField, 'Business name *'), 'Perera Hardware');
     await t.enterText(find.widgetWithText(TextField, 'Owner name'), 'Nimal Perera');
     await t.enterText(find.widgetWithText(TextField, 'Phone'), '077 123 4567');
+    await t.scrollUntilVisible(find.text('Other shop'), 300, scrollable: find.byType(Scrollable).first);
     await t.tap(find.text('Other shop'));
     await t.pump();
     await t.scrollUntilVisible(find.text('Start'), 300, scrollable: find.byType(Scrollable).first);
@@ -167,6 +178,8 @@ void main() {
     await settle(t, 20);
     expect(app.config!.shopName, 'Perera Hardware');
     expect(app.staff, isNotNull, reason: 'no PIN: opens straight in');
+    expect(find.text('Get started'), findsOneWidget);
+    await snap('10b-home-new');
     expect(find.text('Invoices'), findsWidgets);
 
     await t.tap(find.text('Invoices').last);
@@ -221,6 +234,14 @@ void main() {
       }
       app.config!.style.template = 'modern';
     }
+
+    // Paid in full: the same invoice gets a PAID stamp.
+    await t.runAsync(() => app.repo.addInvoicePayment(inv.id, method: 'cheque', amountCents: 770000, note: 'Cheque 004512 · BOC', staffId: app.staff!.id));
+    final paid = (await t.runAsync(() => app.repo.invoices()))!.single;
+    expect(paid.status, 'Paid');
+    final paidPdf = (await t.runAsync(() async => invoicePdf(app.config!, await loadInvoiceDoc(app, paid), logo: app.logo)))!;
+    expect(paidPdf.length, greaterThan(1000));
+    if (shots) File('test/screenshots/invoice-paid.pdf').writeAsBytesSync(paidPdf);
 
     await t.pageBack();
     await settle(t);

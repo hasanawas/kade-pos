@@ -390,14 +390,14 @@ class _LogoPickerState extends State<LogoPicker> {
                   if (context.mounted) toast(context, 'That picture is too big. Pick one under 1.5 MB.', error: true);
                   return;
                 }
-                await app.repo.saveLogo(bytes);
+                await app.setLogo(bytes);
                 setState(() {});
               },
               child: Text(snap.data == null ? 'Add logo' : 'Change logo'),
             ),
             if (snap.data != null)
               TextButton(onPressed: () async {
-                await app.repo.saveLogo(null);
+                await app.setLogo(null);
                 setState(() {});
               }, child: const Text('Remove')),
           ]),

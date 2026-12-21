@@ -443,7 +443,50 @@ class PaymentInput {
   PaymentInput(this.method, this.amountCents, {this.reference = ''});
 }
 
-const paymentLabels = {'cash': 'Cash', 'card': 'Card', 'credit': 'Credit (pay later)', 'qr': 'QR / LankaQR', 'bank': 'Bank transfer'};
+const paymentLabels = {
+  'cash': 'Cash', 'card': 'Card', 'credit': 'Credit (pay later)', 'qr': 'QR / LankaQR', 'bank': 'Bank transfer',
+  'cheque': 'Cheque', 'wallet': 'eZ Cash / mobile wallet', 'other': 'Other',
+};
+
+/// Ways money can come in or go out (credit is only for till sales to known customers).
+const payMethods = ['cash', 'card', 'qr', 'bank', 'cheque', 'wallet', 'other'];
+
+/// What to ask for after choosing a payment method.
+String referenceLabel(String method) => switch (method) {
+      'card' => 'Approval code on the slip (optional)',
+      'qr' || 'wallet' => 'Transaction ID (optional)',
+      'bank' => 'Transfer reference (optional)',
+      'other' => 'How was it paid?',
+      _ => 'Reference (optional)',
+    };
+
+class Purchase {
+  final Map<String, Object?> m;
+  final int paidCents;
+  Purchase(this.m, {this.paidCents = 0});
+  String get id => m['id'] as String;
+  String get number => m['number'] as String;
+  String? get supplierId => m['supplier_id'] as String?;
+  String get supplierName => m['supplier_name'] as String;
+  String get billRef => m['bill_ref'] as String;
+  DateTime get date => DateTime.parse(m['purchase_date'] as String);
+  int get totalCents => m['total_cents'] as int;
+  int get discountCents => m['discount_cents'] as int;
+  String get notes => m['notes'] as String;
+  bool get cancelled => m['status'] == 'cancelled';
+  int get balanceCents => totalCents - paidCents;
+  String get status => cancelled ? 'Cancelled' : (balanceCents <= 0 ? 'Paid' : (paidCents > 0 ? 'Part paid' : 'To pay'));
+}
+
+class PurchaseLine {
+  final Product? product;
+  String description;
+  double qty;
+  String unit;
+  int unitCostCents;
+  PurchaseLine({this.product, required this.description, this.qty = 1, this.unit = 'each', this.unitCostCents = 0});
+  int get totalCents => (qty * unitCostCents).round();
+}
 
 // ---------------- Shop configuration: what kind of business and which features are on ----------------
 
@@ -505,7 +548,7 @@ class ShopConfig {
   String ownerName, email, taxNo, invoicePrefix, quotePrefix, invoiceTerms, bankDetails;
   int tableCount;
   double servicePct, taxPct;
-  bool managerApproval, pinLock;
+  bool managerApproval, pinLock, hideGuide = false;
   String lastBackupAt;
   int nextBillNo, nextInvoiceNo, nextQuoteNo, dueDays;
   Map<String, String> docPrefixes;
@@ -566,7 +609,7 @@ class ShopConfig {
         'tableCount': tableCount, 'servicePct': servicePct, 'managerApproval': managerApproval, 'nextBillNo': nextBillNo,
         'ownerName': ownerName, 'email': email, 'taxNo': taxNo, 'invoicePrefix': invoicePrefix, 'quotePrefix': quotePrefix,
         'invoiceTerms': invoiceTerms, 'bankDetails': bankDetails, 'taxPct': taxPct, 'nextInvoiceNo': nextInvoiceNo,
-        'nextQuoteNo': nextQuoteNo, 'dueDays': dueDays, 'pinLock': pinLock, 'lastBackupAt': lastBackupAt,
+        'nextQuoteNo': nextQuoteNo, 'dueDays': dueDays, 'pinLock': pinLock, 'hideGuide': hideGuide, 'lastBackupAt': lastBackupAt,
         'docPrefixes': docPrefixes, 'docNext': docNext, 'enabledDocs': enabledDocs, 'style': style.toJson(), 'docNotes': docNotes,
       };
 
@@ -605,6 +648,6 @@ class ShopConfig {
       enabledDocs: (j['enabledDocs'] as List?)?.cast<String>(),
       style: j['style'] == null ? null : InvoiceStyle.fromJson(j['style'] as Map<String, dynamic>),
       docNotes: ((j['docNotes'] ?? {}) as Map).map((k, v) => MapEntry(k as String, v as String)),
-    );
+    )..hideGuide = (j['hideGuide'] ?? false) as bool;
   }
 }

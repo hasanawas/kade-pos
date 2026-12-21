@@ -192,10 +192,13 @@ class Repo {
   Future<List<Map<String, Object?>>> ledger(String customerId) =>
       db.query('customer_ledger', where: 'customer_id = ?', whereArgs: [customerId], orderBy: 'created_at');
 
-  Future<void> recordRepayment(String customerId, int cents, String staffId, String customerName) async {
+  Future<void> recordRepayment(String customerId, int cents, String staffId, String customerName, {String method = 'cash', String reference = ''}) async {
     if (cents <= 0) throw PosException('Enter an amount');
     await db.transaction((t) async {
-      await t.insert('customer_ledger', {'id': newId(), 'customer_id': customerId, 'amount_cents': -cents, 'sale_id': null, 'note': 'Repayment', 'created_at': nowIso()});
+      await t.insert('customer_ledger', {
+        'id': newId(), 'customer_id': customerId, 'amount_cents': -cents, 'sale_id': null, 'method': method,
+        'note': reference.isEmpty ? 'Repayment (${paymentLabels[method] ?? method})' : 'Repayment (${paymentLabels[method] ?? method}: $reference)', 'created_at': nowIso(),
+      });
       await _audit(t, staffId, null, 'credit_repayment', '$customerName paid ${fromCents(cents)}');
     });
   }
@@ -405,7 +408,8 @@ class Repo {
         [s.id]);
     final ex = await db.rawQuery("SELECT COALESCE(SUM(amount_cents), 0) AS c FROM expenses WHERE shift_id = ? AND method = 'cash'", [s.id]);
     final inv = await db.rawQuery("SELECT COALESCE(SUM(amount_cents), 0) AS c FROM invoice_payments WHERE shift_id = ? AND method = 'cash'", [s.id]);
-    return s.openingFloatCents + (r.first['c'] as num).toInt() - (ex.first['c'] as num).toInt() + (inv.first['c'] as num).toInt();
+    final pur = await db.rawQuery("SELECT COALESCE(SUM(amount_cents), 0) AS c FROM purchase_payments WHERE shift_id = ? AND method = 'cash'", [s.id]);
+    return s.openingFloatCents + (r.first['c'] as num).toInt() - (ex.first['c'] as num).toInt() + (inv.first['c'] as num).toInt() - (pur.first['c'] as num).toInt();
   }
 
   Future<Shift> closeShift(Shift s, int countedCents) async {
@@ -522,7 +526,7 @@ class Repo {
   Future<Invoice> saveInvoice({
     String? id, required InvoiceKind kind, String? customerId, required String customerName, String customerPhone = '',
     String customerEmail = '', String customerAddress = '', required DateTime issueDate, DateTime? dueDate,
-    required List<InvoiceLine> lines, int discountCents = 0, double taxPct = 0, String notes = '', required String staffId, String? fromQuote, String paidWith = 'cash', String? shiftId,
+    required List<InvoiceLine> lines, int discountCents = 0, double taxPct = 0, String notes = '', required String staffId, String? fromQuote, String paidWith = 'cash', String paidRef = '', String? shiftId,
   }) async {
     if (customerName.trim().isEmpty) throw PosException('Enter the customer name');
     if (lines.isEmpty) throw PosException('Add at least one item');
@@ -573,7 +577,7 @@ class Repo {
         await t.delete('invoice_payments', where: 'invoice_id = ?', whereArgs: [invId]);
         if (t0.total > 0) {
           await t.insert('invoice_payments', {
-            'id': newId(), 'invoice_id': invId, 'method': paidWith, 'amount_cents': t0.total, 'note': '',
+            'id': newId(), 'invoice_id': invId, 'method': paidWith, 'amount_cents': t0.total, 'note': paidRef,
             'shift_id': paidWith == 'cash' ? shiftId : null, 'staff_id': staffId, 'created_at': nowIso(),
           });
         }
@@ -655,6 +659,193 @@ class Repo {
               "SELECT COALESCE(SUM(i.total_cents - COALESCE((SELECT SUM(amount_cents) FROM invoice_payments p WHERE p.invoice_id = i.id),0)),0) b FROM invoices i WHERE i.kind = 'invoice' AND i.status != 'cancelled'"))
           .first['b'] as num)
       .toInt();
+
+  // ---------------- Purchases from suppliers ----------------
+
+  Future<List<Purchase>> purchases({String? supplierId, String query = ''}) async {
+    final where = <String>[];
+    final args = <Object?>[];
+    if (supplierId != null) {
+      where.add('p.supplier_id = ?');
+      args.add(supplierId);
+    }
+    if (query.trim().isNotEmpty) {
+      where.add('(p.number LIKE ? OR p.supplier_name LIKE ? OR p.bill_ref LIKE ?)');
+      final q = '%${query.trim()}%';
+      args.addAll([q, q, q]);
+    }
+    final rows = await db.rawQuery(
+        'SELECT p.*, COALESCE((SELECT SUM(amount_cents) FROM purchase_payments x WHERE x.purchase_id = p.id), 0) AS paid FROM purchases p '
+        '${where.isEmpty ? '' : 'WHERE ${where.join(' AND ')}'} ORDER BY p.purchase_date DESC, p.created_at DESC',
+        args);
+    return rows.map((r) => Purchase(r, paidCents: (r['paid'] as num).toInt())).toList();
+  }
+
+  Future<Purchase?> purchase(String id) async => (await purchases()).where((p) => p.id == id).firstOrNull;
+
+  Future<List<Map<String, Object?>>> purchaseItems(String id) =>
+      db.query('purchase_items', where: 'purchase_id = ?', whereArgs: [id], orderBy: 'line_no');
+
+  Future<List<Map<String, Object?>>> purchasePayments(String id) =>
+      db.query('purchase_payments', where: 'purchase_id = ?', whereArgs: [id], orderBy: 'created_at');
+
+  /// Records goods bought: stock goes up, item costs are updated, and whatever was paid now is saved.
+  Future<Purchase> savePurchase({
+    Supplier? supplier, required String supplierName, String billRef = '', required DateTime date, required List<PurchaseLine> lines,
+    int discountCents = 0, String notes = '', int paidCents = 0, String method = 'cash', String reference = '', String? shiftId,
+    required String staffId, bool updateCosts = true,
+  }) async {
+    if (supplierName.trim().isEmpty) throw PosException('Enter the supplier');
+    if (lines.isEmpty) throw PosException('Add at least one item');
+    final sub = lines.fold<int>(0, (s, l) => s + l.totalCents);
+    final total = sub - discountCents;
+    if (total < 0) throw PosException('The discount is more than the total');
+    if (paidCents > total) throw PosException('Paid is more than the total');
+    final id = newId();
+    await db.transaction((t) async {
+      final cfg = (await _configIn(t))!;
+      final n = cfg.docNext['purchase'] ?? 1;
+      cfg.docNext['purchase'] = n + 1;
+      await saveConfig(cfg, t);
+      final number = 'PUR-${n.toString().padLeft(4, '0')}';
+      await t.insert('purchases', {
+        'id': id, 'number': number, 'supplier_id': supplier?.id, 'supplier_name': supplierName.trim(), 'bill_ref': billRef.trim(),
+        'purchase_date': _date(date), 'subtotal_cents': sub, 'discount_cents': discountCents, 'total_cents': total, 'notes': notes,
+        'status': 'open', 'staff_id': staffId, 'created_at': nowIso(),
+      });
+      var i = 1;
+      for (final l in lines) {
+        await t.insert('purchase_items', {
+          'id': newId(), 'purchase_id': id, 'line_no': i++, 'product_id': l.product?.id, 'description': l.description, 'qty': l.qty,
+          'unit': l.unit, 'unit_cost_cents': l.unitCostCents, 'line_total_cents': l.totalCents,
+        });
+        final p = l.product;
+        if (p != null) {
+          if (p.trackStock) await _move(t, p.id, l.qty, 'purchase', id, [supplierName.trim(), billRef.trim()].where((s) => s.isNotEmpty).join(' · '));
+          if (updateCosts && l.unitCostCents > 0 && l.unitCostCents != p.costCents) {
+            await t.update('products', {'cost_cents': l.unitCostCents, 'updated_at': nowIso()}, where: 'id = ?', whereArgs: [p.id]);
+          }
+        }
+      }
+      if (paidCents > 0) {
+        await t.insert('purchase_payments', {
+          'id': newId(), 'purchase_id': id, 'method': method, 'amount_cents': paidCents, 'reference': reference,
+          'shift_id': method == 'cash' ? shiftId : null, 'staff_id': staffId, 'created_at': nowIso(),
+        });
+      }
+      await _audit(t, staffId, null, 'purchase', '$number ${supplierName.trim()} ${fromCents(total)}');
+    });
+    return (await purchase(id))!;
+  }
+
+  Future<void> addPurchasePayment(String purchaseId, {required String method, required int amountCents, String reference = '', String? shiftId, required String staffId}) async {
+    if (amountCents <= 0) throw PosException('Enter an amount');
+    final p = (await purchase(purchaseId))!;
+    if (p.cancelled) throw PosException('This purchase is cancelled');
+    if (amountCents > p.balanceCents) throw PosException('That is more than the ${fromCents(p.balanceCents)} still owed');
+    await db.transaction((t) async {
+      await t.insert('purchase_payments', {
+        'id': newId(), 'purchase_id': purchaseId, 'method': method, 'amount_cents': amountCents, 'reference': reference,
+        'shift_id': method == 'cash' ? shiftId : null, 'staff_id': staffId, 'created_at': nowIso(),
+      });
+      await _audit(t, staffId, null, 'purchase_payment', '${p.number} ${fromCents(amountCents)} $method');
+    });
+  }
+
+  /// Cancels a purchase entered by mistake: stock goes back down and its payments are removed.
+  Future<void> cancelPurchase(String id, String staffId, String approvedBy) async {
+    await db.transaction((t) async {
+      final p = (await t.query('purchases', where: 'id = ?', whereArgs: [id])).first;
+      if (p['status'] == 'cancelled') return;
+      await _reverseMoves(t, id, 'purchase_cancelled', p['number'] as String);
+      await t.delete('purchase_payments', where: 'purchase_id = ?', whereArgs: [id]);
+      await t.update('purchases', {'status': 'cancelled'}, where: 'id = ?', whereArgs: [id]);
+      await _audit(t, staffId, approvedBy, 'purchase_cancelled', p['number'] as String);
+    });
+  }
+
+  /// What the business still owes suppliers, per supplier name.
+  Future<Map<String, int>> payables() async {
+    final out = <String, int>{};
+    for (final p in await purchases()) {
+      if (!p.cancelled && p.balanceCents > 0) out[p.supplierName] = (out[p.supplierName] ?? 0) + p.balanceCents;
+    }
+    return out;
+  }
+
+  // ---------------- Cheques ----------------
+
+  /// Every cheque received or given, newest first, with its status (pending, cleared, bounced).
+  Future<List<Map<String, Object?>>> cheques() => db.rawQuery('''
+    SELECT x.*, COALESCE(c.status, 'pending') AS status FROM (
+      SELECT p.id, 'in' AS dir, p.amount_cents, p.reference, p.created_at, s.bill_no AS doc, COALESCE(cu.name, 'Customer') AS party
+        FROM payments p JOIN sales s ON s.id = p.sale_id LEFT JOIN customers cu ON cu.id = s.customer_id
+        WHERE p.method = 'cheque' AND s.status != 'voided'
+      UNION ALL
+      SELECT p.id, 'in', p.amount_cents, p.note, p.created_at, i.number, i.customer_name
+        FROM invoice_payments p JOIN invoices i ON i.id = p.invoice_id WHERE p.method = 'cheque' AND i.status != 'cancelled'
+      UNION ALL
+      SELECT l.id, 'in', -l.amount_cents, l.note, l.created_at, 'Credit book', cu.name
+        FROM customer_ledger l JOIN customers cu ON cu.id = l.customer_id WHERE l.method = 'cheque'
+      UNION ALL
+      SELECT p.id, 'out', p.amount_cents, p.reference, p.created_at, pu.number, pu.supplier_name
+        FROM purchase_payments p JOIN purchases pu ON pu.id = p.purchase_id WHERE p.method = 'cheque'
+      UNION ALL
+      SELECT e.id, 'out', e.amount_cents, e.description, e.created_at, e.category, ''
+        FROM expenses e WHERE e.method = 'cheque'
+    ) x LEFT JOIN cheques c ON c.payment_id = x.id ORDER BY x.created_at DESC''');
+
+  Future<void> setChequeStatus(String paymentId, String status, String staffId) => db.transaction((t) async {
+        await t.insert('cheques', {'payment_id': paymentId, 'status': status, 'updated_at': nowIso()}, conflictAlgorithm: ConflictAlgorithm.replace);
+        await _audit(t, staffId, null, 'cheque_$status', paymentId);
+      });
+
+  // ---------------- Accounts ----------------
+
+  /// Profit and loss, money in and out by method, and what is owed both ways.
+  Future<Accounts> accounts(DateTime from, DateTime to) async {
+    final a = from.toUtc().toIso8601String();
+    final b = to.toUtc().toIso8601String();
+    final d1 = _dayKey(from), d2 = _dayKey(to);
+    num one(List<Map<String, Object?>> r) => (r.first.values.first as num?) ?? 0;
+    const live = "s.created_at >= ? AND s.created_at < ? AND s.status != 'voided'";
+    final tillSales = one(await db.rawQuery('SELECT COALESCE(SUM(total_cents),0) FROM sales s WHERE $live', [a, b])).toInt();
+    final tillCogs = one(await db.rawQuery('SELECT COALESCE(SUM(CAST(ROUND(i.cost_cents * i.qty) AS INTEGER)),0) FROM sale_items i JOIN sales s ON s.id = i.sale_id WHERE $live', [a, b])).toInt();
+    const sign = "(CASE WHEN i.kind = 'creditNote' THEN -1 ELSE 1 END)";
+    const docs = "i.kind IN ('invoice','receipt','creditNote') AND i.status != 'cancelled' AND i.issue_date >= ? AND i.issue_date < ?";
+    final docSales = one(await db.rawQuery('SELECT COALESCE(SUM($sign * (i.total_cents - i.tax_cents)),0) FROM invoices i WHERE $docs', [d1, d2])).toInt();
+    final vat = one(await db.rawQuery('SELECT COALESCE(SUM($sign * i.tax_cents),0) FROM invoices i WHERE $docs', [d1, d2])).toInt();
+    final docCogs = one(await db.rawQuery('SELECT COALESCE(SUM($sign * CAST(ROUND(it.cost_cents * it.qty) AS INTEGER)),0) FROM invoice_items it JOIN invoices i ON i.id = it.invoice_id WHERE $docs', [d1, d2])).toInt();
+    final expenses = {
+      for (final r in await db.rawQuery('SELECT category, SUM(amount_cents) t FROM expenses WHERE created_at >= ? AND created_at < ? GROUP BY category ORDER BY t DESC', [a, b]))
+        r['category'] as String: (r['t'] as num).toInt(),
+    };
+    final purchased = one(await db.rawQuery("SELECT COALESCE(SUM(total_cents),0) FROM purchases WHERE status != 'cancelled' AND purchase_date >= ? AND purchase_date < ?", [d1, d2])).toInt();
+
+    final moneyIn = <String, int>{};
+    final moneyOut = <String, int>{};
+    void add(Map<String, int> m, List<Map<String, Object?>> rows) {
+      for (final r in rows) {
+        final k = ((r['method'] as String?) ?? '').isEmpty ? 'cash' : r['method'] as String;
+        m[k] = (m[k] ?? 0) + (r['t'] as num).toInt();
+      }
+    }
+
+    add(moneyIn, await db.rawQuery("SELECT p.method, SUM(p.amount_cents) t FROM payments p JOIN sales s ON s.id = p.sale_id WHERE $live AND p.method != 'credit' GROUP BY p.method", [a, b]));
+    add(moneyIn, await db.rawQuery("SELECT p.method, SUM(p.amount_cents) t FROM invoice_payments p JOIN invoices i ON i.id = p.invoice_id WHERE i.status != 'cancelled' AND p.created_at >= ? AND p.created_at < ? GROUP BY p.method", [a, b]));
+    add(moneyIn, await db.rawQuery('SELECT method, SUM(-amount_cents) t FROM customer_ledger WHERE sale_id IS NULL AND amount_cents < 0 AND created_at >= ? AND created_at < ? GROUP BY method', [a, b]));
+    add(moneyOut, await db.rawQuery('SELECT method, SUM(amount_cents) t FROM expenses WHERE created_at >= ? AND created_at < ? GROUP BY method', [a, b]));
+    add(moneyOut, await db.rawQuery('SELECT method, SUM(amount_cents) t FROM purchase_payments WHERE created_at >= ? AND created_at < ? GROUP BY method', [a, b]));
+
+    final creditBook = (await customerBalances()).values.where((v) => v > 0).fold<int>(0, (s, v) => s + v);
+    final levels = await stockLevels();
+    final stockValue = (await products()).where((p) => p.trackStock).fold<int>(0, (s, p) => s + ((levels[p.id] ?? 0).clamp(0, double.infinity) * p.costCents).round());
+    return Accounts(
+      from: from, to: to, tillSales: tillSales, tillCogs: tillCogs, docSales: docSales, docCogs: docCogs, vat: vat, expenses: expenses,
+      purchased: purchased, moneyIn: moneyIn, moneyOut: moneyOut, toCollectCredit: creditBook, toCollectInvoices: await invoicesOutstanding(),
+      toPay: (await payables()).values.fold(0, (s, v) => s + v), stockValue: stockValue,
+    );
+  }
 
   // ---------------- Reports ----------------
 
@@ -774,6 +965,20 @@ class Repo {
       }
     });
   }
+
+  /// Counts the Home screen needs for its getting-started guide and alerts.
+  Future<({int products, int sales, int docs, int lowStock})> dashboardCounts() async {
+    Future<int> n(String sql) async => Sqflite.firstIntValue(await db.rawQuery(sql)) ?? 0;
+    final ps = await products(includeHidden: false);
+    final levels = await stockLevels();
+    final low = ps.where((p) => p.trackStock && (levels[p.id] ?? 0) <= p.reorderLevel).length;
+    return (
+      products: ps.length,
+      sales: await n("SELECT COUNT(*) FROM sales WHERE status != 'voided'"),
+      docs: await n('SELECT COUNT(*) FROM invoices'),
+      lowStock: low,
+    );
+  }
 }
 
 class Report {
@@ -791,4 +996,23 @@ class Report {
 
   /// Gross profit on bills and invoices, less expenses.
   int get netProfitCents => profitCents + invoiceProfitCents - expensesCents;
+}
+
+class Accounts {
+  final DateTime from, to;
+  final int tillSales, tillCogs, docSales, docCogs, vat, purchased, toCollectCredit, toCollectInvoices, toPay, stockValue;
+  final Map<String, int> expenses, moneyIn, moneyOut;
+  Accounts({
+    required this.from, required this.to, required this.tillSales, required this.tillCogs, required this.docSales, required this.docCogs,
+    required this.vat, required this.expenses, required this.purchased, required this.moneyIn, required this.moneyOut,
+    required this.toCollectCredit, required this.toCollectInvoices, required this.toPay, required this.stockValue,
+  });
+  int get income => tillSales + docSales;
+  int get cogs => tillCogs + docCogs;
+  int get grossProfit => income - cogs;
+  int get expenseTotal => expenses.values.fold(0, (s, v) => s + v);
+  int get netProfit => grossProfit - expenseTotal;
+  int get inTotal => moneyIn.values.fold(0, (s, v) => s + v);
+  int get outTotal => moneyOut.values.fold(0, (s, v) => s + v);
+  int get toCollect => toCollectCredit + toCollectInvoices;
 }

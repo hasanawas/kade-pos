@@ -10,6 +10,7 @@ import '../data/repo.dart';
 import '../state/app_state.dart';
 import 'common.dart';
 import 'invoice_pdf.dart';
+import 'payment_picker.dart';
 
 final _df = DateFormat('d MMM yyyy');
 
@@ -160,10 +161,10 @@ Future<InvoiceDoc> loadInvoiceDoc(AppState app, Invoice i) async {
     customerPhone: i.customerPhone, customerEmail: i.customerEmail, customerAddress: i.customerAddress, lines: lines,
     subtotalCents: i.subtotalCents, discountCents: i.discountCents, taxCents: i.taxCents, taxPct: i.taxPct,
     totalCents: i.totalCents, paidCents: i.paidCents, notes: i.notes,
-    status: (i.kind == InvoiceKind.invoice && i.status == 'Paid') || i.cancelled ? i.status : (i.kind == InvoiceKind.receipt ? 'Paid' : ''),
+    status: i.cancelled ? 'Cancelled' : (i.status == 'Part paid' || i.status == 'Overdue' ? i.status : ''),
     payments: [
       for (final p in pays)
-        (label: paymentLabels[p['method']] ?? p['method'] as String, cents: p['amount_cents'] as int, at: DateTime.parse(p['created_at'] as String).toLocal()),
+        (label: '${paymentLabels[p['method']] ?? p['method']}${(p['note'] as String).isEmpty ? '' : ' (${p['note']})'}', cents: p['amount_cents'] as int, at: DateTime.parse(p['created_at'] as String).toLocal()),
     ],
   );
 }
@@ -467,36 +468,12 @@ class InvoiceDetail extends StatelessWidget {
 }
 
 Future<void> recordPayment(BuildContext context, AppState app, Invoice inv) async {
-  final amt = TextEditingController(text: fromCents(inv.balanceCents));
-  final note = TextEditingController();
-  var method = 'cash';
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (d) => StatefulBuilder(
-      builder: (d, set) => AlertDialog(
-        title: const Text('Record payment'),
-        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Balance due: ${app.money(inv.balanceCents)}'),
-          const SizedBox(height: 12),
-          TextField(controller: amt, autofocus: true, keyboardType: const TextInputType.numberWithOptions(decimal: true), inputFormatters: moneyInput, decoration: const InputDecoration(labelText: 'Amount received')),
-          const SizedBox(height: 12),
-          Wrap(spacing: 6, runSpacing: 6, children: [
-            for (final m in const ['cash', 'bank', 'card', 'qr'])
-              ChoiceChip(label: Text(paymentLabels[m]!), selected: method == m, onSelected: (_) => set(() => method = m)),
-            ChoiceChip(label: const Text('Cheque'), selected: method == 'cheque', onSelected: (_) => set(() => method = 'cheque')),
-          ]),
-          const SizedBox(height: 12),
-          TextField(controller: note, decoration: const InputDecoration(labelText: 'Reference or note (optional)')),
-        ]),
-        actions: [TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Save'))],
-      ),
-    ),
-  );
-  if (ok != true) return;
+  final r = await askPayment(context, 'Record payment', suggestedCents: inv.balanceCents, message: 'Balance due: ${app.money(inv.balanceCents)}');
+  if (r == null) return;
   try {
-    await app.repo.addInvoicePayment(inv.id, method: method, amountCents: toCents(amt.text), note: note.text.trim(), shiftId: app.shift?.id, staffId: app.staff!.id);
+    await app.repo.addInvoicePayment(inv.id, method: r.choice.method, amountCents: r.cents, note: r.choice.reference, shiftId: app.shift?.id, staffId: app.staff!.id);
     app.changed();
-    if (context.mounted) toast(context, 'Payment saved');
+    if (context.mounted) toast(context, r.cents >= inv.balanceCents ? 'Paid in full' : 'Payment saved');
   } on PosException catch (e) {
     if (context.mounted) toast(context, e.message, error: true);
   }
@@ -520,7 +497,7 @@ class _InvoiceEditorState extends State<InvoiceEditor> {
   late final email = TextEditingController(text: src?.customerEmail);
   late final address = TextEditingController(text: src?.customerAddress);
   late final notes = TextEditingController(text: src?.notes ?? context.read<AppState>().config!.docNotes[widget.kind.name]);
-  String paidWith = 'cash';
+  final paidWith = PaymentChoice();
   late final discount = TextEditingController(text: (src?.discountCents ?? 0) == 0 ? '' : fromCents(src!.discountCents));
   late final tax = TextEditingController();
   String? customerId;
@@ -677,7 +654,7 @@ class _InvoiceEditorState extends State<InvoiceEditor> {
         id: widget.existing?.id, kind: widget.kind, customerId: customerId, customerName: name.text, customerPhone: phone.text,
         customerEmail: email.text, customerAddress: address.text, issueDate: issue, dueDate: due, lines: lines,
         discountCents: toCents(discount.text), taxPct: taxPct, notes: notes.text.trim(), staffId: app.staff!.id,
-        paidWith: paidWith, shiftId: app.shift?.id,
+        paidWith: paidWith.method, paidRef: paidWith.reference, shiftId: app.shift?.id,
       );
       // Remember new customers so they can be picked next time.
       if (customerId == null && widget.kind != InvoiceKind.purchaseOrder && name.text.trim().isNotEmpty && phone.text.trim().isNotEmpty) {
@@ -774,10 +751,7 @@ class _InvoiceEditorState extends State<InvoiceEditor> {
           const SizedBox(height: 12),
           const Text('Paid by'),
           const SizedBox(height: 6),
-          Wrap(spacing: 6, runSpacing: 6, children: [
-            for (final m in const ['cash', 'card', 'qr', 'bank'])
-              ChoiceChip(label: Text(paymentLabels[m]!), selected: paidWith == m, onSelected: (_) => setState(() => paidWith = m)),
-          ]),
+          PaymentPicker(value: paidWith),
         ],
         const SizedBox(height: 16),
         Card(

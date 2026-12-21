@@ -6,6 +6,7 @@ import '../data/models.dart';
 import '../data/repo.dart';
 import '../state/app_state.dart';
 import 'common.dart';
+import 'payment_picker.dart';
 
 /// Money going out: rent, bills, salaries, supplier payments.
 class ExpensesScreen extends StatefulWidget {
@@ -77,7 +78,7 @@ Future<void> addExpense(BuildContext context, AppState app, {Supplier? supplier}
   final amt = TextEditingController();
   final desc = TextEditingController(text: supplier == null ? '' : supplier.name);
   var cat = supplier == null ? 'Electricity' : 'Stock purchase';
-  var method = 'cash';
+  final pay = PaymentChoice();
   final ok = await showDialog<bool>(
     context: context,
     builder: (d) => StatefulBuilder(
@@ -96,11 +97,10 @@ Future<void> addExpense(BuildContext context, AppState app, {Supplier? supplier}
             const SizedBox(height: 12),
             TextField(controller: desc, decoration: const InputDecoration(labelText: 'Note (optional)')),
             const SizedBox(height: 12),
-            Wrap(spacing: 6, children: [
-              for (final m in const ['cash', 'bank', 'card'])
-                ChoiceChip(label: Text(paymentLabels[m]!), selected: method == m, onSelected: (_) => set(() => method = m)),
-            ]),
-            if (app.shift != null && method == 'cash')
+            const Align(alignment: Alignment.centerLeft, child: Text('Paid by')),
+            const SizedBox(height: 6),
+            PaymentPicker(value: pay, onChanged: () => set(() {})),
+            if (app.shift != null && pay.method == 'cash')
               const Padding(padding: EdgeInsets.only(top: 8), child: Text('Cash is taken from the drawer for this shift.', style: TextStyle(color: Colors.grey))),
           ]),
         ),
@@ -110,7 +110,7 @@ Future<void> addExpense(BuildContext context, AppState app, {Supplier? supplier}
   );
   if (ok != true) return;
   try {
-    await app.repo.addExpense(category: cat, description: desc.text.trim(), amountCents: toCents(amt.text), method: method, shiftId: app.shift?.id, supplierId: supplier?.id, staffId: app.staff!.id);
+    await app.repo.addExpense(category: cat, description: [desc.text.trim(), if (pay.reference.isNotEmpty) pay.reference].where((s) => s.isNotEmpty).join(' · '), amountCents: toCents(amt.text), method: pay.method, shiftId: app.shift?.id, supplierId: supplier?.id, staffId: app.staff!.id);
     app.changed();
   } on PosException catch (e) {
     if (context.mounted) toast(context, e.message, error: true);

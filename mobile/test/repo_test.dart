@@ -256,4 +256,69 @@ void main() {
     await repo.cancelInvoice(rc.id, owner.id, owner.id);
     expect((await repo.stockLevels())[soap.id], 11);
   });
+
+  test('purchases add stock, update costs, and are owed until paid', () async {
+    final soap = await addProduct(repo, 'Soap', 160, 2);
+    final shift = await repo.startShift(owner.id, 100000);
+    final pur = await repo.savePurchase(
+      supplierName: 'Lanka Traders', billRef: 'B-77', date: DateTime.now(), shiftId: shift.id, staffId: owner.id,
+      lines: [PurchaseLine(product: soap, description: 'Soap', qty: 24, unitCostCents: 13000), PurchaseLine(description: 'Transport', unitCostCents: 5000)],
+      paidCents: 20000, method: 'cash',
+    );
+    expect(pur.number, 'PUR-0001');
+    expect(pur.totalCents, 24 * 13000 + 5000);
+    expect(pur.balanceCents, pur.totalCents - 20000);
+    expect((await repo.stockLevels())[soap.id], 26);
+    expect((await repo.products()).firstWhere((p) => p.id == soap.id).costCents, 13000);
+    expect(await repo.expectedCash(shift), 100000 - 20000, reason: 'cash paid to the supplier leaves the drawer');
+    expect(await repo.payables(), {'Lanka Traders': pur.balanceCents});
+    expect(() => repo.addPurchasePayment(pur.id, method: 'bank', amountCents: pur.balanceCents + 1, staffId: owner.id), throwsA(isA<PosException>()));
+    await repo.addPurchasePayment(pur.id, method: 'cheque', amountCents: pur.balanceCents, reference: 'Cheque 123456', staffId: owner.id);
+    expect((await repo.purchase(pur.id))!.status, 'Paid');
+    expect(await repo.payables(), isEmpty);
+
+    final second = await repo.savePurchase(supplierName: 'Lanka Traders', date: DateTime.now(), staffId: owner.id,
+        lines: [PurchaseLine(product: soap, description: 'Soap', qty: 4, unitCostCents: 13000)]);
+    await repo.cancelPurchase(second.id, owner.id, owner.id);
+    expect((await repo.stockLevels())[soap.id], 26);
+    expect(await repo.payables(), isEmpty);
+  });
+
+  test('accounts: profit, money in and out by method, owed both ways, cheques', () async {
+    final soap = await addProduct(repo, 'Soap', 160, 10);
+    await repo.completeSale(Cart(lines: [line(soap, 2)]), [PaymentInput('cash', 32000)], staffId: owner.id);
+    final inv = await repo.saveInvoice(kind: InvoiceKind.invoice, customerName: 'Hotel', issueDate: DateTime.now(),
+        lines: [InvoiceLine(productId: soap.id, description: 'Soap', qty: 5, unitPriceCents: 20000, costCents: 12800)], taxPct: 10, staffId: owner.id);
+    await repo.addInvoicePayment(inv.id, method: 'cheque', amountCents: 60000, note: 'Cheque 000111 · BOC', staffId: owner.id);
+    await repo.addExpense(category: 'Rent', amountCents: 50000, method: 'bank', staffId: owner.id);
+    await repo.savePurchase(supplierName: 'Lanka Traders', date: DateTime.now(), staffId: owner.id,
+        lines: [PurchaseLine(product: soap, description: 'Soap', qty: 10, unitCostCents: 12800)], paidCents: 28000, method: 'cash');
+
+    final n = DateTime.now();
+    final a = await repo.accounts(DateTime(n.year, n.month, n.day), DateTime(n.year, n.month, n.day + 1));
+    expect(a.tillSales, 32000);
+    expect(a.docSales, 100000, reason: 'invoice sales are counted without VAT');
+    expect(a.vat, 10000);
+    expect(a.income, 132000);
+    expect(a.cogs, 7 * 12800);
+    expect(a.expenseTotal, 50000);
+    expect(a.netProfit, 132000 - 7 * 12800 - 50000);
+    expect(a.purchased, 128000);
+    expect(a.moneyIn, {'cash': 32000, 'cheque': 60000});
+    expect(a.moneyOut, {'bank': 50000, 'cash': 28000});
+    expect(a.toCollectInvoices, 110000 - 60000);
+    expect(a.toPay, 100000);
+    expect(a.stockValue, 13 * 12800);
+
+    final cheques = await repo.cheques();
+    expect(cheques.single['status'], 'pending');
+    expect(cheques.single['party'], 'Hotel');
+    await repo.setChequeStatus(cheques.single['id'] as String, 'cleared', owner.id);
+    expect((await repo.cheques()).single['status'], 'cleared');
+
+    final counts = await repo.dashboardCounts();
+    expect(counts.products, 1);
+    expect(counts.sales, 1);
+    expect(counts.docs, 1);
+  });
 }

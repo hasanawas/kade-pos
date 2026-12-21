@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data/businesses.dart';
@@ -20,6 +22,9 @@ class AppState extends ChangeNotifier {
   bool addingBusiness = false;
 
   ShopConfig? config;
+
+  /// The business logo, shown in the app and printed on invoices.
+  Uint8List? logo;
   Staff? staff;
   Shift? shift;
   Cart cart = Cart();
@@ -46,6 +51,7 @@ class AppState extends ChangeNotifier {
     business = b;
     await registry.touch(b.id);
     config = await repo.config();
+    logo = await repo.logo();
     shift = await repo.openShift();
     staff = await _autoLogin();
     cart = Cart();
@@ -62,8 +68,15 @@ class AppState extends ChangeNotifier {
     return all.where((s) => s.active && s.role == Role.owner).firstOrNull ?? all.firstOrNull;
   }
 
+  Future<void> setLogo(Uint8List? bytes) async {
+    await repo.saveLogo(bytes);
+    logo = bytes;
+    changed();
+  }
+
   /// Creates a new business with its own database, and opens it.
   Future<void> createBusiness({
+    Uint8List? logo,
     required BusinessType type, required String name, String address = '', String phone = '', String email = '',
     String taxNo = '', String currency = 'Rs', required String ownerName, String? ownerPin, bool demo = false,
   }) async {
@@ -71,6 +84,7 @@ class AppState extends ChangeNotifier {
     final db = await registry.openDb(b);
     await setupShop(Repo(db), type: type, shopName: name, address: address, phone: phone, email: email, taxNo: taxNo,
         currency: currency, ownerName: ownerName, ownerPin: ownerPin, demo: demo);
+    if (logo != null) await Repo(db).saveLogo(logo);
     await db.close();
     await openBusiness(b);
   }

@@ -188,7 +188,6 @@ InvoiceDoc billAsDoc(ReceiptData r) {
     lines: lines, subtotalCents: lines.fold(0, (x, l) => x + l.totalCents),
     discountCents: s.discountCents - r.items.fold<int>(0, (x, i) => x + i.discountCents),
     taxCents: s.serviceCents, taxLabel: 'Service charge', totalCents: s.totalCents, paidCents: paid,
-    status: paid >= s.totalCents ? 'Paid' : '',
     payments: [for (final p in r.payments) if (p.method != 'credit') (label: paymentLabels[p.method] ?? p.method, cents: p.amountCents, at: s.createdAt)],
   );
 }

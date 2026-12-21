@@ -8,7 +8,8 @@ import '../state/app_state.dart';
 import 'common.dart';
 
 class ReportsScreen extends StatefulWidget {
-  const ReportsScreen({super.key});
+  final bool embedded;
+  const ReportsScreen({super.key, this.embedded = false});
   @override
   State<ReportsScreen> createState() => _ReportsScreenState();
 }
@@ -23,7 +24,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final to = DateTime(now.year, now.month, now.day + 1);
     final from = DateTime(now.year, now.month, now.day - (days - 1));
     return Scaffold(
-      appBar: AppBar(title: const Text('Reports')),
+      appBar: widget.embedded ? null : AppBar(title: const Text('Sales report')),
       body: FutureBuilder<Report>(
         key: ValueKey('${app.rev}-$days'),
         future: app.repo.report(from, to),

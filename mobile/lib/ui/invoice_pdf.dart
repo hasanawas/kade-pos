@@ -161,9 +161,37 @@ Future<Uint8List> invoicePdf(ShopConfig cfg, InvoiceDoc d, {Uint8List? logo}) as
   final showBalance = d.kind == InvoiceKind.invoice || d.paidCents != 0;
   final dueLabel = d.kind.dueLabel;
 
+  // A rubber-stamp look: PAID in green when settled, CANCELLED in red.
+  final cancelled = d.status == 'Cancelled';
+  final paid = !cancelled && d.kind.showsPrices && d.totalCents > 0 && (d.kind == InvoiceKind.receipt || (d.kind == InvoiceKind.invoice && d.balanceCents <= 0));
+  pw.Widget? stamp;
+  if (paid || cancelled) {
+    final col = cancelled ? PdfColors.red700 : PdfColor.fromInt(0xFF0F9D58);
+    stamp = pw.Opacity(
+      opacity: 0.85,
+      child: pw.Transform.rotate(
+        angle: 0.32,
+        child: pw.Container(
+          padding: const pw.EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+          decoration: pw.BoxDecoration(border: pw.Border.all(color: col, width: 4), borderRadius: pw.BorderRadius.circular(8)),
+          child: pw.Column(mainAxisSize: pw.MainAxisSize.min, children: [
+            pw.Text(cancelled ? 'CANCELLED' : 'PAID', style: pw.TextStyle(color: col, fontSize: small ? 30 : 40, fontWeight: pw.FontWeight.bold, letterSpacing: 4)),
+            if (paid && d.payments.isNotEmpty)
+              pw.Text(df.format(d.payments.last.at).toUpperCase(), style: pw.TextStyle(color: col, fontSize: small ? 9 : 11, fontWeight: pw.FontWeight.bold, letterSpacing: 2)),
+            if (paid) pw.Text(_clean(cfg.shopName).toUpperCase(), style: pw.TextStyle(color: col, fontSize: small ? 7 : 8, letterSpacing: 1.5)),
+          ]),
+        ),
+      ),
+    );
+  }
+
   doc.addPage(pw.MultiPage(
-    pageFormat: _paper(st.paper),
-    margin: pw.EdgeInsets.all(small ? 24 : 36),
+    pageTheme: pw.PageTheme(
+      pageFormat: _paper(st.paper),
+      margin: pw.EdgeInsets.all(small ? 24 : 36),
+      theme: theme,
+      buildForeground: stamp == null ? null : (c) => c.pageNumber == 1 ? pw.Align(alignment: const pw.Alignment(0.55, -0.05), child: stamp) : pw.SizedBox(),
+    ),
     footer: (c) => pw.Column(children: [
       if (st.footer.isNotEmpty && c.pageNumber == c.pagesCount)
         pw.Padding(padding: const pw.EdgeInsets.only(bottom: 6), child: pw.Text(_clean(st.footer), style: pw.TextStyle(fontSize: fs, color: brand))),

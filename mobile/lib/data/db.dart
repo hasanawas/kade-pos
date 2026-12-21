@@ -3,7 +3,7 @@ import 'package:sqflite/sqflite.dart';
 
 /// The whole shop lives in one SQLite file on the phone. No server is needed.
 class AppDb {
-  static const version = 2;
+  static const version = 3;
 
   /// Opens (and creates on first run) the database. Tests pass an in-memory factory.
   static Future<Database> open({DatabaseFactory? factory, String? path}) async {
@@ -16,7 +16,7 @@ class AppDb {
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
         onCreate: (db, _) async {
           final batch = db.batch();
-          for (final s in [...schema, ...customerColumns, ...schemaV2]) {
+          for (final s in [...schema, ...customerColumns, ...schemaV2, ...schemaV3]) {
             batch.execute(s);
           }
           await batch.commit(noResult: true);
@@ -24,6 +24,11 @@ class AppDb {
         onUpgrade: (db, from, to) async {
           if (from < 2) {
             for (final s in [...customerColumns, ...schemaV2]) {
+              await db.execute(s);
+            }
+          }
+          if (from < 3) {
+            for (final s in schemaV3) {
               await db.execute(s);
             }
           }
@@ -37,6 +42,29 @@ class AppDb {
     'settings', 'staff', 'categories', 'products', 'customers', 'suppliers', 'shifts',
     'sales', 'sale_items', 'payments', 'stock_movements', 'customer_ledger', 'open_orders', 'audit_log',
     'expenses', 'invoices', 'invoice_items', 'invoice_payments',
+    'purchases', 'purchase_items', 'purchase_payments', 'cheques',
+  ];
+
+  /// Added in version 3: purchases from suppliers and the cheque register.
+  static const schemaV3 = [
+    '''CREATE TABLE purchases (
+      id TEXT PRIMARY KEY, number TEXT NOT NULL UNIQUE, supplier_id TEXT, supplier_name TEXT NOT NULL,
+      bill_ref TEXT NOT NULL DEFAULT '', purchase_date TEXT NOT NULL, subtotal_cents INTEGER NOT NULL,
+      discount_cents INTEGER NOT NULL DEFAULT 0, total_cents INTEGER NOT NULL, notes TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'open', staff_id TEXT NOT NULL, created_at TEXT NOT NULL)''',
+    'CREATE INDEX purchases_date ON purchases (purchase_date)',
+    '''CREATE TABLE purchase_items (
+      id TEXT PRIMARY KEY, purchase_id TEXT NOT NULL REFERENCES purchases (id), line_no INTEGER NOT NULL,
+      product_id TEXT, description TEXT NOT NULL, qty REAL NOT NULL, unit TEXT NOT NULL DEFAULT 'each',
+      unit_cost_cents INTEGER NOT NULL, line_total_cents INTEGER NOT NULL)''',
+    'CREATE INDEX purchase_items_purchase ON purchase_items (purchase_id)',
+    '''CREATE TABLE purchase_payments (
+      id TEXT PRIMARY KEY, purchase_id TEXT NOT NULL REFERENCES purchases (id), method TEXT NOT NULL,
+      amount_cents INTEGER NOT NULL, reference TEXT NOT NULL DEFAULT '', shift_id TEXT, staff_id TEXT NOT NULL, created_at TEXT NOT NULL)''',
+    'CREATE INDEX purchase_payments_purchase ON purchase_payments (purchase_id)',
+    '''CREATE TABLE cheques (
+      payment_id TEXT PRIMARY KEY, status TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL)''',
+    "ALTER TABLE customer_ledger ADD COLUMN method TEXT NOT NULL DEFAULT ''",
   ];
 
   /// Added in version 2: contact details used on invoices.

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../state/app_state.dart';
 import 'businesses_screen.dart';
+import 'setup_screen.dart';
 import 'common.dart';
 
 class LoginScreen extends StatelessWidget {
@@ -15,7 +16,7 @@ class LoginScreen extends StatelessWidget {
         child: Center(
           child: SingleChildScrollView(
             child: Column(children: [
-              const Icon(Icons.storefront, size: 44, color: brandPrimary),
+              BrandAvatar(logo: app.logo, type: app.config!.type, size: 72),
               const SizedBox(height: 8),
               Text(app.config!.shopName, style: Theme.of(context).textTheme.headlineSmall),
               const Text('Enter your PIN'),

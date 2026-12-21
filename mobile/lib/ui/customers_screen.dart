@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../data/models.dart';
 import '../state/app_state.dart';
 import 'common.dart';
+import 'payment_picker.dart';
 
 class CustomersScreen extends StatefulWidget {
   const CustomersScreen({super.key});
@@ -101,10 +102,10 @@ class CustomerDetail extends StatelessWidget {
                 icon: const Icon(Icons.payments),
                 label: const Text('Record a repayment'),
                 onPressed: () async {
-                  final v = await askText(context, 'Repayment from ${customer.name}', number: true, label: 'Amount');
+                  final v = await askPayment(context, 'Repayment from ${customer.name}', suggestedCents: run, message: 'Owes ${app.money(run)}');
                   if (v == null) return;
                   try {
-                    await app.repo.recordRepayment(customer.id, toCents(v), app.staff!.id, customer.name);
+                    await app.repo.recordRepayment(customer.id, v.cents, app.staff!.id, customer.name, method: v.choice.method, reference: v.choice.reference);
                     app.changed();
                   } catch (e) {
                     if (context.mounted) toast(context, e.toString(), error: true);

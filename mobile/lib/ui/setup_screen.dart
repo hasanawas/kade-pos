@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -11,6 +14,38 @@ IconData businessIcon(BusinessType t) => switch (t) {
       BusinessType.retail => Icons.store,
       BusinessType.services => Icons.content_cut,
     };
+
+/// The business logo in a rounded square, or the business-type icon if there is no logo.
+class BrandAvatar extends StatelessWidget {
+  final Uint8List? logo;
+  final BusinessType type;
+  final double size;
+  const BrandAvatar({super.key, required this.logo, required this.type, this.size = 44});
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: logo == null ? brandSecondary.withValues(alpha: 0.15) : Colors.white,
+          borderRadius: BorderRadius.circular(size * 0.22),
+          border: Border.all(color: Colors.black12),
+        ),
+        child: logo == null ? Icon(businessIcon(type), color: brandPrimary, size: size * 0.55) : Image.memory(logo!, fit: BoxFit.contain),
+      );
+}
+
+/// Picks a logo picture from the phone. Returns null if cancelled or too big.
+Future<Uint8List?> pickLogo(BuildContext context) async {
+  final f = await FilePicker.pickFile(type: FileType.image);
+  if (f == null) return null;
+  final bytes = await f.readAsBytes();
+  if (bytes.length > 1500000) {
+    if (context.mounted) toast(context, 'That picture is too big. Pick one under 1.5 MB.', error: true);
+    return null;
+  }
+  return bytes;
+}
 
 /// The first page: the business name and details and the kind of business.
 /// No account or login: the app opens straight in. A PIN lock can be turned on in Settings.
@@ -31,6 +66,7 @@ class _SetupScreenState extends State<SetupScreen> {
   final taxNo = TextEditingController();
   final currency = TextEditingController(text: 'Rs');
   bool demo = false;
+  Uint8List? logo;
   bool busy = false;
 
   Future<void> create() async {
@@ -39,7 +75,7 @@ class _SetupScreenState extends State<SetupScreen> {
     setState(() => busy = true);
     try {
       await app.createBusiness(
-        type: type, name: name.text.trim(), address: address.text.trim(), phone: phone.text.trim(), email: email.text.trim(),
+        logo: logo, type: type, name: name.text.trim(), address: address.text.trim(), phone: phone.text.trim(), email: email.text.trim(),
         taxNo: taxNo.text.trim(), currency: currency.text.trim().isEmpty ? 'Rs' : currency.text.trim(),
         ownerName: owner.text.trim().isEmpty ? 'Owner' : owner.text.trim(), demo: demo,
       );
@@ -72,13 +108,39 @@ class _SetupScreenState extends State<SetupScreen> {
                 const SizedBox(height: 12),
                 const Icon(Icons.storefront, size: 52, color: brandPrimary),
                 const SizedBox(height: 8),
-                Text('Welcome to Kadé POS', textAlign: TextAlign.center, style: text.headlineSmall),
+                Text('Welcome to Kadé POS / ERP', textAlign: TextAlign.center, style: text.headlineSmall),
                 const SizedBox(height: 4),
                 const Text('Tell us about your business. No account or login needed: everything stays on this phone.', textAlign: TextAlign.center),
                 const SizedBox(height: 24),
               ],
               Text('Business details', style: text.titleMedium),
               const SizedBox(height: 10),
+              Row(children: [
+                GestureDetector(
+                  onTap: () async {
+                    final b = await pickLogo(context);
+                    if (b != null) setState(() => logo = b);
+                  },
+                  child: logo == null
+                      ? Container(
+                          width: 72,
+                          height: 72,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: brandSecondary, width: 2),
+                          ),
+                          child: const Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                            Icon(Icons.add_a_photo, color: brandSecondary),
+                            Text('Logo', style: TextStyle(fontSize: 12, color: brandSecondary)),
+                          ]),
+                        )
+                      : BrandAvatar(logo: logo, type: type, size: 72),
+                ),
+                const SizedBox(width: 14),
+                const Expanded(child: Text('Add your logo or shop photo. It appears in the app and on every invoice and receipt you send.')),
+              ]),
+              const SizedBox(height: 14),
               TextField(controller: name, autofocus: true, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Business name *', prefixIcon: Icon(Icons.storefront))),
               const SizedBox(height: 12),
               TextField(controller: owner, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Owner name', prefixIcon: Icon(Icons.person))),

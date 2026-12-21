@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 
 import '../data/models.dart';
 import '../state/app_state.dart';
-import 'common.dart';
 import 'bills_screen.dart';
 import 'businesses_screen.dart';
 import 'expenses_screen.dart';
@@ -12,7 +11,9 @@ import 'setup_screen.dart';
 import 'suppliers_screen.dart';
 import 'customers_screen.dart';
 import 'products_screen.dart';
-import 'reports_screen.dart';
+import 'accounts_screen.dart';
+import 'home_screen.dart';
+import 'purchases_screen.dart';
 import 'sell_screen.dart';
 import 'settings_screen.dart';
 import 'shift_screen.dart';
@@ -31,10 +32,10 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final pages = <(String, IconData, Widget)>[
+      ('Home', Icons.home, HomeScreen(onSell: () => setState(() => tab = 1))),
       ('Sell', Icons.point_of_sale, const SellScreen()),
-      ('Bills', Icons.receipt_long, const BillsScreen()),
-      if (app.features.invoices) ('Invoices', Icons.description, const InvoicesScreen()),
-      if (app.isManager) ('Reports', Icons.bar_chart, const ReportsScreen()),
+      if (app.features.invoices) ('Invoices', Icons.description, const InvoicesScreen()) else ('Bills', Icons.receipt_long, const BillsScreen()),
+      if (app.isManager) ('Accounts', Icons.insights, const AccountsScreen()),
       ('More', Icons.menu, const MoreScreen()),
     ];
     if (tab >= pages.length) tab = 0;
@@ -60,7 +61,7 @@ class MoreScreen extends StatelessWidget {
       appBar: AppBar(title: Text(app.config!.shopName)),
       body: ListView(children: [
         ListTile(
-          leading: CircleAvatar(backgroundColor: brandPrimary.withValues(alpha: 0.1), child: Icon(businessIcon(app.config!.type), color: brandPrimary)),
+          leading: BrandAvatar(logo: app.logo, type: app.config!.type),
           title: Text(app.config!.shopName, style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text(app.config!.pinLock ? '${app.staff!.name} · ${app.staff!.role.label}' : app.config!.type.label),
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -80,11 +81,14 @@ class MoreScreen extends StatelessWidget {
             ),
           ),
         const Divider(),
+        ListTile(leading: const Icon(Icons.receipt_long), title: const Text('Bills and returns'), onTap: () => open(const BillsScreen())),
         if (app.isManager) ListTile(leading: const Icon(Icons.inventory_2), title: Text(app.config!.type.name == 'restaurant' ? 'Menu items' : 'Products'), onTap: () => open(const ProductsScreen())),
         if (app.isManager && f.stock) ListTile(leading: const Icon(Icons.warehouse), title: const Text('Stock'), onTap: () => open(const StockScreen())),
         if (f.credit) ListTile(leading: const Icon(Icons.people), title: const Text('Customers and credit book'), onTap: () => open(const CustomersScreen())),
         if (app.isManager && f.expenses) ListTile(leading: const Icon(Icons.account_balance_wallet), title: const Text('Expenses'), onTap: () => open(const ExpensesScreen())),
+        if (app.isManager && f.suppliers) ListTile(leading: const Icon(Icons.shopping_cart_checkout), title: const Text('Purchases (stock bought)'), onTap: () => open(const PurchasesScreen())),
         if (app.isManager && f.suppliers) ListTile(leading: const Icon(Icons.local_shipping), title: const Text('Suppliers'), onTap: () => open(const SuppliersScreen())),
+        if (app.isManager) ListTile(leading: const Icon(Icons.insights), title: const Text('Accounts and reports'), onTap: () => open(const AccountsScreen())),
         if (f.shifts) ListTile(leading: const Icon(Icons.schedule), title: const Text('Shift and cash'), onTap: () => open(const ShiftScreen())),
         ListTile(leading: const Icon(Icons.settings), title: const Text('Settings'), onTap: () => open(const SettingsScreen())),
       ]),

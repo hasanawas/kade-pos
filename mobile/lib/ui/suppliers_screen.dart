@@ -6,7 +6,7 @@ import '../data/models.dart';
 import '../data/repo.dart';
 import '../state/app_state.dart';
 import 'common.dart';
-import 'expenses_screen.dart';
+import 'purchases_screen.dart';
 
 class SuppliersScreen extends StatelessWidget {
   const SuppliersScreen({super.key});
@@ -88,9 +88,11 @@ class SupplierDetail extends StatelessWidget {
           if (context.mounted) Navigator.pop(context);
         }),
       ]),
-      floatingActionButton: app.features.expenses
-          ? FloatingActionButton.extended(onPressed: () => addExpense(context, app, supplier: s), icon: const Icon(Icons.payments), label: const Text('Record payment'))
-          : null,
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PurchaseEditor(supplier: s))),
+        icon: const Icon(Icons.add_shopping_cart),
+        label: const Text('New purchase'),
+      ),
       body: FutureBuilder(
         key: ValueKey(app.rev),
         future: app.repo.supplierHistory(s),
@@ -100,7 +102,28 @@ class SupplierDetail extends StatelessWidget {
           final paid = h.payments.fold<int>(0, (x, e) => x + e.amountCents);
           return ListView(padding: const EdgeInsets.only(bottom: 88), children: [
             ListTile(title: Text([s.phone, s.email].where((x) => x.isNotEmpty).join(' · ')), subtitle: Text([s.address, s.note].where((x) => x.isNotEmpty).join('\n'))),
-            Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Kpi('Paid to ${s.name}', app.money(paid))),
+            FutureBuilder(
+              future: app.repo.purchases(supplierId: s.id),
+              builder: (_, ps) {
+                final list = ps.data ?? const <Purchase>[];
+                final owed = list.where((p) => !p.cancelled).fold<int>(0, (x, p) => x + p.balanceCents);
+                return Column(children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Row(children: [
+                      Expanded(child: Kpi('You owe ${s.name}', app.money(owed), color: owed > 0 ? Colors.orange.shade50 : null)),
+                      Expanded(child: Kpi('Other payments', app.money(paid))),
+                    ]),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.receipt_long),
+                    title: Text('Purchases and bills (${list.length})'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PurchasesScreen(supplier: s))),
+                  ),
+                ]);
+              },
+            ),
             const Padding(padding: EdgeInsets.fromLTRB(16, 16, 16, 4), child: Text('Payments', style: TextStyle(fontWeight: FontWeight.bold))),
             if (h.payments.isEmpty) const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Text('None yet', style: TextStyle(color: Colors.grey))),
             for (final e in h.payments)

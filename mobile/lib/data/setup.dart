@@ -191,7 +191,7 @@ Future<void> _loadDemo(Repo repo, BusinessType type) async {
   // A few expenses, and an invoice and a quotation for the invoices screen.
   final owner = staff.firstWhere((s) => s.role == Role.owner);
   final now = DateTime.now();
-  for (final e in [('Electricity', 'CEB bill', 8450), ('Rent', 'Shop rent', 35000), ('Transport', 'Three-wheeler to market', 1200), ('Packaging', 'Shopping bags', 2300)]) {
+  for (final e in [('Electricity', 'CEB bill', 4450), ('Rent', 'Store room rent', 12000), ('Transport', 'Three-wheeler to market', 1200), ('Packaging', 'Shopping bags', 2300)]) {
     await repo.addExpense(category: e.$1, description: e.$2, amountCents: e.$3 * 100, method: 'cash', staffId: owner.id,
         at: DateTime(now.year, now.month, now.day - 1 - rnd.nextInt(10), 10).toUtc().toIso8601String());
   }
