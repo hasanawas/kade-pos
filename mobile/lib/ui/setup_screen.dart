@@ -13,6 +13,7 @@ IconData businessIcon(BusinessType t) => switch (t) {
       BusinessType.restaurant => Icons.restaurant,
       BusinessType.retail => Icons.store,
       BusinessType.services => Icons.content_cut,
+      BusinessType.manufacturer => Icons.factory,
     };
 
 /// The business logo in a rounded square, or the business-type icon if there is no logo.
@@ -66,6 +67,7 @@ class _SetupScreenState extends State<SetupScreen> {
   final taxNo = TextEditingController();
   final currency = TextEditingController(text: 'Rs');
   bool demo = false;
+  bool alsoRetail = false;
   Uint8List? logo;
   bool busy = false;
 
@@ -78,6 +80,7 @@ class _SetupScreenState extends State<SetupScreen> {
         logo: logo, type: type, name: name.text.trim(), address: address.text.trim(), phone: phone.text.trim(), email: email.text.trim(),
         taxNo: taxNo.text.trim(), currency: currency.text.trim().isEmpty ? 'Rs' : currency.text.trim(),
         ownerName: owner.text.trim().isEmpty ? 'Owner' : owner.text.trim(), demo: demo,
+        retailCounter: type.isSupplier ? alsoRetail : null,
       );
     } catch (e) {
       if (mounted) {
@@ -179,6 +182,14 @@ class _SetupScreenState extends State<SetupScreen> {
                     trailing: type == t ? const Icon(Icons.check_circle, color: brandPrimary) : null,
                     onTap: () => setState(() => type = t),
                   ),
+                ),
+              if (type.isSupplier)
+                SwitchListTile(
+                  contentPadding: const EdgeInsets.only(left: 4),
+                  value: alsoRetail,
+                  onChanged: (v) => setState(() => alsoRetail = v),
+                  title: const Text('We also sell to the public'),
+                  subtitle: const Text('Adds a shop counter (Sell tab) with retail prices, next to your wholesale orders'),
                 ),
               const Padding(
                 padding: EdgeInsets.only(top: 4, left: 4),

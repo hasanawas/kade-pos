@@ -69,11 +69,19 @@ class Product {
   final bool active;
   final String createdAt;
 
+  /// Price for shops and other businesses buying in bulk. 0 means use [priceCents].
+  final int wholesaleCents;
+
+  /// A raw material or packing item: used in production, not sold at the counter.
+  final bool isMaterial;
+
   Product({
     required this.id, required this.name, this.nameLocal = '', this.barcode = '', this.categoryId, this.unit = 'each',
     this.soldByWeight = false, this.costCents = 0, required this.priceCents, this.trackStock = true, this.reorderLevel = 0,
-    this.active = true, required this.createdAt,
+    this.active = true, required this.createdAt, this.wholesaleCents = 0, this.isMaterial = false,
   });
+
+  int priceFor(String tier) => tier == 'wholesale' && wholesaleCents > 0 ? wholesaleCents : priceCents;
 
   factory Product.fromMap(Map<String, Object?> m) => Product(
         id: m['id'] as String,
@@ -89,12 +97,15 @@ class Product {
         reorderLevel: (m['reorder_level'] as num).toDouble(),
         active: _b(m['active']),
         createdAt: m['created_at'] as String,
+        wholesaleCents: (m['wholesale_cents'] as int?) ?? 0,
+        isMaterial: _b(m['is_material'] ?? 0),
       );
 
   Map<String, Object?> toMap() => {
         'id': id, 'name': name, 'name_local': nameLocal, 'barcode': barcode, 'category_id': categoryId, 'unit': unit,
         'sold_by_weight': soldByWeight ? 1 : 0, 'cost_cents': costCents, 'price_cents': priceCents,
         'track_stock': trackStock ? 1 : 0, 'reorder_level': reorderLevel, 'active': active ? 1 : 0, 'created_at': createdAt,
+        'wholesale_cents': wholesaleCents, 'is_material': isMaterial ? 1 : 0,
       };
 }
 
@@ -106,14 +117,22 @@ class Customer {
   final String address;
   final int creditLimitCents;
   final String createdAt;
-  Customer({required this.id, required this.name, this.phone = '', this.email = '', this.address = '', this.creditLimitCents = 0, required this.createdAt});
+
+  /// 'retail' or 'wholesale' (a shop or business that gets wholesale prices).
+  final String priceTier;
+
+  /// Delivery route or area, for suppliers with vans and sales reps.
+  final String route;
+  Customer({required this.id, required this.name, this.phone = '', this.email = '', this.address = '', this.creditLimitCents = 0, required this.createdAt, this.priceTier = 'retail', this.route = ''});
+  bool get isShop => priceTier == 'wholesale';
   factory Customer.fromMap(Map<String, Object?> m) => Customer(
       id: m['id'] as String, name: m['name'] as String, phone: m['phone'] as String,
       email: (m['email'] as String?) ?? '', address: (m['address'] as String?) ?? '',
-      creditLimitCents: m['credit_limit_cents'] as int, createdAt: m['created_at'] as String);
+      creditLimitCents: m['credit_limit_cents'] as int, createdAt: m['created_at'] as String,
+      priceTier: (m['price_tier'] as String?) ?? 'retail', route: (m['route'] as String?) ?? '');
   Map<String, Object?> toMap() => {
         'id': id, 'name': name, 'phone': phone, 'email': email, 'address': address,
-        'credit_limit_cents': creditLimitCents, 'created_at': createdAt,
+        'credit_limit_cents': creditLimitCents, 'created_at': createdAt, 'price_tier': priceTier, 'route': route,
       };
 }
 
@@ -144,7 +163,7 @@ class Expense {
 }
 
 /// The kinds of document the app can make. Each can be switched on or off in Settings.
-enum InvoiceKind { invoice, quotation, receipt, proforma, delivery, creditNote, purchaseOrder }
+enum InvoiceKind { invoice, quotation, receipt, proforma, delivery, creditNote, purchaseOrder, salesOrder }
 
 extension InvoiceKindX on InvoiceKind {
   String get label => switch (this) {
@@ -155,6 +174,7 @@ extension InvoiceKindX on InvoiceKind {
         InvoiceKind.delivery => 'Delivery note',
         InvoiceKind.creditNote => 'Credit note',
         InvoiceKind.purchaseOrder => 'Purchase order',
+        InvoiceKind.salesOrder => 'Order',
       };
   String get plural => switch (this) {
         InvoiceKind.delivery => 'Delivery notes',
@@ -172,6 +192,7 @@ extension InvoiceKindX on InvoiceKind {
         InvoiceKind.delivery => 'What was delivered, without prices',
         InvoiceKind.creditNote => 'Money or goods given back to a customer',
         InvoiceKind.purchaseOrder => 'An order you send to a supplier',
+        InvoiceKind.salesOrder => "A shop's order: pack it, deliver it, then make the invoice",
       };
   String get defaultPrefix => switch (this) {
         InvoiceKind.invoice => 'INV-',
@@ -181,6 +202,7 @@ extension InvoiceKindX on InvoiceKind {
         InvoiceKind.delivery => 'DN-',
         InvoiceKind.creditNote => 'CN-',
         InvoiceKind.purchaseOrder => 'PO-',
+        InvoiceKind.salesOrder => 'SO-',
       };
 
   /// Only invoices collect payments over time. Cash receipts are paid when made.
@@ -200,13 +222,14 @@ extension InvoiceKindX on InvoiceKind {
         InvoiceKind.quotation || InvoiceKind.proforma => 'Prepared for',
         InvoiceKind.delivery => 'Deliver to',
         InvoiceKind.purchaseOrder => 'Supplier',
+        InvoiceKind.salesOrder => 'Order from',
         InvoiceKind.receipt => 'Received from',
         _ => 'Bill to',
       };
   String? get dueLabel => switch (this) {
         InvoiceKind.invoice => 'Due date',
         InvoiceKind.quotation || InvoiceKind.proforma => 'Valid until',
-        InvoiceKind.purchaseOrder => 'Deliver by',
+        InvoiceKind.purchaseOrder || InvoiceKind.salesOrder => 'Deliver by',
         _ => null,
       };
 }
@@ -216,17 +239,17 @@ class InvoiceStyle {
   String template; // classic, modern, simple
   int color;
   String paper; // a4, a5, letter
-  bool showLogo, showSignature, showItemNo, showDiscount, showBank, showTerms, showTaxNo, showQr;
+  bool showLogo, showSignature, showItemNo, showDiscount, showBank, showTerms, showTaxNo, showQr, showPhotos;
   String footer;
   InvoiceStyle({
     this.template = 'modern', this.color = 0xFF15304B, this.paper = 'a4', this.showLogo = true, this.showSignature = true,
     this.showItemNo = true, this.showDiscount = true, this.showBank = true, this.showTerms = true, this.showTaxNo = true,
-    this.showQr = false, this.footer = 'Thank you for your business.',
+    this.showQr = false, this.footer = 'Thank you for your business.', this.showPhotos = true,
   });
   Map<String, Object?> toJson() => {
         'template': template, 'color': color, 'paper': paper, 'showLogo': showLogo, 'showSignature': showSignature,
         'showItemNo': showItemNo, 'showDiscount': showDiscount, 'showBank': showBank, 'showTerms': showTerms,
-        'showTaxNo': showTaxNo, 'showQr': showQr, 'footer': footer,
+        'showTaxNo': showTaxNo, 'showQr': showQr, 'footer': footer, 'showPhotos': showPhotos,
       };
   factory InvoiceStyle.fromJson(Map<String, dynamic> j) {
     final d = InvoiceStyle();
@@ -236,6 +259,7 @@ class InvoiceStyle {
       showLogo: b('showLogo', d.showLogo), showSignature: b('showSignature', d.showSignature), showItemNo: b('showItemNo', d.showItemNo),
       showDiscount: b('showDiscount', d.showDiscount), showBank: b('showBank', d.showBank), showTerms: b('showTerms', d.showTerms),
       showTaxNo: b('showTaxNo', d.showTaxNo), showQr: b('showQr', d.showQr), footer: (j['footer'] as String?) ?? d.footer,
+      showPhotos: b('showPhotos', d.showPhotos),
     );
   }
 }
@@ -290,6 +314,7 @@ class Invoice {
   String get status {
     if (cancelled) return 'Cancelled';
     if (kind == InvoiceKind.quotation || kind == InvoiceKind.proforma) return convertedTo != null ? 'Accepted' : 'Open';
+    if (kind == InvoiceKind.salesOrder) return convertedTo != null ? 'Invoiced' : 'To deliver';
     if (kind == InvoiceKind.receipt) return 'Paid';
     if (kind == InvoiceKind.delivery) return 'Delivered';
     if (kind == InvoiceKind.creditNote) return 'Issued';
@@ -490,7 +515,7 @@ class PurchaseLine {
 
 // ---------------- Shop configuration: what kind of business and which features are on ----------------
 
-enum BusinessType { grocery, restaurant, retail, services }
+enum BusinessType { grocery, restaurant, retail, services, manufacturer }
 
 extension BusinessTypeX on BusinessType {
   String get label => switch (this) {
@@ -498,22 +523,32 @@ extension BusinessTypeX on BusinessType {
         BusinessType.restaurant => 'Hotel, restaurant or café',
         BusinessType.retail => 'Other shop',
         BusinessType.services => 'Salon, repairs or services',
+        BusinessType.manufacturer => 'Manufacturer, wholesaler or distributor',
       };
   String get hint => switch (this) {
         BusinessType.grocery => 'Barcodes, loose goods by weight, stock, credit book',
         BusinessType.restaurant => 'Menu buttons, tables and open orders, kitchen tickets',
         BusinessType.retail => 'Pharmacy, hardware, clothing, phone shop and more',
         BusinessType.services => 'Service buttons, appointments paid later, invoices',
+        BusinessType.manufacturer => 'Production, wholesale prices, orders from shops, routes',
       };
+  bool get isSupplier => this == BusinessType.manufacturer;
   bool get sellsServices => this == BusinessType.restaurant || this == BusinessType.services;
 }
 
 class Features {
   bool barcode, weighed, stock, credit, shifts, discounts, tables, kitchenTickets, menuGrid, localNames, invoices, expenses, suppliers;
+
+  /// Supplier side: recipes and production runs; wholesale prices for shops; orders from shops.
+  bool production, wholesale, orders;
+
+  /// The shop counter (Sell tab). A supplier switches it on when they also sell to the public.
+  bool retail;
   Features({
     this.barcode = true, this.weighed = false, this.stock = true, this.credit = true, this.shifts = false,
     this.discounts = true, this.tables = false, this.kitchenTickets = false, this.menuGrid = false, this.localNames = false,
     this.invoices = true, this.expenses = true, this.suppliers = true,
+    this.production = false, this.wholesale = false, this.orders = false, this.retail = true,
   });
 
   factory Features.preset(BusinessType t) => switch (t) {
@@ -521,12 +556,14 @@ class Features {
         BusinessType.restaurant => Features(barcode: false, stock: false, credit: false, tables: true, kitchenTickets: true, menuGrid: true, localNames: true),
         BusinessType.retail => Features(),
         BusinessType.services => Features(barcode: false, stock: false, menuGrid: true),
+        BusinessType.manufacturer => Features(production: true, wholesale: true, orders: true, retail: false),
       };
 
   Map<String, Object?> toJson() => {
         'barcode': barcode, 'weighed': weighed, 'stock': stock, 'credit': credit, 'shifts': shifts, 'discounts': discounts,
         'tables': tables, 'kitchenTickets': kitchenTickets, 'menuGrid': menuGrid, 'localNames': localNames,
         'invoices': invoices, 'expenses': expenses, 'suppliers': suppliers,
+        'production': production, 'wholesale': wholesale, 'orders': orders, 'retail': retail,
       };
 
   factory Features.fromJson(Map<String, dynamic> j, BusinessType t) {
@@ -537,6 +574,7 @@ class Features {
       shifts: g('shifts', d.shifts), discounts: g('discounts', d.discounts), tables: g('tables', d.tables),
       kitchenTickets: g('kitchenTickets', d.kitchenTickets), menuGrid: g('menuGrid', d.menuGrid), localNames: g('localNames', d.localNames),
       invoices: g('invoices', d.invoices), expenses: g('expenses', d.expenses), suppliers: g('suppliers', d.suppliers),
+      production: g('production', d.production), wholesale: g('wholesale', d.wholesale), orders: g('orders', d.orders), retail: g('retail', d.retail),
     );
   }
 }
@@ -592,7 +630,13 @@ class ShopConfig {
     return '${prefixFor(k)}${n.toString().padLeft(4, '0')}';
   }
 
-  List<InvoiceKind> get docKinds => [for (final k in InvoiceKind.values) if (enabledDocs.contains(k.name) || k == InvoiceKind.invoice) k];
+  /// The document types in use. Orders from shops come right after invoices, as suppliers use them most.
+  List<InvoiceKind> get docKinds => [
+        InvoiceKind.invoice,
+        if (features.orders || enabledDocs.contains('salesOrder')) InvoiceKind.salesOrder,
+        for (final k in InvoiceKind.values)
+          if (k != InvoiceKind.invoice && k != InvoiceKind.salesOrder && enabledDocs.contains(k.name)) k,
+      ];
 
   /// Keeps the counters that other screens may have moved on.
   void keepCountersFrom(ShopConfig now) {
@@ -650,4 +694,21 @@ class ShopConfig {
       docNotes: ((j['docNotes'] ?? {}) as Map).map((k, v) => MapEntry(k as String, v as String)),
     )..hideGuide = (j['hideGuide'] ?? false) as bool;
   }
+}
+
+
+/// One production run: raw materials go out of stock and finished goods come in.
+class ProductionRun {
+  final Map<String, Object?> m;
+  ProductionRun(this.m);
+  String get id => m['id'] as String;
+  String get number => m['number'] as String;
+  String get productId => m['product_id'] as String;
+  String get productName => (m['product_name'] as String?) ?? '';
+  double get qty => (m['qty'] as num).toDouble();
+  int get materialCostCents => m['material_cost_cents'] as int;
+  int get extraCostCents => m['extra_cost_cents'] as int;
+  int get unitCostCents => m['unit_cost_cents'] as int;
+  String get note => m['note'] as String;
+  String get createdAt => m['created_at'] as String;
 }

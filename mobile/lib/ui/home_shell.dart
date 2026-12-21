@@ -13,6 +13,7 @@ import 'customers_screen.dart';
 import 'products_screen.dart';
 import 'accounts_screen.dart';
 import 'home_screen.dart';
+import 'production_screen.dart';
 import 'purchases_screen.dart';
 import 'sell_screen.dart';
 import 'settings_screen.dart';
@@ -47,7 +48,7 @@ class _HomeShellState extends State<HomeShell> {
     final app = context.watch<AppState>();
     final pages = <(String, IconData, Widget)>[
       ('Home', Icons.home, HomeScreen(onSell: () => setState(() => tab = 1))),
-      ('Sell', Icons.point_of_sale, const SellScreen()),
+      if (app.features.retail) ('Sell', Icons.point_of_sale, const SellScreen()),
       if (app.features.invoices) ('Invoices', Icons.description, const InvoicesScreen()) else ('Bills', Icons.receipt_long, const BillsScreen()),
       if (app.isManager) ('Accounts', Icons.insights, const AccountsScreen()),
       ('More', Icons.menu, const MoreScreen()),
@@ -95,10 +96,13 @@ class MoreScreen extends StatelessWidget {
             ),
           ),
         const Divider(),
-        ListTile(leading: const Icon(Icons.receipt_long), title: const Text('Bills and returns'), onTap: () => open(const BillsScreen())),
+        if (f.retail) ListTile(leading: const Icon(Icons.receipt_long), title: const Text('Bills and returns'), onTap: () => open(const BillsScreen())),
         if (app.isManager) ListTile(leading: const Icon(Icons.inventory_2), title: Text(app.config!.type.name == 'restaurant' ? 'Menu items' : 'Products'), onTap: () => open(const ProductsScreen())),
         if (app.isManager && f.stock) ListTile(leading: const Icon(Icons.warehouse), title: const Text('Stock'), onTap: () => open(const StockScreen())),
-        if (f.credit) ListTile(leading: const Icon(Icons.people), title: const Text('Customers and credit book'), onTap: () => open(const CustomersScreen())),
+        if (f.credit || f.wholesale)
+          ListTile(leading: Icon(f.wholesale ? Icons.storefront : Icons.people), title: Text(f.wholesale ? 'Customers and shops' : 'Customers and credit book'), onTap: () => open(const CustomersScreen())),
+        if (app.isManager && f.production)
+          ListTile(leading: const Icon(Icons.precision_manufacturing), title: const Text('Production and recipes'), onTap: () => open(const ProductionScreen())),
         if (app.isManager && f.expenses) ListTile(leading: const Icon(Icons.account_balance_wallet), title: const Text('Expenses'), onTap: () => open(const ExpensesScreen())),
         if (app.isManager && f.suppliers) ListTile(leading: const Icon(Icons.shopping_cart_checkout), title: const Text('Purchases (stock bought)'), onTap: () => open(const PurchasesScreen())),
         if (app.isManager && f.suppliers) ListTile(leading: const Icon(Icons.local_shipping), title: const Text('Suppliers'), onTap: () => open(const SuppliersScreen())),

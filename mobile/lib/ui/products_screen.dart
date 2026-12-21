@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -5,6 +7,8 @@ import '../data/models.dart';
 import '../data/repo.dart';
 import '../state/app_state.dart';
 import 'common.dart';
+import 'photos.dart';
+import 'production_screen.dart';
 import 'scan_screen.dart';
 
 class ProductsScreen extends StatefulWidget {
@@ -16,6 +20,8 @@ class ProductsScreen extends StatefulWidget {
 class _ProductsScreenState extends State<ProductsScreen> {
   String q = '';
   String? cat;
+  String show = 'all'; // all, low, materials, goods, hidden
+  String sort = 'name'; // name, price, stock
 
   @override
   Widget build(BuildContext context) {
@@ -28,18 +34,64 @@ class _ProductsScreenState extends State<ProductsScreen> {
       floatingActionButton: FloatingActionButton.extended(onPressed: () => edit(null), icon: const Icon(Icons.add), label: const Text('Add')),
       body: FutureBuilder(
         key: ValueKey(app.rev),
-        future: Future.wait([app.repo.products(), app.repo.categories(), app.repo.stockLevels()]),
+        future: Future.wait([app.repo.products(), app.repo.categories(), app.repo.stockLevels(), app.repo.productPhotos()]),
         builder: (_, snap) {
           if (!snap.hasData) return const Center(child: CircularProgressIndicator());
           final products = snap.data![0] as List<Product>;
           final cats = snap.data![1] as List<Category>;
           final levels = snap.data![2] as Map<String, double>;
+          final photos = snap.data![3] as Map<String, Uint8List>;
           final s = q.toLowerCase();
-          final shown = products.where((p) => (cat == null || p.categoryId == cat) && (s.isEmpty || p.name.toLowerCase().contains(s) || p.barcode.contains(s) || p.nameLocal.contains(q))).toList();
+          bool isLow(Product p) => p.trackStock && (levels[p.id] ?? 0) <= p.reorderLevel;
+          final shown = products.where((p) {
+            if (cat != null && p.categoryId != cat) return false;
+            if (s.isNotEmpty && !(p.name.toLowerCase().contains(s) || p.barcode.contains(s) || p.nameLocal.contains(q))) return false;
+            return switch (show) {
+              'low' => isLow(p),
+              'materials' => p.isMaterial,
+              'goods' => !p.isMaterial,
+              'hidden' => !p.active,
+              _ => true,
+            };
+          }).toList()
+            ..sort((a, b) => switch (sort) {
+                  'price' => b.priceCents.compareTo(a.priceCents),
+                  'stock' => (levels[a.id] ?? 0).compareTo(levels[b.id] ?? 0),
+                  _ => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+                });
           return Column(children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-              child: TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search'), onChanged: (v) => setState(() => q = v)),
+              child: Row(children: [
+                Expanded(child: TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search name or barcode'), onChanged: (v) => setState(() => q = v))),
+                PopupMenuButton<String>(
+                  tooltip: 'Sort',
+                  icon: const Icon(Icons.sort),
+                  initialValue: sort,
+                  onSelected: (v) => setState(() => sort = v),
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 'name', child: Text('Sort by name')),
+                    PopupMenuItem(value: 'price', child: Text('Highest price first')),
+                    PopupMenuItem(value: 'stock', child: Text('Lowest stock first')),
+                  ],
+                ),
+              ]),
+            ),
+            SizedBox(
+              height: 44,
+              child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 8), children: [
+                for (final o in [
+                  ('all', 'Everything'),
+                  if (app.features.stock) ('low', 'Low stock'),
+                  if (app.features.production) ('goods', 'Products'),
+                  if (app.features.production) ('materials', 'Raw materials'),
+                  ('hidden', 'Hidden'),
+                ])
+                  Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: FilterChip(label: Text(o.$2), selected: show == o.$1, onSelected: (_) => setState(() => show = o.$1)),
+                  ),
+              ]),
             ),
             SizedBox(
               height: 48,
@@ -60,14 +112,19 @@ class _ProductsScreenState extends State<ProductsScreen> {
                         final st = levels[p.id] ?? 0;
                         final low = app.features.stock && p.trackStock && st <= p.reorderLevel;
                         return ListTile(
+                          leading: ProductThumb(photos[p.id], icon: p.isMaterial ? Icons.grain : Icons.inventory_2_outlined),
                           title: Text(p.name, style: TextStyle(color: p.active ? null : Colors.grey)),
                           subtitle: Text([
                             if (p.nameLocal.isNotEmpty) p.nameLocal,
                             if (p.barcode.isNotEmpty) p.barcode,
                             if (app.features.stock && p.trackStock) 'stock ${qtyText(st, p.unit)}',
+                            if (p.isMaterial) 'raw material',
                             if (!p.active) 'hidden',
                           ].join(' · '), style: TextStyle(color: low ? Colors.red.shade700 : null)),
-                          trailing: Text('${amount(p.priceCents)}${p.soldByWeight ? '/kg' : ''}', style: const TextStyle(fontWeight: FontWeight.w600)),
+                          trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+                            Text(p.isMaterial ? 'cost ${amount(p.costCents)}' : '${amount(p.priceCents)}${p.soldByWeight ? '/kg' : ''}', style: const TextStyle(fontWeight: FontWeight.w600)),
+                            if (app.features.wholesale && p.wholesaleCents > 0) Text('wholesale ${amount(p.wholesaleCents)}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                          ]),
                           onTap: () => edit(p),
                         );
                       },
@@ -103,12 +160,19 @@ class _ProductFormState extends State<ProductForm> {
   late bool weight = widget.product?.soldByWeight ?? false;
   late bool track = widget.product?.trackStock ?? true;
   late bool active = widget.product?.active ?? true;
+  late bool material = widget.product?.isMaterial ?? false;
+  late String unit = widget.product?.unit ?? 'each';
+  late final wholesale = TextEditingController(text: (widget.product?.wholesaleCents ?? 0) > 0 ? fromCents(widget.product!.wholesaleCents) : '');
+  Uint8List? photo;
+  bool photoChanged = false;
   List<Category> cats = [];
 
   @override
   void initState() {
     super.initState();
-    context.read<AppState>().repo.categories().then((c) => setState(() => cats = c));
+    final repo = context.read<AppState>().repo;
+    repo.categories().then((c) => setState(() => cats = c));
+    if (widget.product != null) repo.productPhoto(widget.product!.id).then((b) => setState(() => photo = b));
   }
 
   @override
@@ -130,7 +194,34 @@ class _ProductFormState extends State<ProductForm> {
           ),
       ]),
       body: ListView(padding: const EdgeInsets.all(16), children: [
-        TextField(controller: name, autofocus: widget.product == null, decoration: const InputDecoration(labelText: 'Name')),
+        Row(children: [
+          InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: () async {
+              final b = await pickPhoto(context, canRemove: photo != null);
+              if (b == null) return;
+              setState(() {
+                photo = b.isEmpty ? null : b;
+                photoChanged = true;
+              });
+            },
+            child: Stack(children: [
+              ProductThumb(photo, size: 84, icon: Icons.add_a_photo_outlined),
+              if (photo == null)
+                const Positioned(bottom: 6, left: 0, right: 0, child: Text('Photo', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Color(0xFF8DA2B5)))),
+            ]),
+          ),
+          const SizedBox(width: 14),
+          Expanded(child: TextField(controller: name, autofocus: widget.product == null, decoration: const InputDecoration(labelText: 'Name'))),
+        ]),
+        if (f.production)
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: material,
+            onChanged: (v) => setState(() => material = v),
+            title: const Text('Raw material or packing'),
+            subtitle: const Text('Used to make your products. Not sold to customers.'),
+          ),
         if (f.localNames) ...[gap, TextField(controller: local, decoration: const InputDecoration(labelText: 'Name in Sinhala or Tamil (optional)'))],
         if (f.barcode) ...[
           gap,
@@ -153,12 +244,39 @@ class _ProductFormState extends State<ProductForm> {
           onChanged: (v) => setState(() => cat = v),
         ),
         gap,
-        Row(children: [
+        if (!material) Row(children: [
           Expanded(child: TextField(controller: price, keyboardType: const TextInputType.numberWithOptions(decimal: true), inputFormatters: moneyInput, decoration: InputDecoration(labelText: weight ? 'Price per kg' : 'Selling price', prefixText: '${app.config!.currency} '))),
           const SizedBox(width: 12),
           Expanded(child: TextField(controller: cost, keyboardType: const TextInputType.numberWithOptions(decimal: true), inputFormatters: moneyInput, decoration: InputDecoration(labelText: 'Cost (for profit)', prefixText: '${app.config!.currency} '))),
         ]),
-        if (f.weighed) SwitchListTile(contentPadding: EdgeInsets.zero, value: weight, onChanged: (v) => setState(() => weight = v), title: const Text('Sold loose by weight')),
+        if (material)
+          DropdownButtonFormField<String>(
+            initialValue: unit,
+            decoration: const InputDecoration(labelText: 'Measured in'),
+            items: [for (final u in {'each', 'kg', 'g', 'L', 'ml', 'm', 'pack', 'roll', unit}) DropdownMenuItem(value: u, child: Text(u))],
+            onChanged: (v) => setState(() => unit = v ?? 'each'),
+          ),
+        if (material) gap,
+        if (material)
+          TextField(controller: cost, keyboardType: const TextInputType.numberWithOptions(decimal: true), inputFormatters: moneyInput, decoration: InputDecoration(labelText: 'Cost per unit you buy', prefixText: '${app.config!.currency} ')),
+        if (f.wholesale && !material) ...[
+          gap,
+          TextField(
+            controller: wholesale,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: moneyInput,
+            decoration: InputDecoration(labelText: 'Wholesale price (for shops)', helperText: 'Used on orders and invoices for shop customers', prefixText: '${app.config!.currency} '),
+          ),
+        ],
+        if (f.production && !material && widget.product != null) ...[
+          gap,
+          OutlinedButton.icon(
+            icon: const Icon(Icons.science_outlined),
+            label: const Text('Recipe: what one unit is made of'),
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => RecipeScreen(product: widget.product!))),
+          ),
+        ],
+        if (f.weighed && !material) SwitchListTile(contentPadding: EdgeInsets.zero, value: weight, onChanged: (v) => setState(() => weight = v), title: const Text('Sold loose by weight')),
         if (f.stock) ...[
           SwitchListTile(contentPadding: EdgeInsets.zero, value: track, onChanged: (v) => setState(() => track = v), title: const Text('Track stock for this item')),
           if (track)
@@ -170,7 +288,7 @@ class _ProductFormState extends State<ProductForm> {
               ],
             ]),
         ],
-        SwitchListTile(contentPadding: EdgeInsets.zero, value: active, onChanged: (v) => setState(() => active = v), title: const Text('Show on the sale screen')),
+        if (!material && app.features.retail) SwitchListTile(contentPadding: EdgeInsets.zero, value: active, onChanged: (v) => setState(() => active = v), title: const Text('Show on the sale screen')),
         const SizedBox(height: 16),
         FilledButton(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)), onPressed: () => save(app), child: const Text('Save')),
       ]),
@@ -179,24 +297,27 @@ class _ProductFormState extends State<ProductForm> {
 
   Future<void> save(AppState app) async {
     if (name.text.trim().isEmpty) return toast(context, 'Enter a name', error: true);
-    if (toCents(price.text) <= 0) return toast(context, 'Enter a selling price', error: true);
+    if (!material && toCents(price.text) <= 0) return toast(context, 'Enter a selling price', error: true);
     final p = Product(
       id: widget.product?.id ?? newId(),
       name: name.text.trim(),
       nameLocal: local.text.trim(),
       barcode: barcode.text.trim(),
       categoryId: cat,
-      unit: weight ? 'kg' : 'each',
-      soldByWeight: weight,
+      unit: material ? unit : (weight ? 'kg' : (widget.product?.isMaterial ?? false ? 'each' : (widget.product?.unit ?? 'each'))),
+      soldByWeight: weight && !material,
       costCents: toCents(cost.text),
       priceCents: toCents(price.text),
       trackStock: track,
       reorderLevel: double.tryParse(reorder.text) ?? 0,
-      active: active,
+      active: material ? false : active,
       createdAt: widget.product?.createdAt ?? nowIso(),
+      isMaterial: material,
+      wholesaleCents: material ? 0 : toCents(wholesale.text),
     );
     try {
       await app.repo.saveProduct(p, openingStock: double.tryParse(opening.text) ?? 0);
+      if (photoChanged) await app.repo.saveProductPhoto(p.id, photo);
       app.changed();
       if (mounted) Navigator.pop(context);
     } catch (e) {

@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -21,11 +24,30 @@ class PurchasesScreen extends StatefulWidget {
 
 class _PurchasesScreenState extends State<PurchasesScreen> {
   String q = '';
+  String status = 'all'; // all, owing, Paid, Cancelled
+  bool thisMonth = false;
+
+  Future<void> importInvoice(AppState app) async {
+    final f = await FilePicker.pickFile();
+    if (f == null) return;
+    try {
+      final p = await app.repo.importSupplierInvoice(utf8.decode(await f.readAsBytes()), staffId: app.staff!.id, shiftId: app.shift?.id);
+      app.changed();
+      if (!mounted) return;
+      toast(context, 'Added ${p.billRef} from ${p.supplierName}: stock updated');
+      Navigator.push(context, MaterialPageRoute(builder: (_) => PurchaseDetail(id: p.id)));
+    } catch (e) {
+      if (mounted) toast(context, e.toString(), error: true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     return Scaffold(
-      appBar: AppBar(title: Text(widget.supplier == null ? 'Purchases' : 'Purchases from ${widget.supplier!.name}')),
+      appBar: AppBar(title: Text(widget.supplier == null ? 'Purchases' : 'Purchases from ${widget.supplier!.name}'), actions: [
+        IconButton(tooltip: "Add a supplier's Kadé invoice", icon: const Icon(Icons.file_open), onPressed: () => importInvoice(app)),
+      ]),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PurchaseEditor(supplier: widget.supplier))),
         icon: const Icon(Icons.add_shopping_cart),
@@ -36,15 +58,34 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
           child: TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Supplier, bill number'), onChanged: (v) => setState(() => q = v)),
         ),
+        SizedBox(
+          height: 44,
+          child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2), children: [
+            FilterChip(label: const Text('This month'), selected: thisMonth, onSelected: (v) => setState(() => thisMonth = v)),
+            const SizedBox(width: 6),
+            for (final o in [('owing', 'Not paid yet'), ('Paid', 'Paid'), ('Cancelled', 'Cancelled')])
+              Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: FilterChip(label: Text(o.$2), selected: status == o.$1, onSelected: (v) => setState(() => status = v ? o.$1 : 'all')),
+              ),
+          ]),
+        ),
         Expanded(
           child: FutureBuilder(
             key: ValueKey('${app.rev}-$q'),
             future: app.repo.purchases(supplierId: widget.supplier?.id, query: q),
             builder: (_, snap) {
               if (!snap.hasData) return const Center(child: CircularProgressIndicator());
-              final list = snap.data!;
-              final owed = list.where((p) => !p.cancelled).fold<int>(0, (s, p) => s + p.balanceCents);
               final month = DateTime(DateTime.now().year, DateTime.now().month);
+              final list = snap.data!.where((p) {
+                if (thisMonth && p.date.isBefore(month)) return false;
+                return switch (status) {
+                  'owing' => !p.cancelled && p.balanceCents > 0,
+                  'all' => true,
+                  _ => p.status == status,
+                };
+              }).toList();
+              final owed = list.where((p) => !p.cancelled).fold<int>(0, (s, p) => s + p.balanceCents);
               final bought = list.where((p) => !p.cancelled && !p.date.isBefore(month)).fold<int>(0, (s, p) => s + p.totalCents);
               return ListView(padding: const EdgeInsets.only(bottom: 88), children: [
                 Padding(
@@ -53,6 +94,14 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                     Expanded(child: Kpi('Still to pay suppliers', app.money(owed), color: owed > 0 ? Colors.orange.shade50 : null)),
                     Expanded(child: Kpi('Bought this month', app.money(bought))),
                   ]),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.sync_alt),
+                    label: const Text("Add a supplier's Kadé invoice"),
+                    onPressed: () => importInvoice(app),
+                  ),
                 ),
                 if (list.isEmpty)
                   const EmptyState(Icons.add_shopping_cart, 'No purchases yet.\nWhen you buy stock, add it here. Your stock goes up and you can see what you still owe.'),

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -5,6 +7,7 @@ import '../data/models.dart';
 import '../data/repo.dart';
 import '../state/app_state.dart';
 import 'common.dart';
+import 'photos.dart';
 import 'pay_screen.dart';
 import 'receipt.dart';
 import 'scan_screen.dart';
@@ -20,6 +23,7 @@ class _SellScreenState extends State<SellScreen> {
   final search = TextEditingController();
   final searchFocus = FocusNode();
   List<Product> products = [];
+  Map<String, Uint8List> photos = {};
   List<Category> cats = [];
   String? cat;
   int openCount = 0;
@@ -27,12 +31,14 @@ class _SellScreenState extends State<SellScreen> {
 
   Future<void> load(AppState app) async {
     loadedRev = app.rev;
-    final p = await app.repo.products(includeHidden: false);
+    final p = (await app.repo.products(includeHidden: false)).where((x) => !x.isMaterial).toList();
+    final ph = await app.repo.productPhotos();
     final c = await app.repo.categories();
     final o = await app.repo.openOrders();
     if (!mounted) return;
     setState(() {
       products = p;
+      photos = ph;
       cats = c;
       openCount = o.length;
     });
@@ -152,6 +158,7 @@ class _SellScreenState extends State<SellScreen> {
       itemCount: r.length,
       separatorBuilder: (_, _) => const Divider(height: 1),
       itemBuilder: (_, i) => ListTile(
+        leading: photos[r[i].id] == null ? null : ProductThumb(photos[r[i].id], size: 40),
         title: Text(r[i].name),
         subtitle: r[i].nameLocal.isEmpty ? null : Text(r[i].nameLocal),
         trailing: Text('${app.money(r[i].priceCents)}${r[i].soldByWeight ? ' /kg' : ''}'),
@@ -181,7 +188,14 @@ class _SellScreenState extends State<SellScreen> {
             child: Padding(
               padding: const EdgeInsets.all(10),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(p.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
+                if (photos[p.id] == null)
+                  Text(p.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600))
+                else
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    ProductThumb(photos[p.id], size: 38),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(p.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13))),
+                  ]),
                 const Spacer(),
                 Row(children: [
                   Expanded(child: Text(app.money(p.priceCents), style: const TextStyle(color: brandPrimary, fontWeight: FontWeight.w600))),
