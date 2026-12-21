@@ -4,7 +4,7 @@ import 'models.dart';
 import 'repo.dart';
 
 /// First-run setup: creates the shop, its owner, and (optionally) sample products and sales.
-Future<void> setupShop(Repo repo, {required BusinessType type, required String shopName, String address = '', String phone = '', required String ownerName, required String ownerPin, bool demo = false}) async {
+Future<void> setupShop(Repo repo, {required BusinessType type, required String shopName, String address = '', String phone = '', String email = '', String taxNo = '', String currency = 'Rs', required String ownerName, String? ownerPin, bool demo = false}) async {
   await repo.wipe();
   await repo.saveConfig(ShopConfig(
     type: type,
@@ -12,6 +12,11 @@ Future<void> setupShop(Repo repo, {required BusinessType type, required String s
     shopName: shopName,
     address: address,
     phone: phone,
+    email: email,
+    taxNo: taxNo,
+    currency: currency,
+    ownerName: ownerName,
+    pinLock: ownerPin != null && ownerPin.isNotEmpty,
     tableCount: type == BusinessType.restaurant ? 10 : 0,
     servicePct: 0,
     receiptFooter: type == BusinessType.restaurant ? 'Thank you! Come again.' : 'Thank you, come again!',
@@ -101,8 +106,28 @@ const _retail = <_Item>[
   ('Extension cord', '', 'Hardware', 'each', false, 1100, 1500, 10),
 ];
 
+const _services = <_Item>[
+  ('Haircut (men)', 'කොණ්ඩය කැපීම', 'Hair', 'each', false, 0, 800, 0),
+  ('Haircut (ladies)', '', 'Hair', 'each', false, 0, 1500, 0),
+  ('Hair colour', '', 'Hair', 'each', false, 900, 4500, 0),
+  ('Beard trim', '', 'Hair', 'each', false, 0, 500, 0),
+  ('Facial', '', 'Beauty', 'each', false, 600, 3500, 0),
+  ('Manicure', '', 'Beauty', 'each', false, 200, 2000, 0),
+  ('Threading', '', 'Beauty', 'each', false, 0, 400, 0),
+  ('Bridal dressing', '', 'Packages', 'each', false, 8000, 45000, 0),
+  ('Phone screen replacement', '', 'Repairs', 'each', false, 4500, 8500, 0),
+  ('Battery replacement', '', 'Repairs', 'each', false, 2200, 4000, 0),
+  ('Software service', '', 'Repairs', 'each', false, 0, 1500, 0),
+  ('Labour per hour', '', 'Repairs', 'each', false, 0, 1200, 0),
+];
+
 Future<void> _loadDemo(Repo repo, BusinessType type) async {
-  final items = switch (type) { BusinessType.grocery => _grocery, BusinessType.restaurant => _restaurant, BusinessType.retail => _retail };
+  final items = switch (type) {
+    BusinessType.grocery => _grocery,
+    BusinessType.restaurant => _restaurant,
+    BusinessType.retail => _retail,
+    BusinessType.services => _services,
+  };
   final cats = <String, String>{};
   final products = <Product>[];
   var i = 1;
@@ -112,14 +137,14 @@ Future<void> _loadDemo(Repo repo, BusinessType type) async {
       id: newId(),
       name: it.$1,
       nameLocal: it.$2,
-      barcode: type == BusinessType.restaurant ? '' : (it.$5 ? '2${(100 + i).toString().padLeft(4, '0')}' : _ean(i)),
+      barcode: type.sellsServices ? '' : (it.$5 ? '2${(100 + i).toString().padLeft(4, '0')}' : _ean(i)),
       categoryId: cats[it.$3],
       unit: it.$4,
       soldByWeight: it.$5,
       costCents: it.$6 * 100,
       priceCents: it.$7 * 100,
-      trackStock: type != BusinessType.restaurant,
-      reorderLevel: type == BusinessType.restaurant ? 0 : 10,
+      trackStock: !type.sellsServices,
+      reorderLevel: type.sellsServices ? 0 : 10,
       createdAt: nowIso(),
     );
     products.add(await repo.saveProduct(p, openingStock: it.$8 * 5));
@@ -162,6 +187,24 @@ Future<void> _loadDemo(Repo repo, BusinessType type) async {
       await repo.completeSale(cart, pays, staffId: staff[rnd.nextInt(staff.length)].id, at: at.toUtc().toIso8601String());
     }
   }
+
+  // A few expenses, and an invoice and a quotation for the invoices screen.
+  final owner = staff.firstWhere((s) => s.role == Role.owner);
+  final now = DateTime.now();
+  for (final e in [('Electricity', 'CEB bill', 8450), ('Rent', 'Shop rent', 35000), ('Transport', 'Three-wheeler to market', 1200), ('Packaging', 'Shopping bags', 2300)]) {
+    await repo.addExpense(category: e.$1, description: e.$2, amountCents: e.$3 * 100, method: 'cash', staffId: owner.id,
+        at: DateTime(now.year, now.month, now.day - 1 - rnd.nextInt(10), 10).toUtc().toIso8601String());
+  }
+  List<InvoiceLine> lines(int n) => [
+        for (final p in products.take(n))
+          InvoiceLine(productId: p.id, description: p.name, qty: (2 + rnd.nextInt(8)).toDouble(), unit: p.unit, unitPriceCents: p.priceCents, costCents: p.costCents),
+      ];
+  final buyer = type == BusinessType.restaurant ? 'ABC Company (Pvt) Ltd' : 'Green Leaf Hotel';
+  final inv = await repo.saveInvoice(kind: InvoiceKind.invoice, customerName: buyer, customerPhone: '0112 345 678', customerAddress: 'No. 12, Main Street, Kandy',
+      issueDate: DateTime(now.year, now.month, now.day - 3), dueDate: DateTime(now.year, now.month, now.day + 11), lines: lines(4), staffId: owner.id);
+  await repo.addInvoicePayment(inv.id, method: 'bank', amountCents: (inv.totalCents / 2).round(), note: 'Advance', staffId: owner.id);
+  await repo.saveInvoice(kind: InvoiceKind.quotation, customerName: 'Sunrise Events', customerPhone: '0777 111 222',
+      issueDate: DateTime(now.year, now.month, now.day), dueDate: DateTime(now.year, now.month, now.day + 14), lines: lines(3), staffId: owner.id);
 }
 
 String _ean(int n) {

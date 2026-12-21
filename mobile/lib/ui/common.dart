@@ -5,7 +5,12 @@ import 'package:provider/provider.dart';
 import '../data/models.dart';
 import '../state/app_state.dart';
 
-const brandGreen = Color(0xFF14532D);
+// Brand colours chosen by Hasan: navy, teal and white.
+const brandPrimary = Color(0xFF15304B); // navy
+const brandSecondary = Color(0xFF14B8A6); // teal
+const brandBackground = Color(0xFFF5F7FA);
+const brandText = Color(0xFF172033);
+const brandAccent = Color(0xFF3B82F6); // blue
 
 void toast(BuildContext context, String msg, {bool error = false}) {
   ScaffoldMessenger.of(context)
@@ -33,19 +38,22 @@ Future<bool> confirm(BuildContext context, String title, String body, {String ok
 }
 
 /// Asks for one value. Returns null if cancelled.
-Future<String?> askText(BuildContext context, String title, {String label = '', String initial = '', bool number = false, String? hint}) {
+Future<String?> askText(BuildContext context, String title, {String label = '', String initial = '', bool number = false, String? hint, String? message}) {
   final ctl = TextEditingController(text: initial);
   return showDialog<String>(
     context: context,
     builder: (c) => AlertDialog(
       title: Text(title),
-      content: TextField(
-        controller: ctl,
-        autofocus: true,
-        keyboardType: number ? const TextInputType.numberWithOptions(decimal: true) : TextInputType.text,
-        decoration: InputDecoration(labelText: label, hintText: hint),
-        onSubmitted: (v) => Navigator.pop(c, v),
-      ),
+      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (message != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(message)),
+        TextField(
+          controller: ctl,
+          autofocus: true,
+          keyboardType: number ? const TextInputType.numberWithOptions(decimal: true) : TextInputType.text,
+          decoration: InputDecoration(labelText: label, hintText: hint),
+          onSubmitted: (v) => Navigator.pop(c, v),
+        ),
+      ]),
       actions: [
         TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
         FilledButton(onPressed: () => Navigator.pop(c, ctl.text), child: const Text('OK')),
@@ -104,8 +112,8 @@ class _PinPadState extends State<PinPad> {
             height: 14,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: i < pin.length ? brandGreen : null,
-              border: Border.all(color: i < pin.length ? brandGreen : Colors.grey, width: 2),
+              color: i < pin.length ? brandPrimary : null,
+              border: Border.all(color: i < pin.length ? brandPrimary : Colors.grey, width: 2),
             ),
           ),
         ),
@@ -126,7 +134,7 @@ class _PinPadState extends State<PinPad> {
 /// Skipped (returns the current user) when the owner has turned manager approval off.
 Future<Staff?> managerApproval(BuildContext context, String reason) async {
   final app = context.read<AppState>();
-  if (!app.config!.managerApproval || app.isManager) return app.staff;
+  if (!app.config!.pinLock || !app.config!.managerApproval || app.isManager) return app.staff;
   return showDialog<Staff>(
     context: context,
     builder: (c) => AlertDialog(

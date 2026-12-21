@@ -1,0 +1,296 @@
+import 'dart:typed_data';
+
+import 'package:flutter/services.dart' show rootBundle;
+import 'package:intl/intl.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+
+import '../data/models.dart';
+import '../state/app_state.dart';
+
+/// Everything printed on an invoice, quotation, receipt or other document.
+class InvoiceDoc {
+  final InvoiceKind kind;
+  final String number;
+  final String? titleOverride;
+  final DateTime date;
+  final DateTime? dueDate;
+  final String customerName, customerPhone, customerEmail, customerAddress;
+  final List<InvoiceLine> lines;
+  final int subtotalCents, discountCents, taxCents, totalCents, paidCents;
+  final double taxPct;
+  final String notes, status, taxLabel;
+  final List<({String label, int cents, DateTime at})> payments;
+  InvoiceDoc({
+    required this.kind, required this.number, this.titleOverride, required this.date, this.dueDate, required this.customerName,
+    this.customerPhone = '', this.customerEmail = '', this.customerAddress = '', required this.lines,
+    required this.subtotalCents, this.discountCents = 0, this.taxCents = 0, this.taxPct = 0, required this.totalCents,
+    this.paidCents = 0, this.notes = '', this.status = '', this.payments = const [], this.taxLabel = '',
+  });
+  String get title => titleOverride ?? kind.label;
+  int get balanceCents => totalCents - paidCents;
+}
+
+pw.ThemeData? _fonts;
+
+/// Roboto, bundled with the app, so names with accents print correctly.
+Future<pw.ThemeData> pdfTheme() async {
+  if (_fonts != null) return _fonts!;
+  try {
+    final r = pw.Font.ttf(await rootBundle.load('assets/fonts/Roboto-Regular.ttf'));
+    final b = pw.Font.ttf(await rootBundle.load('assets/fonts/Roboto-Bold.ttf'));
+    _fonts = pw.ThemeData.withFont(base: r, bold: b);
+  } catch (_) {
+    _fonts = pw.ThemeData.base();
+  }
+  return _fonts!;
+}
+
+/// Sinhala and Tamil need text shaping that PDF fonts here do not do; leave those letters out.
+String _clean(String s) => s.replaceAll(RegExp(r'[\u0B80-\u0BFF\u0D80-\u0DFF\u200C\u200D]'), '').trim();
+
+PdfPageFormat _paper(String p) => switch (p) {
+      'a5' => PdfPageFormat.a5,
+      'letter' => PdfPageFormat.letter,
+      _ => PdfPageFormat.a4,
+    };
+
+Future<Uint8List> invoicePdf(ShopConfig cfg, InvoiceDoc d, {Uint8List? logo}) async {
+  final st = cfg.style;
+  final theme = await pdfTheme();
+  final doc = pw.Document(title: '${d.title} ${d.number}', author: _clean(cfg.shopName), theme: theme);
+  final simple = st.template == 'simple';
+  final modern = st.template == 'modern';
+  final brand = simple ? PdfColors.black : PdfColor.fromInt(st.color);
+  final teal = simple ? PdfColors.grey700 : PdfColor.fromInt(0xFF14B8A6);
+  final grey = PdfColors.grey700;
+  final small = st.paper == 'a5';
+  final fs = small ? 8.0 : 9.0;
+  final df = DateFormat('d MMM yyyy');
+  final prices = d.kind.showsPrices;
+  String m(int c) => amount(c);
+
+  pw.Widget kv(String k, String v, {bool bold = false, PdfColor? color, double? size}) => pw.Padding(
+        padding: const pw.EdgeInsets.symmetric(vertical: 2),
+        child: pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
+          pw.Text(k, style: pw.TextStyle(fontSize: size ?? fs + 1, color: color ?? grey, fontWeight: bold ? pw.FontWeight.bold : null)),
+          pw.Text(v, style: pw.TextStyle(fontSize: size ?? fs + 1, color: color, fontWeight: bold ? pw.FontWeight.bold : null)),
+        ]),
+      );
+  pw.Widget label(String t, {PdfColor? color}) =>
+      pw.Text(t.toUpperCase(), style: pw.TextStyle(fontSize: fs - 1, color: color ?? grey, fontWeight: pw.FontWeight.bold, letterSpacing: 0.6));
+
+  final contact = [cfg.address, cfg.phone, cfg.email].map(_clean).where((s) => s.isNotEmpty);
+  final logoBox = (st.showLogo && logo != null)
+      ? pw.Container(width: small ? 48 : 64, height: small ? 48 : 64, margin: const pw.EdgeInsets.only(right: 12), child: pw.Image(pw.MemoryImage(logo), fit: pw.BoxFit.contain))
+      : null;
+
+  pw.Widget business(PdfColor nameColor, PdfColor infoColor) => pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+        ?logoBox,
+        pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+          pw.Text(_clean(cfg.shopName), style: pw.TextStyle(fontSize: small ? 15 : 18, fontWeight: pw.FontWeight.bold, color: nameColor)),
+          for (final line in contact) pw.Text(line, style: pw.TextStyle(fontSize: fs, color: infoColor)),
+          if (st.showTaxNo && cfg.taxNo.isNotEmpty) pw.Text('VAT / BR No: ${_clean(cfg.taxNo)}', style: pw.TextStyle(fontSize: fs, color: infoColor)),
+        ]),
+      ]);
+
+  pw.Widget titleBlock(PdfColor color, PdfColor sub) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
+        pw.Text(d.title.toUpperCase(), style: pw.TextStyle(fontSize: small ? 16 : 21, fontWeight: pw.FontWeight.bold, color: color, letterSpacing: 1)),
+        pw.SizedBox(height: 4),
+        pw.Text(d.number, style: pw.TextStyle(fontSize: fs + 2, color: sub)),
+        if (d.status.isNotEmpty)
+          pw.Container(
+            margin: const pw.EdgeInsets.only(top: 4),
+            padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            decoration: pw.BoxDecoration(border: pw.Border.all(color: color), borderRadius: pw.BorderRadius.circular(3)),
+            child: pw.Text(d.status.toUpperCase(), style: pw.TextStyle(fontSize: fs - 1, color: color, fontWeight: pw.FontWeight.bold)),
+          ),
+      ]);
+
+  final header = modern
+      ? pw.Container(
+          padding: const pw.EdgeInsets.all(18),
+          decoration: pw.BoxDecoration(color: brand, borderRadius: pw.BorderRadius.circular(6)),
+          child: pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+            pw.Expanded(child: business(PdfColors.white, PdfColors.grey200)),
+            titleBlock(PdfColors.white, PdfColors.grey200),
+          ]),
+        )
+      : pw.Column(children: [
+          pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+            pw.Expanded(child: business(brand, grey)),
+            titleBlock(brand, PdfColors.black),
+          ]),
+          pw.SizedBox(height: 14),
+          pw.Container(height: simple ? 0.8 : 3, color: simple ? PdfColors.black : teal),
+        ]);
+
+  final cols = <String>[
+    if (st.showItemNo) '#',
+    'Description',
+    'Qty',
+    if (prices) 'Unit price',
+    if (prices && st.showDiscount) 'Discount',
+    if (prices) 'Amount',
+  ];
+  final rows = [
+    for (var i = 0; i < d.lines.length; i++)
+      [
+        if (st.showItemNo) '${i + 1}',
+        _clean(d.lines[i].description),
+        qtyText(d.lines[i].qty, d.lines[i].unit),
+        if (prices) m(d.lines[i].unitPriceCents),
+        if (prices && st.showDiscount) d.lines[i].discountCents == 0 ? '' : m(d.lines[i].discountCents),
+        if (prices) m(d.lines[i].totalCents),
+      ],
+  ];
+  final widths = <int, pw.TableColumnWidth>{};
+  final aligns = <int, pw.Alignment>{};
+  for (var i = 0; i < cols.length; i++) {
+    final c = cols[i];
+    widths[i] = switch (c) {
+      '#' => const pw.FixedColumnWidth(20),
+      'Description' => const pw.FlexColumnWidth(4),
+      'Qty' => const pw.FixedColumnWidth(52),
+      'Discount' => const pw.FixedColumnWidth(56),
+      _ => const pw.FixedColumnWidth(70),
+    };
+    aligns[i] = (c == 'Description' || c == '#') ? pw.Alignment.centerLeft : pw.Alignment.centerRight;
+  }
+
+  final showBalance = d.kind == InvoiceKind.invoice || d.paidCents != 0;
+  final dueLabel = d.kind.dueLabel;
+
+  doc.addPage(pw.MultiPage(
+    pageFormat: _paper(st.paper),
+    margin: pw.EdgeInsets.all(small ? 24 : 36),
+    footer: (c) => pw.Column(children: [
+      if (st.footer.isNotEmpty && c.pageNumber == c.pagesCount)
+        pw.Padding(padding: const pw.EdgeInsets.only(bottom: 6), child: pw.Text(_clean(st.footer), style: pw.TextStyle(fontSize: fs, color: brand))),
+      pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
+        pw.Text('${_clean(cfg.shopName)}  ·  ${d.title} ${d.number}', style: pw.TextStyle(fontSize: fs - 1.5, color: grey)),
+        pw.Text('Page ${c.pageNumber} of ${c.pagesCount}', style: pw.TextStyle(fontSize: fs - 1.5, color: grey)),
+      ]),
+    ]),
+    build: (c) => [
+      header,
+      pw.SizedBox(height: 16),
+      pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+        pw.Expanded(
+          child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+            label(d.kind.partyLabel, color: modern ? teal : null),
+            pw.SizedBox(height: 3),
+            pw.Text(_clean(d.customerName), style: pw.TextStyle(fontSize: fs + 3, fontWeight: pw.FontWeight.bold)),
+            for (final s in [d.customerAddress, d.customerPhone, d.customerEmail].map(_clean).where((s) => s.isNotEmpty)) pw.Text(s, style: pw.TextStyle(fontSize: fs)),
+          ]),
+        ),
+        pw.SizedBox(
+          width: small ? 160 : 200,
+          child: pw.Column(children: [
+            kv('Date', df.format(d.date)),
+            if (d.dueDate != null && dueLabel != null) kv(dueLabel, df.format(d.dueDate!)),
+            if (prices) kv(showBalance && d.balanceCents != d.totalCents ? 'Balance due' : 'Amount', '${cfg.currency} ${m(showBalance ? d.balanceCents : d.totalCents)}', bold: true, color: PdfColors.black),
+          ]),
+        ),
+      ]),
+      pw.SizedBox(height: 16),
+      pw.TableHelper.fromTextArray(
+        headers: cols,
+        data: rows,
+        headerStyle: pw.TextStyle(fontSize: fs, fontWeight: pw.FontWeight.bold, color: simple ? PdfColors.black : PdfColors.white),
+        headerDecoration: simple
+            ? const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(width: 1)))
+            : pw.BoxDecoration(color: modern ? teal : brand),
+        headerAlignments: aligns,
+        cellStyle: pw.TextStyle(fontSize: fs),
+        cellHeight: small ? 18 : 22,
+        columnWidths: widths,
+        cellAlignments: aligns,
+        oddRowDecoration: simple ? null : const pw.BoxDecoration(color: PdfColors.grey100),
+        border: simple ? const pw.TableBorder(horizontalInside: pw.BorderSide(color: PdfColors.grey300, width: 0.5)) : null,
+      ),
+      pw.SizedBox(height: 12),
+      if (prices)
+        pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+          pw.Expanded(
+            child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+              if (d.payments.isNotEmpty) ...[
+                label('Payments received'),
+                pw.SizedBox(height: 3),
+                for (final p in d.payments) pw.Text('${df.format(p.at)}   ${p.label}   ${m(p.cents)}', style: pw.TextStyle(fontSize: fs)),
+              ],
+            ]),
+          ),
+          pw.SizedBox(
+            width: small ? 180 : 220,
+            child: pw.Column(children: [
+              kv('Subtotal', m(d.subtotalCents)),
+              if (d.discountCents != 0) kv('Discount', '-${m(d.discountCents)}'),
+              if (d.taxCents != 0) kv(d.taxLabel.isNotEmpty ? d.taxLabel : 'VAT ${d.taxPct % 1 == 0 ? d.taxPct.toInt() : d.taxPct}%', m(d.taxCents)),
+              pw.Divider(color: PdfColors.grey400, height: 8),
+              kv('Total', '${cfg.currency} ${m(d.totalCents)}', bold: true, color: PdfColors.black, size: fs + 3),
+              if (d.paidCents != 0) kv('Paid', '-${m(d.paidCents)}'),
+              if (showBalance)
+                pw.Container(
+                  margin: const pw.EdgeInsets.only(top: 4),
+                  padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                  color: simple ? null : (d.balanceCents > 0 ? PdfColors.amber50 : PdfColor.fromInt(0xFFE6F7F5)),
+                  child: kv('Balance due', '${cfg.currency} ${m(d.balanceCents)}', bold: true, color: PdfColors.black, size: fs + 3),
+                ),
+            ]),
+          ),
+        ]),
+      pw.SizedBox(height: 20),
+      if (d.notes.isNotEmpty) ...[
+        label('Notes'),
+        pw.Text(_clean(d.notes), style: pw.TextStyle(fontSize: fs)),
+        pw.SizedBox(height: 10),
+      ],
+      pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+        pw.Expanded(
+          child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+            if (st.showBank && cfg.bankDetails.isNotEmpty && (d.kind == InvoiceKind.invoice || d.kind == InvoiceKind.proforma)) ...[
+              label('Payment details'),
+              pw.Text(_clean(cfg.bankDetails), style: pw.TextStyle(fontSize: fs)),
+              pw.SizedBox(height: 10),
+            ],
+            if (st.showTerms && cfg.invoiceTerms.isNotEmpty && d.kind != InvoiceKind.receipt && d.kind != InvoiceKind.delivery) ...[
+              label('Terms'),
+              pw.Text(_clean(cfg.invoiceTerms), style: pw.TextStyle(fontSize: fs)),
+            ],
+          ]),
+        ),
+        if (st.showQr && prices && d.balanceCents > 0)
+          pw.Column(children: [
+            pw.BarcodeWidget(
+              barcode: pw.Barcode.qrCode(),
+              data: '${cfg.shopName}\n${d.title} ${d.number}\n${cfg.currency} ${m(d.balanceCents)}\n${cfg.bankDetails}',
+              width: 70,
+              height: 70,
+            ),
+            pw.SizedBox(height: 2),
+            pw.Text('Scan for payment details', style: pw.TextStyle(fontSize: fs - 2, color: grey)),
+          ]),
+      ]),
+      if (st.showSignature) ...[
+        pw.SizedBox(height: 40),
+        pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
+          if (d.kind == InvoiceKind.delivery)
+            pw.Column(children: [
+              pw.Container(width: 150, height: 0.6, color: PdfColors.grey600),
+              pw.SizedBox(height: 3),
+              pw.Text('Received by (name and signature)', style: pw.TextStyle(fontSize: fs - 1, color: grey)),
+            ])
+          else
+            pw.SizedBox(),
+          pw.Column(children: [
+            pw.Container(width: 150, height: 0.6, color: PdfColors.grey600),
+            pw.SizedBox(height: 3),
+            pw.Text('Authorised signature', style: pw.TextStyle(fontSize: fs - 1, color: grey)),
+          ]),
+        ]),
+      ],
+    ],
+  ));
+  return doc.save();
+}

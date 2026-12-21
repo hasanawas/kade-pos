@@ -139,7 +139,7 @@ class ReceiptScreen extends StatelessWidget {
           body: ListView(padding: const EdgeInsets.all(16), children: [
             if (justPaid)
               Card(
-                color: brandGreen,
+                color: brandPrimary,
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(children: [

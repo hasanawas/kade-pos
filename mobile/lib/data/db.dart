@@ -3,7 +3,7 @@ import 'package:sqflite/sqflite.dart';
 
 /// The whole shop lives in one SQLite file on the phone. No server is needed.
 class AppDb {
-  static const version = 1;
+  static const version = 2;
 
   /// Opens (and creates on first run) the database. Tests pass an in-memory factory.
   static Future<Database> open({DatabaseFactory? factory, String? path}) async {
@@ -16,10 +16,17 @@ class AppDb {
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
         onCreate: (db, _) async {
           final batch = db.batch();
-          for (final s in schema) {
+          for (final s in [...schema, ...customerColumns, ...schemaV2]) {
             batch.execute(s);
           }
           await batch.commit(noResult: true);
+        },
+        onUpgrade: (db, from, to) async {
+          if (from < 2) {
+            for (final s in [...customerColumns, ...schemaV2]) {
+              await db.execute(s);
+            }
+          }
         },
       ),
     );
@@ -29,6 +36,44 @@ class AppDb {
   static const tables = [
     'settings', 'staff', 'categories', 'products', 'customers', 'suppliers', 'shifts',
     'sales', 'sale_items', 'payments', 'stock_movements', 'customer_ledger', 'open_orders', 'audit_log',
+    'expenses', 'invoices', 'invoice_items', 'invoice_payments',
+  ];
+
+  /// Added in version 2: contact details used on invoices.
+  static const customerColumns = [
+    "ALTER TABLE customers ADD COLUMN email TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE customers ADD COLUMN address TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE suppliers ADD COLUMN email TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE suppliers ADD COLUMN address TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE suppliers ADD COLUMN note TEXT NOT NULL DEFAULT ''",
+    'ALTER TABLE suppliers ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0',
+  ];
+
+  /// Added in version 2: expenses, invoices and quotations.
+  static const schemaV2 = [
+    '''CREATE TABLE expenses (
+      id TEXT PRIMARY KEY, created_at TEXT NOT NULL, category TEXT NOT NULL, description TEXT NOT NULL DEFAULT '',
+      amount_cents INTEGER NOT NULL, method TEXT NOT NULL DEFAULT 'cash', shift_id TEXT, supplier_id TEXT, staff_id TEXT NOT NULL)''',
+    'CREATE INDEX expenses_created ON expenses (created_at)',
+    '''CREATE TABLE invoices (
+      id TEXT PRIMARY KEY, kind TEXT NOT NULL, number TEXT NOT NULL UNIQUE, status TEXT NOT NULL DEFAULT 'open',
+      customer_id TEXT, customer_name TEXT NOT NULL, customer_phone TEXT NOT NULL DEFAULT '',
+      customer_email TEXT NOT NULL DEFAULT '', customer_address TEXT NOT NULL DEFAULT '',
+      issue_date TEXT NOT NULL, due_date TEXT, subtotal_cents INTEGER NOT NULL, discount_cents INTEGER NOT NULL DEFAULT 0,
+      tax_pct REAL NOT NULL DEFAULT 0, tax_cents INTEGER NOT NULL DEFAULT 0, total_cents INTEGER NOT NULL,
+      notes TEXT NOT NULL DEFAULT '', converted_to TEXT, from_quote TEXT, staff_id TEXT NOT NULL,
+      created_at TEXT NOT NULL, updated_at TEXT NOT NULL)''',
+    'CREATE INDEX invoices_issue ON invoices (issue_date)',
+    '''CREATE TABLE invoice_items (
+      id TEXT PRIMARY KEY, invoice_id TEXT NOT NULL REFERENCES invoices (id), line_no INTEGER NOT NULL,
+      product_id TEXT, description TEXT NOT NULL, qty REAL NOT NULL, unit TEXT NOT NULL DEFAULT 'each',
+      unit_price_cents INTEGER NOT NULL, cost_cents INTEGER NOT NULL DEFAULT 0, discount_cents INTEGER NOT NULL DEFAULT 0,
+      line_total_cents INTEGER NOT NULL)''',
+    'CREATE INDEX invoice_items_invoice ON invoice_items (invoice_id)',
+    '''CREATE TABLE invoice_payments (
+      id TEXT PRIMARY KEY, invoice_id TEXT NOT NULL REFERENCES invoices (id), method TEXT NOT NULL,
+      amount_cents INTEGER NOT NULL, note TEXT NOT NULL DEFAULT '', shift_id TEXT, staff_id TEXT NOT NULL, created_at TEXT NOT NULL)''',
+    'CREATE INDEX invoice_payments_invoice ON invoice_payments (invoice_id)',
   ];
 
   static const schema = [

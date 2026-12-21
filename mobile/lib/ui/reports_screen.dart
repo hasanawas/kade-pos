@@ -53,6 +53,14 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   Kpi('Gross profit', app.money(r.profitCents)),
                   Kpi('Discounts', app.money(r.discountCents)),
                   Kpi('Returns', app.money(r.returnsCents)),
+                  if (app.features.invoices) ...[
+                    Kpi('Invoiced', app.money(r.invoicedCents)),
+                    Kpi('Invoice payments in', app.money(r.invoicePaidCents)),
+                  ],
+                  if (app.features.expenses) ...[
+                    Kpi('Expenses', app.money(r.expensesCents)),
+                    Kpi('Profit after expenses', app.money(r.netProfitCents), color: r.netProfitCents < 0 ? Colors.red.shade50 : Colors.green.shade50),
+                  ],
                 ],
               ),
               if (days > 1) Card(child: Padding(padding: const EdgeInsets.all(12), child: _Bars(r.byDay))),
@@ -60,6 +68,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 for (final t in r.top) _row(t['name'] as String, '${qtyText((t['q'] as num).toDouble(), t['unit'] as String)} · ${amount((t['t'] as num).toInt())}'),
               ]),
               _section(context, 'Payments', [for (final m in r.methods) _row(paymentLabels[m['method']] ?? '${m['method']}', amount((m['t'] as num).toInt()))]),
+              if (app.features.expenses)
+                _section(context, 'Expenses', [for (final e in r.expenses) _row('${e['category']}', amount((e['t'] as num).toInt()))]),
               _section(context, 'By staff', [for (final s in r.byStaff) _row('${s['name']}', '${s['n']} bills · ${amount((s['t'] as num).toInt())}')]),
             ],
           ]);
@@ -100,7 +110,7 @@ class _Bars extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 2),
               child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
-                Flexible(child: FractionallySizedBox(heightFactor: (e.value / max).clamp(0.02, 1.0), child: Container(decoration: BoxDecoration(color: brandGreen, borderRadius: BorderRadius.circular(3))))),
+                Flexible(child: FractionallySizedBox(heightFactor: (e.value / max).clamp(0.02, 1.0), child: Container(decoration: BoxDecoration(color: brandPrimary, borderRadius: BorderRadius.circular(3))))),
                 const SizedBox(height: 4),
                 if (entries.length <= 10 || entries.indexOf(e) % 5 == 0)
                   Text(DateFormat('d/M').format(DateTime.parse(e.key)), style: const TextStyle(fontSize: 10))

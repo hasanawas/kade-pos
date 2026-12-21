@@ -109,7 +109,29 @@ class _ReceiveState extends State<_Receive> {
     return ListView(padding: const EdgeInsets.all(16), children: [
       Text('Goods received from a supplier', style: Theme.of(context).textTheme.titleMedium),
       const SizedBox(height: 12),
-      TextField(controller: supplier, decoration: const InputDecoration(labelText: 'Supplier (optional)')),
+      TextField(
+        controller: supplier,
+        decoration: InputDecoration(
+          labelText: 'Supplier (optional)',
+          suffixIcon: IconButton(
+            tooltip: 'Saved suppliers',
+            icon: const Icon(Icons.local_shipping),
+            onPressed: () async {
+              final list = await app.repo.suppliers();
+              if (!context.mounted) return;
+              final pick = await showModalBottomSheet<String>(
+                context: context,
+                showDragHandle: true,
+                builder: (c) => ListView(shrinkWrap: true, children: [
+                  if (list.isEmpty) const EmptyState(Icons.local_shipping, 'No saved suppliers yet. Add them under More > Suppliers.'),
+                  for (final x in list) ListTile(title: Text(x.name), subtitle: Text(x.phone), onTap: () => Navigator.pop(c, x.name)),
+                ]),
+              );
+              if (pick != null) supplier.text = pick;
+            },
+          ),
+        ),
+      ),
       const SizedBox(height: 12),
       TextField(controller: invoice, decoration: const InputDecoration(labelText: 'Invoice number (optional)')),
       const SizedBox(height: 12),
@@ -187,7 +209,7 @@ class _History extends StatelessWidget {
             dense: true,
             title: Text('${m['name'] ?? ''}'),
             subtitle: Text('${m['reason']} · ${DateFormat('d MMM HH:mm').format(DateTime.parse(m['created_at'] as String).toLocal())}${(m['note'] as String).isEmpty ? '' : ' · ${m['note']}'}'),
-            trailing: Text('${(m['qty'] as num) > 0 ? '+' : ''}${m['qty']}', style: TextStyle(color: (m['qty'] as num) < 0 ? Colors.red.shade700 : brandGreen, fontWeight: FontWeight.bold)),
+            trailing: Text('${(m['qty'] as num) > 0 ? '+' : ''}${m['qty']}', style: TextStyle(color: (m['qty'] as num) < 0 ? Colors.red.shade700 : brandPrimary, fontWeight: FontWeight.bold)),
           ),
       ]),
     );

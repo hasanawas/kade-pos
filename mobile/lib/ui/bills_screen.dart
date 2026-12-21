@@ -5,6 +5,8 @@ import 'package:provider/provider.dart';
 import '../data/models.dart';
 import '../state/app_state.dart';
 import 'common.dart';
+import 'invoice_pdf.dart';
+import 'invoices_screen.dart';
 import 'receipt.dart';
 
 class BillsScreen extends StatefulWidget {
@@ -93,6 +95,8 @@ class _BillDetailScreenState extends State<BillDetailScreen> {
               padding: const EdgeInsets.all(12),
               child: Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
                 OutlinedButton.icon(onPressed: () => shareOrPrint(context, 'Bill ${r.sale.billNo}', text), icon: const Icon(Icons.print), label: const Text('Reprint / share')),
+                if (r.sale.status != 'voided')
+                  OutlinedButton.icon(onPressed: () => printOrSharePdf(context, app, billAsDoc(r)), icon: const Icon(Icons.picture_as_pdf), label: const Text('A4 invoice')),
                 if (r.sale.status == 'completed') OutlinedButton.icon(onPressed: () => doReturn(app, r), icon: const Icon(Icons.undo), label: const Text('Return items')),
                 if (r.sale.status == 'completed')
                   OutlinedButton.icon(style: OutlinedButton.styleFrom(foregroundColor: Colors.red.shade700), onPressed: () => doVoid(app, r), icon: const Icon(Icons.block), label: const Text('Void')),
@@ -169,4 +173,22 @@ class _BillDetailScreenState extends State<BillDetailScreen> {
       if (mounted) toast(context, e.toString(), error: true);
     }
   }
+}
+
+/// A bill from the till, laid out as an A4 invoice (paid in full).
+InvoiceDoc billAsDoc(ReceiptData r) {
+  final s = r.sale;
+  final lines = [
+    for (final i in r.items)
+      InvoiceLine(description: i.name, qty: i.qty, unit: i.unit, unitPriceCents: i.unitPriceCents, discountCents: i.discountCents),
+  ];
+  final paid = r.payments.where((p) => p.method != 'credit').fold<int>(0, (x, p) => x + p.amountCents);
+  return InvoiceDoc(
+    kind: InvoiceKind.invoice, number: s.billNo, date: s.createdAt, customerName: r.customerName ?? 'Cash customer',
+    lines: lines, subtotalCents: lines.fold(0, (x, l) => x + l.totalCents),
+    discountCents: s.discountCents - r.items.fold<int>(0, (x, i) => x + i.discountCents),
+    taxCents: s.serviceCents, taxLabel: 'Service charge', totalCents: s.totalCents, paidCents: paid,
+    status: paid >= s.totalCents ? 'Paid' : '',
+    payments: [for (final p in r.payments) if (p.method != 'credit') (label: paymentLabels[p.method] ?? p.method, cents: p.amountCents, at: s.createdAt)],
+  );
 }

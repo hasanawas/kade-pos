@@ -83,7 +83,7 @@ class _ShiftScreenState extends State<ShiftScreen> {
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
                       child: Text(diff == 0 ? 'Exact' : diff > 0 ? 'Over by ${app.money(diff)}' : 'Short by ${app.money(-diff)}',
-                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: diff < 0 ? Colors.red.shade700 : brandGreen)),
+                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: diff < 0 ? Colors.red.shade700 : brandPrimary)),
                     ),
                   const SizedBox(height: 12),
                   FilledButton(

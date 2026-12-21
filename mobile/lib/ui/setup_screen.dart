@@ -2,11 +2,19 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../data/models.dart';
-import '../data/setup.dart';
 import '../state/app_state.dart';
 import 'common.dart';
 
-/// First run: pick the kind of business, then the shop and owner details.
+IconData businessIcon(BusinessType t) => switch (t) {
+      BusinessType.grocery => Icons.local_grocery_store,
+      BusinessType.restaurant => Icons.restaurant,
+      BusinessType.retail => Icons.store,
+      BusinessType.services => Icons.content_cut,
+    };
+
+/// The first page: the business name and details and the kind of business.
+/// No account or login: the app opens straight in. A PIN lock can be turned on in Settings.
+/// Also used to add another business later.
 class SetupScreen extends StatefulWidget {
   const SetupScreen({super.key});
   @override
@@ -14,88 +22,120 @@ class SetupScreen extends StatefulWidget {
 }
 
 class _SetupScreenState extends State<SetupScreen> {
-  BusinessType? type;
+  BusinessType type = BusinessType.grocery;
   final name = TextEditingController();
-  final address = TextEditingController();
-  final phone = TextEditingController();
   final owner = TextEditingController();
-  final pin = TextEditingController();
-  bool demo = true;
+  final phone = TextEditingController();
+  final email = TextEditingController();
+  final address = TextEditingController();
+  final taxNo = TextEditingController();
+  final currency = TextEditingController(text: 'Rs');
+  bool demo = false;
   bool busy = false;
 
   Future<void> create() async {
     final app = context.read<AppState>();
-    if (name.text.trim().isEmpty || owner.text.trim().isEmpty) return toast(context, 'Enter the shop name and your name', error: true);
-    if (!RegExp(r'^\d{4,6}$').hasMatch(pin.text)) return toast(context, 'Choose a PIN of 4 to 6 digits', error: true);
+    if (name.text.trim().isEmpty) return toast(context, 'Enter the business name', error: true);
     setState(() => busy = true);
-    await setupShop(app.repo, type: type!, shopName: name.text.trim(), address: address.text.trim(), phone: phone.text.trim(), ownerName: owner.text.trim(), ownerPin: pin.text, demo: demo);
-    await app.load();
+    try {
+      await app.createBusiness(
+        type: type, name: name.text.trim(), address: address.text.trim(), phone: phone.text.trim(), email: email.text.trim(),
+        taxNo: taxNo.text.trim(), currency: currency.text.trim().isEmpty ? 'Rs' : currency.text.trim(),
+        ownerName: owner.text.trim().isEmpty ? 'Owner' : owner.text.trim(), demo: demo,
+      );
+    } catch (e) {
+      if (mounted) {
+        setState(() => busy = false);
+        toast(context, '$e', error: true);
+      }
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    final adding = app.businesses.isNotEmpty;
+    final text = Theme.of(context).textTheme;
     return Scaffold(
+      appBar: adding
+          ? AppBar(
+              title: const Text('Add a business'),
+              leading: IconButton(icon: const Icon(Icons.close), onPressed: busy ? null : () => app.startAddingBusiness(false)),
+            )
+          : null,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: ListView(padding: const EdgeInsets.all(20), children: type == null ? _pickType(context) : _details(context)),
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: ListView(padding: const EdgeInsets.fromLTRB(20, 16, 20, 32), children: [
+              if (!adding) ...[
+                const SizedBox(height: 12),
+                const Icon(Icons.storefront, size: 52, color: brandPrimary),
+                const SizedBox(height: 8),
+                Text('Welcome to Kadé POS', textAlign: TextAlign.center, style: text.headlineSmall),
+                const SizedBox(height: 4),
+                const Text('Tell us about your business. No account or login needed: everything stays on this phone.', textAlign: TextAlign.center),
+                const SizedBox(height: 24),
+              ],
+              Text('Business details', style: text.titleMedium),
+              const SizedBox(height: 10),
+              TextField(controller: name, autofocus: true, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Business name *', prefixIcon: Icon(Icons.storefront))),
+              const SizedBox(height: 12),
+              TextField(controller: owner, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Owner name', prefixIcon: Icon(Icons.person))),
+              const SizedBox(height: 12),
+              TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Phone', prefixIcon: Icon(Icons.phone))),
+              const SizedBox(height: 12),
+              TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email', prefixIcon: Icon(Icons.email))),
+              const SizedBox(height: 12),
+              TextField(controller: address, textCapitalization: TextCapitalization.words, maxLines: 2, minLines: 1, decoration: const InputDecoration(labelText: 'Address', prefixIcon: Icon(Icons.place))),
+              const SizedBox(height: 12),
+              Row(children: [
+                Expanded(flex: 3, child: TextField(controller: taxNo, decoration: const InputDecoration(labelText: 'VAT / BR number', prefixIcon: Icon(Icons.badge)))),
+                const SizedBox(width: 12),
+                Expanded(child: TextField(controller: currency, decoration: const InputDecoration(labelText: 'Currency'))),
+              ]),
+              const SizedBox(height: 24),
+              Text('What kind of business is it?', style: text.titleMedium),
+              const SizedBox(height: 8),
+              for (final t in BusinessType.values)
+                Card(
+                  elevation: 0,
+                  color: type == t ? brandPrimary.withValues(alpha: 0.08) : null,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: BorderSide(color: type == t ? brandPrimary : Colors.grey.shade300, width: type == t ? 2 : 1),
+                  ),
+                  child: ListTile(
+                    leading: Icon(businessIcon(t), color: brandPrimary),
+                    title: Text(t.label, style: const TextStyle(fontWeight: FontWeight.w600)),
+                    subtitle: Text(t.hint),
+                    trailing: type == t ? const Icon(Icons.check_circle, color: brandPrimary) : null,
+                    onTap: () => setState(() => type = t),
+                  ),
+                ),
+              const Padding(
+                padding: EdgeInsets.only(top: 4, left: 4),
+                child: Text('Every feature can be switched on or off later in Settings.', style: TextStyle(color: Colors.grey)),
+              ),
+              const SizedBox(height: 16),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: demo,
+                onChanged: (v) => setState(() => demo = v),
+                title: const Text('Add sample items and sales'),
+                subtitle: const Text('Good for trying the app or showing it to someone'),
+              ),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+                onPressed: busy ? null : create,
+                icon: busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.arrow_forward),
+                label: Text(adding ? 'Create business' : 'Start'),
+              ),
+            ]),
           ),
         ),
       ),
     );
   }
-
-  List<Widget> _pickType(BuildContext context) => [
-        const SizedBox(height: 24),
-        const Icon(Icons.storefront, size: 56, color: brandGreen),
-        const SizedBox(height: 12),
-        Text('Welcome to Kadé POS', textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall),
-        const SizedBox(height: 6),
-        const Text('A till that runs on this phone. No internet or account needed.', textAlign: TextAlign.center),
-        const SizedBox(height: 28),
-        Text('What kind of business is this?', style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 8),
-        for (final t in BusinessType.values)
-          Card(
-            child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              leading: Icon(switch (t) { BusinessType.grocery => Icons.local_grocery_store, BusinessType.restaurant => Icons.restaurant, BusinessType.retail => Icons.store }, color: brandGreen, size: 32),
-              title: Text(t.label, style: const TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: Text(t.hint),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => setState(() => type = t),
-            ),
-          ),
-        const SizedBox(height: 8),
-        const Text('You can switch features on or off later in Settings.', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey)),
-      ];
-
-  List<Widget> _details(BuildContext context) => [
-        Row(children: [
-          IconButton(onPressed: () => setState(() => type = null), icon: const Icon(Icons.arrow_back)),
-          Expanded(child: Text(type!.label, style: Theme.of(context).textTheme.titleLarge)),
-        ]),
-        const SizedBox(height: 12),
-        TextField(controller: name, decoration: const InputDecoration(labelText: 'Business name')),
-        TextField(controller: address, decoration: const InputDecoration(labelText: 'Address (printed on receipts)')),
-        TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Phone')),
-        TextField(controller: owner, decoration: const InputDecoration(labelText: 'Your name (owner)')),
-        TextField(controller: pin, keyboardType: TextInputType.number, obscureText: true, inputFormatters: digitsOnly, maxLength: 6, decoration: const InputDecoration(labelText: 'Your PIN (4 to 6 digits)')),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          value: demo,
-          onChanged: (v) => setState(() => demo = v),
-          title: const Text('Add sample items and sales'),
-          subtitle: Text(type == BusinessType.restaurant
-              ? 'A Sri Lankan hotel menu and two weeks of orders. Good for a demo. Extra staff PINs: manager 1111, cashier 0000.'
-              : 'Sample products, customers and two weeks of sales. Good for a demo. Extra staff PINs: manager 1111, cashier 0000.'),
-        ),
-        const SizedBox(height: 16),
-        FilledButton(
-          onPressed: busy ? null : create,
-          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-          child: Text(busy ? 'Setting up…' : 'Start'),
-        ),
-      ];
 }

@@ -1,8 +1,9 @@
 # Kadé POS — Android app
 
-A point of sale for small Sri Lankan businesses (grocery shops, hotels and
-restaurants, retail shops). Everything is stored on the phone in SQLite.
-No server, no account, no internet needed.
+A point of sale and invoicing app for small Sri Lankan businesses: grocery
+shops, hotels and restaurants, retail shops, salons, repair shops and home
+businesses. Everything is stored on the phone in SQLite. No server, no
+account, no login, no internet needed. Several businesses can live on one phone.
 
 ## Get the app on a phone
 
@@ -12,7 +13,19 @@ No server, no account, no internet needed.
 
 ## Features
 
-- First-run setup: choose Grocery, Restaurant / hotel or Retail, with optional demo data.
+- First page: business name, owner, phone, email, address, VAT/BR number, currency and
+  business type (Grocery, Restaurant / hotel, Other shop, Salon / repairs / services),
+  with optional demo data. No PIN needed; a PIN lock can be turned on in Settings.
+- Several businesses on one phone, each with its own data. Switch from More.
+- Documents: invoice, quotation, cash receipt, proforma invoice, delivery note,
+  credit note, purchase order. Each type can be switched on or off, has its own number
+  series and default notes. Quotations become invoices; invoices take part payments.
+- Invoice design: Modern, Classic or Simple template, colour, A4/A5/Letter, logo,
+  and switches for VAT number, line numbers, discount column, bank details, terms,
+  signature line and a payment QR code. Live preview.
+- Send any document as a PDF on WhatsApp, Gmail or any app, open a WhatsApp chat
+  with the customer, print, or preview. Any till bill can also be sent as an A4 invoice.
+- Expenses, suppliers, and profit after expenses in reports.
 - Every feature can be switched on or off in Settings > Features: barcodes, weighed
   items, stock, customer credit, shifts, discounts, tables, kitchen tickets, menu grid,
   Sinhala/Tamil names, manager PIN approval.
@@ -24,7 +37,8 @@ No server, no account, no internet needed.
 - Stock: receive, count, wastage, history. Credit book with repayments.
 - Shifts with cash counts. Reports for today, 7 and 30 days.
 - Staff with PINs and roles (cashier, manager, owner). Audit log.
-- Backup: export everything to a file (share to Drive, WhatsApp, email) and restore.
+- Backup: save a file to Google Drive (Gmail account), iCloud Drive, email or WhatsApp,
+  with a reminder after a week; restore from that file.
 
 ## Develop
 

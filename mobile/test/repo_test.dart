@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kade_pos/data/businesses.dart';
 import 'package:kade_pos/data/db.dart';
 import 'package:kade_pos/data/models.dart';
 import 'package:kade_pos/data/repo.dart';
@@ -119,5 +122,138 @@ void main() {
       expect((await repo.config())!.type, t);
     }
     expect(await repo.staffByPin('0000'), isNotNull);
+  });
+
+  test('invoice numbers, stock, payments, cancel', () async {
+    final soap = await addProduct(repo, 'Soap', 160, 10);
+    final inv = await repo.saveInvoice(
+      kind: InvoiceKind.invoice, customerName: 'Hotel', issueDate: DateTime(2026, 12, 1), dueDate: DateTime(2026, 12, 15),
+      lines: [InvoiceLine(productId: soap.id, description: 'Soap', qty: 4, unitPriceCents: 16000, costCents: 12800), InvoiceLine(description: 'Delivery', unitPriceCents: 50000)],
+      discountCents: 4000, taxPct: 18, staffId: owner.id,
+    );
+    expect(inv.number, 'INV-0001');
+    expect(inv.subtotalCents, 64000 + 50000);
+    expect(inv.taxCents, ((114000 - 4000) * 0.18).round());
+    expect(inv.totalCents, 110000 + 19800);
+    expect((await repo.stockLevels())[soap.id], 6);
+    expect(inv.status, 'Overdue');
+
+    await repo.addInvoicePayment(inv.id, method: 'bank', amountCents: 50000, staffId: owner.id);
+    expect(() => repo.addInvoicePayment(inv.id, method: 'cash', amountCents: 999999, staffId: owner.id), throwsA(isA<PosException>()));
+    var now = (await repo.invoice(inv.id))!;
+    expect(now.balanceCents, 129800 - 50000);
+    expect(now.status, 'Overdue');
+
+    // Editing puts back the old quantity before taking the new one.
+    await repo.saveInvoice(id: inv.id, kind: InvoiceKind.invoice, customerName: 'Hotel', issueDate: DateTime(2026, 12, 1),
+        lines: [InvoiceLine(productId: soap.id, description: 'Soap', qty: 2, unitPriceCents: 16000), InvoiceLine(description: 'Delivery', unitPriceCents: 50000)], staffId: owner.id);
+    expect((await repo.stockLevels())[soap.id], 8);
+    // Paid more than the new total: refused.
+    expect(() => repo.saveInvoice(id: inv.id, kind: InvoiceKind.invoice, customerName: 'Hotel', issueDate: DateTime(2026, 12, 1),
+        lines: [InvoiceLine(description: 'x', unitPriceCents: 100)], staffId: owner.id), throwsA(isA<PosException>()));
+
+    expect(() => repo.cancelInvoice(inv.id, owner.id, owner.id), throwsA(isA<PosException>()));
+    final pay = (await repo.invoicePayments(inv.id)).single;
+    await repo.deleteInvoicePayment(pay['id'] as String, owner.id, owner.id);
+    await repo.cancelInvoice(inv.id, owner.id, owner.id);
+    expect((await repo.stockLevels())[soap.id], 10);
+    now = (await repo.invoice(inv.id))!;
+    expect(now.status, 'Cancelled');
+
+    final second = await repo.saveInvoice(kind: InvoiceKind.invoice, customerName: 'B', issueDate: DateTime.now(), lines: [InvoiceLine(description: 'x', unitPriceCents: 100)], staffId: owner.id);
+    expect(second.number, 'INV-0002');
+    await repo.addInvoicePayment(second.id, method: 'cash', amountCents: 100, staffId: owner.id);
+    expect((await repo.invoice(second.id))!.status, 'Paid');
+  });
+
+  test('quotation becomes an invoice and does not touch stock until then', () async {
+    final soap = await addProduct(repo, 'Soap', 160, 10);
+    final q = await repo.saveInvoice(kind: InvoiceKind.quotation, customerName: 'Events', issueDate: DateTime.now(),
+        lines: [InvoiceLine(productId: soap.id, description: 'Soap', qty: 3, unitPriceCents: 16000)], staffId: owner.id);
+    expect(q.number, 'QT-0001');
+    expect((await repo.stockLevels())[soap.id], 10);
+    expect(() => repo.addInvoicePayment(q.id, method: 'cash', amountCents: 100, staffId: owner.id), throwsA(isA<PosException>()));
+    final inv = await repo.convertQuotation(q, owner.id, 14);
+    expect(inv.number, 'INV-0001');
+    expect(inv.totalCents, 48000);
+    expect((await repo.stockLevels())[soap.id], 7);
+    expect((await repo.invoice(q.id))!.status, 'Accepted');
+    final accepted = (await repo.invoice(q.id))!;
+    expect(() => repo.convertQuotation(accepted, owner.id, 14), throwsA(isA<PosException>()));
+  });
+
+  test('expenses come out of the cash drawer and the profit', () async {
+    final soap = await addProduct(repo, 'Soap', 160, 10);
+    final shift = await repo.startShift(owner.id, 500000);
+    await repo.completeSale(Cart(lines: [line(soap, 1)]), [PaymentInput('cash', 16000)], staffId: owner.id, shiftId: shift.id);
+    await repo.addExpense(category: 'Transport', amountCents: 3000, method: 'cash', shiftId: shift.id, staffId: owner.id);
+    await repo.addExpense(category: 'Rent', amountCents: 100000, method: 'bank', shiftId: shift.id, staffId: owner.id);
+    expect(await repo.expectedCash(shift), 500000 + 16000 - 3000);
+    final today = DateTime.now();
+    final r = await repo.report(DateTime(today.year, today.month, today.day), DateTime(today.year, today.month, today.day + 1));
+    expect(r.expensesCents, 103000);
+    expect(r.profitCents, 16000 - 12800);
+    expect(r.netProfitCents, 3200 - 103000);
+  });
+
+  test('suppliers are saved and soft deleted', () async {
+    final s = await repo.saveSupplier(Supplier(id: newId(), name: 'Lanka Traders', phone: '0771'));
+    expect((await repo.suppliers()).single.name, 'Lanka Traders');
+    await repo.deleteSupplier(s.id);
+    expect(await repo.suppliers(), isEmpty);
+  });
+
+  test('several businesses on one phone keep separate data', () async {
+    sqfliteFfiInit();
+    final dir = Directory.systemTemp.createTempSync('kade');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    // A shop made by the first version, in kade_pos.db, is picked up as a business.
+    final legacy = Repo(await AppDb.open(factory: databaseFactoryFfi, path: '${dir.path}/kade_pos.db'));
+    await setupShop(legacy, type: BusinessType.grocery, shopName: 'Old Shop', ownerName: 'O', ownerPin: '1234');
+    await legacy.db.close();
+
+    final reg = await BusinessRegistry.open(factory: databaseFactoryFfi, dir: dir.path);
+    expect((await reg.list()).map((b) => b.name), ['Old Shop']);
+    final cafe = await reg.add('Cafe', BusinessType.restaurant);
+    final db = await reg.openDb(cafe);
+    final r2 = Repo(db);
+    await setupShop(r2, type: BusinessType.restaurant, shopName: 'Cafe', ownerName: 'C');
+    expect((await r2.config())!.pinLock, isFalse);
+    await addProduct(r2, 'Tea', 60, 0);
+    await db.close();
+
+    final oldDb = await reg.openDb((await reg.list()).firstWhere((b) => b.name == 'Old Shop'));
+    expect(await Repo(oldDb).products(), isEmpty);
+    expect((await Repo(oldDb).config())!.pinLock, isTrue);
+    await oldDb.close();
+
+    await reg.remove(cafe);
+    expect((await reg.list()).length, 1);
+    expect(File('${dir.path}/${cafe.file}').existsSync(), isFalse);
+  });
+
+  test('cash receipts are paid at once; credit notes put stock back; each type has its own numbers', () async {
+    final soap = await addProduct(repo, 'Soap', 160, 10);
+    final rc = await repo.saveInvoice(kind: InvoiceKind.receipt, customerName: 'Home order', issueDate: DateTime.now(),
+        lines: [InvoiceLine(productId: soap.id, description: 'Soap', qty: 3, unitPriceCents: 16000)], paidWith: 'qr', staffId: owner.id);
+    expect(rc.number, 'RC-0001');
+    expect(rc.status, 'Paid');
+    expect(rc.paidCents, 48000);
+    expect((await repo.stockLevels())[soap.id], 7);
+    final cn = await repo.saveInvoice(kind: InvoiceKind.creditNote, customerName: 'Home order', issueDate: DateTime.now(),
+        lines: [InvoiceLine(productId: soap.id, description: 'Soap', qty: 1, unitPriceCents: 16000, costCents: 12800)], staffId: owner.id);
+    expect(cn.number, 'CN-0001');
+    expect((await repo.stockLevels())[soap.id], 8);
+    final dn = await repo.saveInvoice(kind: InvoiceKind.delivery, customerName: 'Home order', issueDate: DateTime.now(),
+        lines: [InvoiceLine(productId: soap.id, description: 'Soap', qty: 3, unitPriceCents: 16000)], staffId: owner.id);
+    expect(dn.number, 'DN-0001');
+    expect((await repo.stockLevels())[soap.id], 8, reason: 'delivery notes do not move stock');
+    expect(() => repo.addInvoicePayment(dn.id, method: 'cash', amountCents: 1, staffId: owner.id), throwsA(isA<PosException>()));
+    final today = DateTime.now();
+    final r = await repo.report(DateTime(today.year, today.month, today.day), DateTime(today.year, today.month, today.day + 1));
+    expect(r.invoicedCents, 48000 - 16000);
+    expect(r.invoicePaidCents, 48000);
+    await repo.cancelInvoice(rc.id, owner.id, owner.id);
+    expect((await repo.stockLevels())[soap.id], 11);
   });
 }

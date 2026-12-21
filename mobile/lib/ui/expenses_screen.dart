@@ -1,0 +1,118 @@
+import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../data/models.dart';
+import '../data/repo.dart';
+import '../state/app_state.dart';
+import 'common.dart';
+
+/// Money going out: rent, bills, salaries, supplier payments.
+class ExpensesScreen extends StatefulWidget {
+  const ExpensesScreen({super.key});
+  @override
+  State<ExpensesScreen> createState() => _ExpensesScreenState();
+}
+
+class _ExpensesScreenState extends State<ExpensesScreen> {
+  DateTime month = DateTime(DateTime.now().year, DateTime.now().month);
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    final end = DateTime(month.year, month.month + 1);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Expenses')),
+      floatingActionButton: FloatingActionButton.extended(onPressed: () => addExpense(context, app), icon: const Icon(Icons.add), label: const Text('Add expense')),
+      body: FutureBuilder(
+        key: ValueKey('${app.rev}-$month'),
+        future: app.repo.expensesBetween(month, end),
+        builder: (_, snap) {
+          if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+          final list = snap.data!;
+          final total = list.fold<int>(0, (s, e) => s + e.amountCents);
+          final byCat = <String, int>{};
+          for (final e in list) {
+            byCat[e.category] = (byCat[e.category] ?? 0) + e.amountCents;
+          }
+          return ListView(padding: const EdgeInsets.only(bottom: 88), children: [
+            Row(children: [
+              IconButton(onPressed: () => setState(() => month = DateTime(month.year, month.month - 1)), icon: const Icon(Icons.chevron_left)),
+              Expanded(child: Text(DateFormat('MMMM yyyy').format(month), textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium)),
+              IconButton(
+                onPressed: end.isAfter(DateTime.now()) ? null : () => setState(() => month = DateTime(month.year, month.month + 1)),
+                icon: const Icon(Icons.chevron_right),
+              ),
+            ]),
+            Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Kpi('Spent this month', app.money(total))),
+            if (byCat.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                child: Wrap(spacing: 6, runSpacing: 6, children: [
+                  for (final e in (byCat.entries.toList()..sort((a, b) => b.value.compareTo(a.value))))
+                    Chip(label: Text('${e.key}  ${amount(e.value)}'), visualDensity: VisualDensity.compact),
+                ]),
+              ),
+            if (list.isEmpty) const EmptyState(Icons.receipt_outlined, 'No expenses this month.'),
+            for (final e in list)
+              ListTile(
+                leading: const CircleAvatar(child: Icon(Icons.south_west, size: 18)),
+                title: Text(e.description.isEmpty ? e.category : '${e.category} · ${e.description}'),
+                subtitle: Text('${DateFormat('d MMM, h:mm a').format(e.createdAt)} · ${paymentLabels[e.method] ?? e.method}'),
+                trailing: Text(amount(e.amountCents), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                onLongPress: () async {
+                  if (!await confirm(context, 'Delete this expense?', '${e.category} ${app.money(e.amountCents)}', ok: 'Delete', danger: true)) return;
+                  await app.repo.deleteExpense(e.id, app.staff!.id);
+                  app.changed();
+                },
+              ),
+          ]);
+        },
+      ),
+    );
+  }
+}
+
+Future<void> addExpense(BuildContext context, AppState app, {Supplier? supplier}) async {
+  final amt = TextEditingController();
+  final desc = TextEditingController(text: supplier == null ? '' : supplier.name);
+  var cat = supplier == null ? 'Electricity' : 'Stock purchase';
+  var method = 'cash';
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (d) => StatefulBuilder(
+      builder: (d, set) => AlertDialog(
+        title: Text(supplier == null ? 'Add expense' : 'Pay ${supplier.name}'),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(controller: amt, autofocus: true, keyboardType: const TextInputType.numberWithOptions(decimal: true), inputFormatters: moneyInput, decoration: const InputDecoration(labelText: 'Amount')),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              initialValue: cat,
+              decoration: const InputDecoration(labelText: 'What for'),
+              items: [for (final c in expenseCategories) DropdownMenuItem(value: c, child: Text(c))],
+              onChanged: (v) => set(() => cat = v!),
+            ),
+            const SizedBox(height: 12),
+            TextField(controller: desc, decoration: const InputDecoration(labelText: 'Note (optional)')),
+            const SizedBox(height: 12),
+            Wrap(spacing: 6, children: [
+              for (final m in const ['cash', 'bank', 'card'])
+                ChoiceChip(label: Text(paymentLabels[m]!), selected: method == m, onSelected: (_) => set(() => method = m)),
+            ]),
+            if (app.shift != null && method == 'cash')
+              const Padding(padding: EdgeInsets.only(top: 8), child: Text('Cash is taken from the drawer for this shift.', style: TextStyle(color: Colors.grey))),
+          ]),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Save'))],
+      ),
+    ),
+  );
+  if (ok != true) return;
+  try {
+    await app.repo.addExpense(category: cat, description: desc.text.trim(), amountCents: toCents(amt.text), method: method, shiftId: app.shift?.id, supplierId: supplier?.id, staffId: app.staff!.id);
+    app.changed();
+  } on PosException catch (e) {
+    if (context.mounted) toast(context, e.message, error: true);
+  }
+}

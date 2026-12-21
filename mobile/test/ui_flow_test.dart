@@ -4,11 +4,11 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kade_pos/data/db.dart';
+import 'package:kade_pos/data/businesses.dart';
 import 'package:kade_pos/data/models.dart';
-import 'package:kade_pos/data/repo.dart';
-import 'package:kade_pos/data/setup.dart';
 import 'package:kade_pos/main.dart';
+import 'package:kade_pos/ui/invoice_pdf.dart';
+import 'package:kade_pos/ui/invoices_screen.dart';
 import 'package:kade_pos/state/app_state.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -43,17 +43,22 @@ Future<void> snap(String name) async {
   await expectLater(find.byType(KadePosApp), matchesGoldenFile('screenshots/$name.png'));
 }
 
-Future<AppState> boot(WidgetTester t, BusinessType type) async {
+Future<AppState> boot(WidgetTester t, BusinessType? type, {bool pin = false}) async {
   t.view.physicalSize = const Size(1080, 2280);
   t.view.devicePixelRatio = 2.6;
   late AppState app;
   await t.runAsync(() async {
     sqfliteFfiInit();
-    final db = await AppDb.open(factory: databaseFactoryFfi, path: inMemoryDatabasePath);
-    final repo = Repo(db);
-    await setupShop(repo, type: type, shopName: type == BusinessType.restaurant ? 'Hotel Nuwara' : 'Lanka Mini Mart', address: 'Galle Road, Colombo 03', phone: '011 234 5678', ownerName: 'Owner', ownerPin: '1234', demo: true);
-    app = AppState(repo);
+    final dir = Directory.systemTemp.createTempSync('kade_ui');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    app = AppState(await BusinessRegistry.open(factory: databaseFactoryFfi, dir: dir.path));
     await app.load();
+    if (type != null) {
+      await app.createBusiness(
+        type: type, name: type == BusinessType.restaurant ? 'Hotel Nuwara' : 'Lanka Mini Mart', address: 'Galle Road, Colombo 03',
+        phone: '011 234 5678', ownerName: 'Owner', ownerPin: pin ? '1234' : null, demo: true,
+      );
+    }
   });
   await t.pumpWidget(ChangeNotifierProvider.value(value: app, child: const KadePosApp()));
   await settle(t);
@@ -73,7 +78,7 @@ void main() {
   setUpAll(loadFonts);
 
   testWidgets('restaurant: table order, kitchen, pay, receipt', (t) async {
-    final app = await boot(t, BusinessType.restaurant);
+    final app = await boot(t, BusinessType.restaurant, pin: true);
     await snap('01-login');
     await enterPin(t, '0000');
     expect(find.text('Takeaway'), findsWidgets);
@@ -104,8 +109,8 @@ void main() {
   });
 
   testWidgets('grocery: search, weighed item, cash with change', (t) async {
+    // No PIN lock: the app opens straight on the till.
     final app = await boot(t, BusinessType.grocery);
-    await enterPin(t, '1234');
     await t.enterText(find.byType(TextField).first, 'samba');
     await settle(t);
     await t.tap(find.text('Samba rice'));
@@ -146,5 +151,116 @@ void main() {
     await t.tap(find.text('Features'));
     await settle(t);
     await snap('09-features');
+  });
+
+  testWidgets('first run: business details, invoice, payment, second business', (t) async {
+    final app = await boot(t, null);
+    expect(find.text('Welcome to Kadé POS'), findsOneWidget);
+    await snap('10-setup');
+    await t.enterText(find.widgetWithText(TextField, 'Business name *'), 'Perera Hardware');
+    await t.enterText(find.widgetWithText(TextField, 'Owner name'), 'Nimal Perera');
+    await t.enterText(find.widgetWithText(TextField, 'Phone'), '077 123 4567');
+    await t.tap(find.text('Other shop'));
+    await t.pump();
+    await t.scrollUntilVisible(find.text('Start'), 300, scrollable: find.byType(Scrollable).first);
+    await t.tap(find.text('Start'));
+    await settle(t, 20);
+    expect(app.config!.shopName, 'Perera Hardware');
+    expect(app.staff, isNotNull, reason: 'no PIN: opens straight in');
+    expect(find.text('Invoices'), findsWidgets);
+
+    await t.tap(find.text('Invoices').last);
+    await settle(t);
+    await t.tap(find.text('New'));
+    await settle(t);
+    await snap('11a-new-doc');
+    await t.tap(find.widgetWithText(ListTile, 'Invoice'));
+    await settle(t);
+    await t.enterText(find.widgetWithText(TextField, 'Customer or company name *'), 'Green Leaf Hotel');
+    await t.enterText(find.widgetWithText(TextField, 'Address'), 'No. 12, Main Street, Kandy');
+    await t.tap(find.text('Type a line'));
+    await settle(t);
+    await t.enterText(find.widgetWithText(TextField, 'Description'), 'Plumbing work, 2 bathrooms');
+    await t.enterText(find.widgetWithText(TextField, 'Quantity'), '2');
+    await t.enterText(find.widgetWithText(TextField, 'Unit price'), '7500');
+    await t.tap(find.widgetWithText(FilledButton, 'OK'));
+    await settle(t);
+    await t.enterText(find.widgetWithText(TextField, 'VAT / tax %'), '18');
+    await settle(t);
+    await snap('11-invoice-edit');
+    await t.tap(find.textContaining('Save  ·'));
+    await settle(t, 20);
+    expect(find.text('INV-0001'), findsOneWidget);
+    expect(find.text('Unpaid'), findsOneWidget);
+    await snap('12-invoice');
+
+    await t.tap(find.textContaining('Record payment'));
+    await settle(t);
+    await t.enterText(find.widgetWithText(TextField, 'Amount received'), '10000');
+    await t.tap(find.widgetWithText(FilledButton, 'Save'));
+    await settle(t, 20);
+    expect(find.text('Part paid'), findsOneWidget);
+    final inv = (await t.runAsync(() => app.repo.invoices()))!.single;
+    expect(inv.totalCents, 1770000);
+    expect(inv.paidCents, 1000000);
+
+    await t.tap(find.text('Send / print'));
+    await settle(t);
+    await snap('12a-send');
+    await t.tapAt(const Offset(20, 40));
+    await settle(t);
+
+    // The PDF builds.
+    final doc = (await t.runAsync(() async => invoicePdf(app.config!, await loadInvoiceDoc(app, inv))))!;
+    expect(doc.length, greaterThan(1000));
+    if (shots) {
+      File('test/screenshots/invoice-modern.pdf').writeAsBytesSync(doc);
+      for (final tpl in ['classic', 'simple']) {
+        app.config!.style.template = tpl;
+        File('test/screenshots/invoice-$tpl.pdf').writeAsBytesSync((await t.runAsync(() async => invoicePdf(app.config!, await loadInvoiceDoc(app, inv))))!);
+      }
+      app.config!.style.template = 'modern';
+    }
+
+    await t.pageBack();
+    await settle(t);
+    await snap('13-invoices');
+
+    // Invoice settings.
+    await t.tap(find.text('More'));
+    await settle(t);
+    await t.tap(find.text('Settings'));
+    await settle(t);
+    await t.tap(find.text('Invoices and documents'));
+    await settle(t);
+    await snap('15-invoice-settings');
+    await t.pageBack();
+    await settle(t);
+    await t.pageBack();
+    await settle(t);
+
+    // Add a second business and switch between them.
+    await t.tap(find.byTooltip('Switch business'));
+    await settle(t);
+    await t.tap(find.text('Add a business'));
+    await settle(t);
+    await t.enterText(find.widgetWithText(TextField, 'Business name *'), 'Nimal Salon');
+    await t.tap(find.text('Salon, repairs or services'));
+    await t.pump();
+    await settle(t, 20);
+    await t.scrollUntilVisible(find.text('Create business'), 300, scrollable: find.byType(Scrollable).first);
+    await settle(t);
+    await t.tap(find.text('Create business'));
+    await settle(t, 20);
+    expect(app.config!.shopName, 'Nimal Salon');
+    expect(app.businesses.length, 2);
+    await t.tap(find.text('More'));
+    await settle(t);
+    await t.tap(find.byTooltip('Switch business'));
+    await settle(t);
+    await snap('14-businesses');
+    await t.tap(find.text('Perera Hardware'));
+    await settle(t, 20);
+    expect(app.config!.shopName, 'Perera Hardware');
   });
 }

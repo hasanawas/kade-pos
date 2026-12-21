@@ -102,14 +102,204 @@ class Customer {
   final String id;
   final String name;
   final String phone;
+  final String email;
+  final String address;
   final int creditLimitCents;
   final String createdAt;
-  Customer({required this.id, required this.name, this.phone = '', this.creditLimitCents = 0, required this.createdAt});
+  Customer({required this.id, required this.name, this.phone = '', this.email = '', this.address = '', this.creditLimitCents = 0, required this.createdAt});
   factory Customer.fromMap(Map<String, Object?> m) => Customer(
       id: m['id'] as String, name: m['name'] as String, phone: m['phone'] as String,
+      email: (m['email'] as String?) ?? '', address: (m['address'] as String?) ?? '',
       creditLimitCents: m['credit_limit_cents'] as int, createdAt: m['created_at'] as String);
-  Map<String, Object?> toMap() =>
-      {'id': id, 'name': name, 'phone': phone, 'credit_limit_cents': creditLimitCents, 'created_at': createdAt};
+  Map<String, Object?> toMap() => {
+        'id': id, 'name': name, 'phone': phone, 'email': email, 'address': address,
+        'credit_limit_cents': creditLimitCents, 'created_at': createdAt,
+      };
+}
+
+class Supplier {
+  final String id, name, phone, email, address, note;
+  Supplier({required this.id, required this.name, this.phone = '', this.email = '', this.address = '', this.note = ''});
+  factory Supplier.fromMap(Map<String, Object?> m) => Supplier(
+      id: m['id'] as String, name: m['name'] as String, phone: (m['phone'] as String?) ?? '',
+      email: (m['email'] as String?) ?? '', address: (m['address'] as String?) ?? '', note: (m['note'] as String?) ?? '');
+  Map<String, Object?> toMap() => {'id': id, 'name': name, 'phone': phone, 'email': email, 'address': address, 'note': note};
+}
+
+const expenseCategories = [
+  'Stock purchase', 'Rent', 'Electricity', 'Water', 'Gas', 'Salaries', 'Transport', 'Phone and internet',
+  'Repairs', 'Packaging', 'Cleaning', 'Bank charges', 'Taxes and fees', 'Other',
+];
+
+class Expense {
+  final Map<String, Object?> m;
+  Expense(this.m);
+  String get id => m['id'] as String;
+  DateTime get createdAt => DateTime.parse(m['created_at'] as String).toLocal();
+  String get category => m['category'] as String;
+  String get description => m['description'] as String;
+  int get amountCents => m['amount_cents'] as int;
+  String get method => m['method'] as String;
+  String? get supplierId => m['supplier_id'] as String?;
+}
+
+/// The kinds of document the app can make. Each can be switched on or off in Settings.
+enum InvoiceKind { invoice, quotation, receipt, proforma, delivery, creditNote, purchaseOrder }
+
+extension InvoiceKindX on InvoiceKind {
+  String get label => switch (this) {
+        InvoiceKind.invoice => 'Invoice',
+        InvoiceKind.quotation => 'Quotation',
+        InvoiceKind.receipt => 'Cash receipt',
+        InvoiceKind.proforma => 'Proforma invoice',
+        InvoiceKind.delivery => 'Delivery note',
+        InvoiceKind.creditNote => 'Credit note',
+        InvoiceKind.purchaseOrder => 'Purchase order',
+      };
+  String get plural => switch (this) {
+        InvoiceKind.delivery => 'Delivery notes',
+        InvoiceKind.creditNote => 'Credit notes',
+        InvoiceKind.purchaseOrder => 'Purchase orders',
+        InvoiceKind.proforma => 'Proforma',
+        InvoiceKind.receipt => 'Receipts',
+        _ => '${label}s',
+      };
+  String get hint => switch (this) {
+        InvoiceKind.invoice => 'Bill a customer who pays later; track what is owed',
+        InvoiceKind.quotation => 'A price offer; turn it into an invoice when accepted',
+        InvoiceKind.receipt => 'Paid in full on the spot (for home businesses and orders)',
+        InvoiceKind.proforma => 'An advance bill before delivery or for a bank or import',
+        InvoiceKind.delivery => 'What was delivered, without prices',
+        InvoiceKind.creditNote => 'Money or goods given back to a customer',
+        InvoiceKind.purchaseOrder => 'An order you send to a supplier',
+      };
+  String get defaultPrefix => switch (this) {
+        InvoiceKind.invoice => 'INV-',
+        InvoiceKind.quotation => 'QT-',
+        InvoiceKind.receipt => 'RC-',
+        InvoiceKind.proforma => 'PF-',
+        InvoiceKind.delivery => 'DN-',
+        InvoiceKind.creditNote => 'CN-',
+        InvoiceKind.purchaseOrder => 'PO-',
+      };
+
+  /// Only invoices collect payments over time. Cash receipts are paid when made.
+  bool get takesPayments => this == InvoiceKind.invoice;
+
+  /// -1 takes goods out of stock, +1 puts them back, 0 leaves stock alone.
+  int get stockSign => switch (this) {
+        InvoiceKind.invoice || InvoiceKind.receipt => -1,
+        InvoiceKind.creditNote => 1,
+        _ => 0,
+      };
+
+  /// +1 counts as income in reports, -1 as money given back.
+  int get salesSign => stockSign == 0 ? 0 : -stockSign;
+  bool get showsPrices => this != InvoiceKind.delivery;
+  String get partyLabel => switch (this) {
+        InvoiceKind.quotation || InvoiceKind.proforma => 'Prepared for',
+        InvoiceKind.delivery => 'Deliver to',
+        InvoiceKind.purchaseOrder => 'Supplier',
+        InvoiceKind.receipt => 'Received from',
+        _ => 'Bill to',
+      };
+  String? get dueLabel => switch (this) {
+        InvoiceKind.invoice => 'Due date',
+        InvoiceKind.quotation || InvoiceKind.proforma => 'Valid until',
+        InvoiceKind.purchaseOrder => 'Deliver by',
+        _ => null,
+      };
+}
+
+/// How invoices look. Every part can be switched on or off.
+class InvoiceStyle {
+  String template; // classic, modern, simple
+  int color;
+  String paper; // a4, a5, letter
+  bool showLogo, showSignature, showItemNo, showDiscount, showBank, showTerms, showTaxNo, showQr;
+  String footer;
+  InvoiceStyle({
+    this.template = 'modern', this.color = 0xFF15304B, this.paper = 'a4', this.showLogo = true, this.showSignature = true,
+    this.showItemNo = true, this.showDiscount = true, this.showBank = true, this.showTerms = true, this.showTaxNo = true,
+    this.showQr = false, this.footer = 'Thank you for your business.',
+  });
+  Map<String, Object?> toJson() => {
+        'template': template, 'color': color, 'paper': paper, 'showLogo': showLogo, 'showSignature': showSignature,
+        'showItemNo': showItemNo, 'showDiscount': showDiscount, 'showBank': showBank, 'showTerms': showTerms,
+        'showTaxNo': showTaxNo, 'showQr': showQr, 'footer': footer,
+      };
+  factory InvoiceStyle.fromJson(Map<String, dynamic> j) {
+    final d = InvoiceStyle();
+    bool b(String k, bool v) => (j[k] as bool?) ?? v;
+    return InvoiceStyle(
+      template: (j['template'] as String?) ?? d.template, color: (j['color'] as int?) ?? d.color, paper: (j['paper'] as String?) ?? d.paper,
+      showLogo: b('showLogo', d.showLogo), showSignature: b('showSignature', d.showSignature), showItemNo: b('showItemNo', d.showItemNo),
+      showDiscount: b('showDiscount', d.showDiscount), showBank: b('showBank', d.showBank), showTerms: b('showTerms', d.showTerms),
+      showTaxNo: b('showTaxNo', d.showTaxNo), showQr: b('showQr', d.showQr), footer: (j['footer'] as String?) ?? d.footer,
+    );
+  }
+}
+
+/// A line on an invoice or quotation, from a product or typed in.
+class InvoiceLine {
+  String? productId;
+  String description;
+  double qty;
+  String unit;
+  int unitPriceCents, costCents, discountCents;
+  InvoiceLine({this.productId, required this.description, this.qty = 1, this.unit = 'each', required this.unitPriceCents, this.costCents = 0, this.discountCents = 0});
+  int get totalCents => (qty * unitPriceCents).round() - discountCents;
+  factory InvoiceLine.fromMap(Map<String, Object?> m) => InvoiceLine(
+        productId: m['product_id'] as String?,
+        description: m['description'] as String,
+        qty: (m['qty'] as num).toDouble(),
+        unit: m['unit'] as String,
+        unitPriceCents: m['unit_price_cents'] as int,
+        costCents: m['cost_cents'] as int,
+        discountCents: m['discount_cents'] as int,
+      );
+  InvoiceLine copy() => InvoiceLine(productId: productId, description: description, qty: qty, unit: unit, unitPriceCents: unitPriceCents, costCents: costCents, discountCents: discountCents);
+}
+
+class Invoice {
+  final Map<String, Object?> m;
+  final int paidCents;
+  Invoice(this.m, {this.paidCents = 0});
+  String get id => m['id'] as String;
+  InvoiceKind get kind => InvoiceKind.values.byName(m['kind'] as String);
+  String get number => m['number'] as String;
+  String get rawStatus => m['status'] as String;
+  String? get customerId => m['customer_id'] as String?;
+  String get customerName => m['customer_name'] as String;
+  String get customerPhone => m['customer_phone'] as String;
+  String get customerEmail => m['customer_email'] as String;
+  String get customerAddress => m['customer_address'] as String;
+  DateTime get issueDate => DateTime.parse(m['issue_date'] as String);
+  DateTime? get dueDate => m['due_date'] == null ? null : DateTime.parse(m['due_date'] as String);
+  int get subtotalCents => m['subtotal_cents'] as int;
+  int get discountCents => m['discount_cents'] as int;
+  double get taxPct => (m['tax_pct'] as num).toDouble();
+  int get taxCents => m['tax_cents'] as int;
+  int get totalCents => m['total_cents'] as int;
+  String get notes => m['notes'] as String;
+  String? get convertedTo => m['converted_to'] as String?;
+  int get balanceCents => totalCents - paidCents;
+  bool get cancelled => rawStatus == 'cancelled';
+
+  /// What to show: Paid, Part paid, Overdue, Unpaid; for quotations Open or Accepted.
+  String get status {
+    if (cancelled) return 'Cancelled';
+    if (kind == InvoiceKind.quotation || kind == InvoiceKind.proforma) return convertedTo != null ? 'Accepted' : 'Open';
+    if (kind == InvoiceKind.receipt) return 'Paid';
+    if (kind == InvoiceKind.delivery) return 'Delivered';
+    if (kind == InvoiceKind.creditNote) return 'Issued';
+    if (kind == InvoiceKind.purchaseOrder) return 'Ordered';
+    if (balanceCents <= 0) return 'Paid';
+    final due = dueDate;
+    final today = DateTime.now();
+    if (due != null && due.isBefore(DateTime(today.year, today.month, today.day))) return 'Overdue';
+    return paidCents > 0 ? 'Part paid' : 'Unpaid';
+  }
 }
 
 class Sale {
@@ -257,37 +447,43 @@ const paymentLabels = {'cash': 'Cash', 'card': 'Card', 'credit': 'Credit (pay la
 
 // ---------------- Shop configuration: what kind of business and which features are on ----------------
 
-enum BusinessType { grocery, restaurant, retail }
+enum BusinessType { grocery, restaurant, retail, services }
 
 extension BusinessTypeX on BusinessType {
   String get label => switch (this) {
         BusinessType.grocery => 'Grocery or mini mart',
         BusinessType.restaurant => 'Hotel, restaurant or café',
         BusinessType.retail => 'Other shop',
+        BusinessType.services => 'Salon, repairs or services',
       };
   String get hint => switch (this) {
         BusinessType.grocery => 'Barcodes, loose goods by weight, stock, credit book',
         BusinessType.restaurant => 'Menu buttons, tables and open orders, kitchen tickets',
         BusinessType.retail => 'Pharmacy, hardware, clothing, phone shop and more',
+        BusinessType.services => 'Service buttons, appointments paid later, invoices',
       };
+  bool get sellsServices => this == BusinessType.restaurant || this == BusinessType.services;
 }
 
 class Features {
-  bool barcode, weighed, stock, credit, shifts, discounts, tables, kitchenTickets, menuGrid, localNames;
+  bool barcode, weighed, stock, credit, shifts, discounts, tables, kitchenTickets, menuGrid, localNames, invoices, expenses, suppliers;
   Features({
     this.barcode = true, this.weighed = false, this.stock = true, this.credit = true, this.shifts = false,
     this.discounts = true, this.tables = false, this.kitchenTickets = false, this.menuGrid = false, this.localNames = false,
+    this.invoices = true, this.expenses = true, this.suppliers = true,
   });
 
   factory Features.preset(BusinessType t) => switch (t) {
         BusinessType.grocery => Features(weighed: true, localNames: true),
         BusinessType.restaurant => Features(barcode: false, stock: false, credit: false, tables: true, kitchenTickets: true, menuGrid: true, localNames: true),
         BusinessType.retail => Features(),
+        BusinessType.services => Features(barcode: false, stock: false, menuGrid: true),
       };
 
   Map<String, Object?> toJson() => {
         'barcode': barcode, 'weighed': weighed, 'stock': stock, 'credit': credit, 'shifts': shifts, 'discounts': discounts,
         'tables': tables, 'kitchenTickets': kitchenTickets, 'menuGrid': menuGrid, 'localNames': localNames,
+        'invoices': invoices, 'expenses': expenses, 'suppliers': suppliers,
       };
 
   factory Features.fromJson(Map<String, dynamic> j, BusinessType t) {
@@ -297,6 +493,7 @@ class Features {
       barcode: g('barcode', d.barcode), weighed: g('weighed', d.weighed), stock: g('stock', d.stock), credit: g('credit', d.credit),
       shifts: g('shifts', d.shifts), discounts: g('discounts', d.discounts), tables: g('tables', d.tables),
       kitchenTickets: g('kitchenTickets', d.kitchenTickets), menuGrid: g('menuGrid', d.menuGrid), localNames: g('localNames', d.localNames),
+      invoices: g('invoices', d.invoices), expenses: g('expenses', d.expenses), suppliers: g('suppliers', d.suppliers),
     );
   }
 }
@@ -305,21 +502,72 @@ class ShopConfig {
   BusinessType type;
   Features features;
   String shopName, address, phone, receiptHeader, receiptFooter, currency, billPrefix;
+  String ownerName, email, taxNo, invoicePrefix, quotePrefix, invoiceTerms, bankDetails;
   int tableCount;
-  double servicePct;
-  bool managerApproval;
-  int nextBillNo;
+  double servicePct, taxPct;
+  bool managerApproval, pinLock;
+  String lastBackupAt;
+  int nextBillNo, nextInvoiceNo, nextQuoteNo, dueDays;
+  Map<String, String> docPrefixes;
+  Map<String, int> docNext;
+  List<String> enabledDocs;
+  InvoiceStyle style;
+  Map<String, String> docNotes;
 
   ShopConfig({
     required this.type, required this.features, required this.shopName, this.address = '', this.phone = '',
     this.receiptHeader = '', this.receiptFooter = 'Thank you, come again!', this.currency = 'Rs', this.billPrefix = 'A',
     this.tableCount = 0, this.servicePct = 0, this.managerApproval = true, this.nextBillNo = 1,
-  });
+    this.ownerName = '', this.email = '', this.taxNo = '', this.invoicePrefix = 'INV-', this.quotePrefix = 'QT-',
+    this.invoiceTerms = 'Payment due within 14 days.', this.bankDetails = '', this.taxPct = 0,
+    this.nextInvoiceNo = 1, this.nextQuoteNo = 1, this.dueDays = 14, this.pinLock = false, this.lastBackupAt = '',
+    Map<String, String>? docPrefixes, Map<String, int>? docNext, List<String>? enabledDocs, InvoiceStyle? style, Map<String, String>? docNotes,
+  })  : docPrefixes = docPrefixes ?? {},
+        docNext = docNext ?? {},
+        enabledDocs = enabledDocs ?? ['invoice', 'quotation', 'receipt', 'delivery', 'creditNote'],
+        style = style ?? InvoiceStyle(),
+        docNotes = docNotes ?? {};
+
+  String prefixFor(InvoiceKind k) => switch (k) {
+        InvoiceKind.invoice => invoicePrefix,
+        InvoiceKind.quotation => quotePrefix,
+        _ => docPrefixes[k.name] ?? k.defaultPrefix,
+      };
+
+  /// Returns the next number for this kind of document and moves the counter on.
+  String takeNumber(InvoiceKind k) {
+    final int n;
+    switch (k) {
+      case InvoiceKind.invoice:
+        n = nextInvoiceNo++;
+      case InvoiceKind.quotation:
+        n = nextQuoteNo++;
+      default:
+        n = docNext[k.name] ?? 1;
+        docNext[k.name] = n + 1;
+    }
+    return '${prefixFor(k)}${n.toString().padLeft(4, '0')}';
+  }
+
+  List<InvoiceKind> get docKinds => [for (final k in InvoiceKind.values) if (enabledDocs.contains(k.name) || k == InvoiceKind.invoice) k];
+
+  /// Keeps the counters that other screens may have moved on.
+  void keepCountersFrom(ShopConfig now) {
+    nextBillNo = now.nextBillNo;
+    nextInvoiceNo = now.nextInvoiceNo;
+    nextQuoteNo = now.nextQuoteNo;
+    docNext = Map.of(now.docNext);
+    lastBackupAt = now.lastBackupAt;
+  }
 
   Map<String, Object?> toJson() => {
         'type': type.name, 'features': features.toJson(), 'shopName': shopName, 'address': address, 'phone': phone,
         'receiptHeader': receiptHeader, 'receiptFooter': receiptFooter, 'currency': currency, 'billPrefix': billPrefix,
         'tableCount': tableCount, 'servicePct': servicePct, 'managerApproval': managerApproval, 'nextBillNo': nextBillNo,
+        'ownerName': ownerName, 'email': email, 'taxNo': taxNo, 'invoicePrefix': invoicePrefix, 'quotePrefix': quotePrefix,
+        'invoiceTerms': invoiceTerms, 'bankDetails': bankDetails, 'taxPct': taxPct, 'nextInvoiceNo': nextInvoiceNo,
+        'nextQuoteNo': nextQuoteNo, 'dueDays': dueDays, 'pinLock': pinLock, 'lastBackupAt': lastBackupAt,
+        'docPrefixes': docPrefixes, 'docNext': docNext, 'enabledDocs': enabledDocs, 'style': style.toJson(), 'docNotes': docNotes,
       };
 
   factory ShopConfig.fromJson(Map<String, dynamic> j) {
@@ -338,6 +586,25 @@ class ShopConfig {
       servicePct: ((j['servicePct'] ?? 0) as num).toDouble(),
       managerApproval: (j['managerApproval'] ?? true) as bool,
       nextBillNo: (j['nextBillNo'] ?? 1) as int,
+      ownerName: (j['ownerName'] ?? '') as String,
+      email: (j['email'] ?? '') as String,
+      taxNo: (j['taxNo'] ?? '') as String,
+      invoicePrefix: (j['invoicePrefix'] ?? 'INV-') as String,
+      quotePrefix: (j['quotePrefix'] ?? 'QT-') as String,
+      invoiceTerms: (j['invoiceTerms'] ?? 'Payment due within 14 days.') as String,
+      bankDetails: (j['bankDetails'] ?? '') as String,
+      taxPct: ((j['taxPct'] ?? 0) as num).toDouble(),
+      nextInvoiceNo: (j['nextInvoiceNo'] ?? 1) as int,
+      nextQuoteNo: (j['nextQuoteNo'] ?? 1) as int,
+      dueDays: (j['dueDays'] ?? 14) as int,
+      // Shops made by the first version always had PINs.
+      pinLock: (j['pinLock'] ?? true) as bool,
+      lastBackupAt: (j['lastBackupAt'] ?? '') as String,
+      docPrefixes: ((j['docPrefixes'] ?? {}) as Map).map((k, v) => MapEntry(k as String, v as String)),
+      docNext: ((j['docNext'] ?? {}) as Map).map((k, v) => MapEntry(k as String, v as int)),
+      enabledDocs: (j['enabledDocs'] as List?)?.cast<String>(),
+      style: j['style'] == null ? null : InvoiceStyle.fromJson(j['style'] as Map<String, dynamic>),
+      docNotes: ((j['docNotes'] ?? {}) as Map).map((k, v) => MapEntry(k as String, v as String)),
     );
   }
 }

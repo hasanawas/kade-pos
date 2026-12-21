@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:sqflite/sqflite.dart';
@@ -36,6 +37,21 @@ class Repo {
         conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
+  /// The business logo (PNG or JPEG bytes) printed on invoices.
+  Future<Uint8List?> logo() async {
+    final r = await db.query('settings', where: 'key = ?', whereArgs: ['logo']);
+    if (r.isEmpty) return null;
+    return base64Decode(r.first['value'] as String);
+  }
+
+  Future<void> saveLogo(Uint8List? bytes) async {
+    if (bytes == null) {
+      await db.delete('settings', where: 'key = ?', whereArgs: ['logo']);
+    } else {
+      await db.insert('settings', {'key': 'logo', 'value': base64Encode(bytes)}, conflictAlgorithm: ConflictAlgorithm.replace);
+    }
+  }
+
   // ---------------- Staff and PINs ----------------
 
   static String hashPin(String pin, String staffId) => sha256.convert(utf8.encode('kade-pin:$staffId:$pin')).toString();
@@ -56,7 +72,6 @@ class Repo {
       if (clash != null && clash.id != sid) throw PosException('Another person already uses that PIN');
     }
     final existing = id == null ? null : (await db.query('staff', where: 'id = ?', whereArgs: [id])).firstOrNull;
-    if (existing == null && (pin == null || pin.isEmpty)) throw PosException('Choose a PIN');
     if (existing != null && existing['role'] == 'owner' && (role != Role.owner || !active)) {
       final owners = (await staff()).where((s) => s.role == Role.owner && s.active).length;
       if (owners <= 1) throw PosException('The shop needs at least one owner');
@@ -65,7 +80,7 @@ class Repo {
       'staff',
       Staff(
         id: sid, name: name, role: role,
-        pinHash: (pin != null && pin.isNotEmpty) ? hashPin(pin, sid) : existing!['pin_hash'] as String,
+        pinHash: (pin != null && pin.isNotEmpty) ? hashPin(pin, sid) : (existing?['pin_hash'] as String?) ?? '',
         active: active, maxDiscountPct: maxDiscountPct, createdAt: (existing?['created_at'] as String?) ?? nowIso(),
       ).toMap(),
       conflictAlgorithm: ConflictAlgorithm.replace,
@@ -157,9 +172,9 @@ class Repo {
   Future<List<Customer>> customers() async =>
       (await db.query('customers', where: 'deleted = 0', orderBy: 'name COLLATE NOCASE')).map(Customer.fromMap).toList();
 
-  Future<Customer> saveCustomer({String? id, required String name, String phone = '', int creditLimitCents = 0}) async {
+  Future<Customer> saveCustomer({String? id, required String name, String phone = '', String email = '', String address = '', int creditLimitCents = 0}) async {
     final existing = id == null ? null : (await db.query('customers', where: 'id = ?', whereArgs: [id])).firstOrNull;
-    final c = Customer(id: id ?? newId(), name: name, phone: phone, creditLimitCents: creditLimitCents, createdAt: (existing?['created_at'] as String?) ?? nowIso());
+    final c = Customer(id: id ?? newId(), name: name, phone: phone, email: email, address: address, creditLimitCents: creditLimitCents, createdAt: (existing?['created_at'] as String?) ?? nowIso());
     await db.insert('customers', {...c.toMap(), 'deleted': 0}, conflictAlgorithm: ConflictAlgorithm.replace);
     return c;
   }
@@ -382,12 +397,15 @@ class Repo {
     return Shift(row);
   }
 
-  /// Float + cash taken − change − cash refunds, for bills in this shift that were not voided.
+  /// Float + cash taken − change − cash refunds (bills in this shift not voided)
+  /// + cash invoice payments − cash expenses paid from the drawer.
   Future<int> expectedCash(Shift s) async {
     final r = await db.rawQuery(
         "SELECT COALESCE(SUM(p.amount_cents), 0) AS c FROM payments p JOIN sales s ON s.id = p.sale_id WHERE s.shift_id = ? AND s.status != 'voided' AND p.method = 'cash'",
         [s.id]);
-    return s.openingFloatCents + (r.first['c'] as num).toInt();
+    final ex = await db.rawQuery("SELECT COALESCE(SUM(amount_cents), 0) AS c FROM expenses WHERE shift_id = ? AND method = 'cash'", [s.id]);
+    final inv = await db.rawQuery("SELECT COALESCE(SUM(amount_cents), 0) AS c FROM invoice_payments WHERE shift_id = ? AND method = 'cash'", [s.id]);
+    return s.openingFloatCents + (r.first['c'] as num).toInt() - (ex.first['c'] as num).toInt() + (inv.first['c'] as num).toInt();
   }
 
   Future<Shift> closeShift(Shift s, int countedCents) async {
@@ -407,6 +425,236 @@ class Repo {
       });
 
   Future<List<Map<String, Object?>>> auditLog() => db.query('audit_log', orderBy: 'created_at DESC', limit: 100);
+
+  // ---------------- Suppliers ----------------
+
+  Future<List<Supplier>> suppliers() async =>
+      (await db.query('suppliers', where: 'deleted = 0', orderBy: 'name COLLATE NOCASE')).map(Supplier.fromMap).toList();
+
+  Future<Supplier> saveSupplier(Supplier s) async {
+    await db.insert('suppliers', {...s.toMap(), 'deleted': 0}, conflictAlgorithm: ConflictAlgorithm.replace);
+    return s;
+  }
+
+  Future<void> deleteSupplier(String id) => db.update('suppliers', {'deleted': 1}, where: 'id = ?', whereArgs: [id]);
+
+  /// Stock received and money paid to one supplier.
+  Future<({List<Map<String, Object?>> deliveries, List<Expense> payments})> supplierHistory(Supplier s) async {
+    final deliveries = await db.rawQuery(
+        "SELECT m.created_at, m.qty, m.note, p.name, p.unit FROM stock_movements m LEFT JOIN products p ON p.id = m.product_id WHERE m.reason = 'purchase' AND m.note LIKE ? ORDER BY m.created_at DESC LIMIT 100",
+        ['${s.name}%']);
+    final pays = (await db.query('expenses', where: 'supplier_id = ?', whereArgs: [s.id], orderBy: 'created_at DESC')).map(Expense.new).toList();
+    return (deliveries: deliveries, payments: pays);
+  }
+
+  // ---------------- Expenses ----------------
+
+  Future<Expense> addExpense({required String category, String description = '', required int amountCents, String method = 'cash', String? shiftId, String? supplierId, required String staffId, String? at}) async {
+    if (amountCents <= 0) throw PosException('Enter an amount');
+    final m = <String, Object?>{
+      'id': newId(), 'created_at': at ?? nowIso(), 'category': category, 'description': description, 'amount_cents': amountCents,
+      'method': method, 'shift_id': method == 'cash' ? shiftId : null, 'supplier_id': supplierId, 'staff_id': staffId,
+    };
+    await db.transaction((t) async {
+      await t.insert('expenses', m);
+      await _audit(t, staffId, null, 'expense', '$category ${fromCents(amountCents)} $description');
+    });
+    return Expense(m);
+  }
+
+  Future<List<Expense>> expensesBetween(DateTime from, DateTime to) async => (await db.query('expenses',
+          where: 'created_at >= ? AND created_at < ?', whereArgs: [from.toUtc().toIso8601String(), to.toUtc().toIso8601String()], orderBy: 'created_at DESC'))
+      .map(Expense.new)
+      .toList();
+
+  Future<void> deleteExpense(String id, String staffId) => db.transaction((t) async {
+        await t.delete('expenses', where: 'id = ?', whereArgs: [id]);
+        await _audit(t, staffId, null, 'expense_deleted', id);
+      });
+
+  // ---------------- Invoices and quotations ----------------
+
+  Future<List<Invoice>> invoices({InvoiceKind? kind, String query = ''}) async {
+    final where = <String>[];
+    final args = <Object?>[];
+    if (kind != null) {
+      where.add('i.kind = ?');
+      args.add(kind.name);
+    }
+    if (query.trim().isNotEmpty) {
+      where.add('(i.number LIKE ? OR i.customer_name LIKE ? OR i.customer_phone LIKE ?)');
+      final q = '%${query.trim()}%';
+      args.addAll([q, q, q]);
+    }
+    final rows = await db.rawQuery(
+        'SELECT i.*, COALESCE((SELECT SUM(amount_cents) FROM invoice_payments p WHERE p.invoice_id = i.id), 0) AS paid FROM invoices i '
+        '${where.isEmpty ? '' : 'WHERE ${where.join(' AND ')}'} ORDER BY i.issue_date DESC, i.created_at DESC',
+        args);
+    return rows.map((r) => Invoice(r, paidCents: (r['paid'] as num).toInt())).toList();
+  }
+
+  Future<Invoice?> invoice(String id) async {
+    final r = (await db.query('invoices', where: 'id = ?', whereArgs: [id])).firstOrNull;
+    if (r == null) return null;
+    return Invoice(r, paidCents: await _invoicePaid(db, id));
+  }
+
+  Future<int> _invoicePaid(DatabaseExecutor t, String id) async =>
+      ((await t.rawQuery('SELECT COALESCE(SUM(amount_cents),0) p FROM invoice_payments WHERE invoice_id = ?', [id])).first['p'] as num).toInt();
+
+  Future<List<InvoiceLine>> invoiceLines(String id) async =>
+      (await db.query('invoice_items', where: 'invoice_id = ?', whereArgs: [id], orderBy: 'line_no')).map(InvoiceLine.fromMap).toList();
+
+  Future<List<Map<String, Object?>>> invoicePayments(String id) =>
+      db.query('invoice_payments', where: 'invoice_id = ?', whereArgs: [id], orderBy: 'created_at');
+
+  static String _date(DateTime d) => _dayKey(d);
+
+  /// Totals for a set of lines: subtotal, then discount, then tax on what is left.
+  static ({int subtotal, int tax, int total}) invoiceTotals(List<InvoiceLine> lines, int discountCents, double taxPct) {
+    final sub = lines.fold<int>(0, (s, l) => s + l.totalCents);
+    final tax = ((sub - discountCents) * taxPct / 100).round();
+    return (subtotal: sub, tax: tax, total: sub - discountCents + tax);
+  }
+
+  /// Creates or updates an invoice or quotation. Invoices take products out of stock;
+  /// editing puts the old quantities back first.
+  Future<Invoice> saveInvoice({
+    String? id, required InvoiceKind kind, String? customerId, required String customerName, String customerPhone = '',
+    String customerEmail = '', String customerAddress = '', required DateTime issueDate, DateTime? dueDate,
+    required List<InvoiceLine> lines, int discountCents = 0, double taxPct = 0, String notes = '', required String staffId, String? fromQuote, String paidWith = 'cash', String? shiftId,
+  }) async {
+    if (customerName.trim().isEmpty) throw PosException('Enter the customer name');
+    if (lines.isEmpty) throw PosException('Add at least one item');
+    final t0 = invoiceTotals(lines, discountCents, taxPct);
+    if (t0.total < 0) throw PosException('The discount is more than the total');
+    late String invId;
+    await db.transaction((t) async {
+      Map<String, Object?>? old;
+      if (id != null) {
+        old = (await t.query('invoices', where: 'id = ?', whereArgs: [id])).firstOrNull;
+        if (old == null) throw PosException('Invoice not found');
+        if (old['status'] == 'cancelled') throw PosException('This ${kind.label.toLowerCase()} is cancelled');
+        if (kind.takesPayments && await _invoicePaid(t, id) > t0.total) throw PosException('More has been paid than the new total');
+      }
+      invId = id ?? newId();
+      final now = nowIso();
+      var number = old?['number'] as String?;
+      if (number == null) {
+        final cfg = (await _configIn(t))!;
+        number = cfg.takeNumber(kind);
+        await saveConfig(cfg, t);
+      }
+      final row = <String, Object?>{
+        'id': invId, 'kind': kind.name, 'number': number, 'status': 'open', 'customer_id': customerId,
+        'customer_name': customerName.trim(), 'customer_phone': customerPhone.trim(), 'customer_email': customerEmail.trim(),
+        'customer_address': customerAddress.trim(), 'issue_date': _date(issueDate), 'due_date': dueDate == null ? null : _date(dueDate),
+        'subtotal_cents': t0.subtotal, 'discount_cents': discountCents, 'tax_pct': taxPct, 'tax_cents': t0.tax, 'total_cents': t0.total,
+        'notes': notes, 'converted_to': old?['converted_to'], 'from_quote': old?['from_quote'] ?? fromQuote, 'staff_id': staffId,
+        'created_at': old?['created_at'] ?? now, 'updated_at': now,
+      };
+      if (old != null) await _reverseMoves(t, invId, 'invoice_edit', number);
+      await t.delete('invoice_items', where: 'invoice_id = ?', whereArgs: [invId]);
+      await t.insert('invoices', row, conflictAlgorithm: ConflictAlgorithm.replace);
+      var n = 1;
+      for (final l in lines) {
+        await t.insert('invoice_items', {
+          'id': newId(), 'invoice_id': invId, 'line_no': n++, 'product_id': l.productId, 'description': l.description, 'qty': l.qty,
+          'unit': l.unit, 'unit_price_cents': l.unitPriceCents, 'cost_cents': l.costCents, 'discount_cents': l.discountCents,
+          'line_total_cents': l.totalCents,
+        });
+        if (kind.stockSign != 0 && l.productId != null) {
+          final tracked = (await t.query('products', columns: ['track_stock'], where: 'id = ?', whereArgs: [l.productId])).firstOrNull;
+          if (tracked != null && tracked['track_stock'] == 1) await _move(t, l.productId!, kind.stockSign * l.qty, kind.name, invId, number);
+        }
+      }
+      // A cash receipt is paid in full when it is made (and again when edited).
+      if (kind == InvoiceKind.receipt) {
+        await t.delete('invoice_payments', where: 'invoice_id = ?', whereArgs: [invId]);
+        if (t0.total > 0) {
+          await t.insert('invoice_payments', {
+            'id': newId(), 'invoice_id': invId, 'method': paidWith, 'amount_cents': t0.total, 'note': '',
+            'shift_id': paidWith == 'cash' ? shiftId : null, 'staff_id': staffId, 'created_at': nowIso(),
+          });
+        }
+      }
+      await _audit(t, staffId, null, old == null ? '${kind.name}_created' : '${kind.name}_edited', '$number ${fromCents(t0.total)}');
+    });
+    return (await invoice(invId))!;
+  }
+
+  /// Puts back whatever stock an invoice has taken so far.
+  Future<void> _reverseMoves(DatabaseExecutor t, String invoiceId, String reason, String note) async {
+    final rows = await t.rawQuery('SELECT product_id, SUM(qty) q FROM stock_movements WHERE source_id = ? GROUP BY product_id', [invoiceId]);
+    for (final r in rows) {
+      final q = (r['q'] as num).toDouble();
+      if (round3(q) != 0) await _move(t, r['product_id'] as String, -q, reason, invoiceId, note);
+    }
+  }
+
+  Future<ShopConfig?> _configIn(DatabaseExecutor t) async {
+    final r = await t.query('settings', where: 'key = ?', whereArgs: ['config']);
+    if (r.isEmpty) return null;
+    return ShopConfig.fromJson(jsonDecode(r.first['value'] as String) as Map<String, dynamic>);
+  }
+
+  Future<void> addInvoicePayment(String invoiceId, {required String method, required int amountCents, String note = '', String? shiftId, required String staffId, String? at}) async {
+    if (amountCents <= 0) throw PosException('Enter an amount');
+    await db.transaction((t) async {
+      final inv = (await t.query('invoices', where: 'id = ?', whereArgs: [invoiceId])).first;
+      if (inv['kind'] != 'invoice') throw PosException('Only invoices take payments. Turn this into an invoice first.');
+      if (inv['status'] == 'cancelled') throw PosException('This invoice is cancelled');
+      final balance = (inv['total_cents'] as int) - await _invoicePaid(t, invoiceId);
+      if (amountCents > balance) throw PosException('That is more than the balance of ${fromCents(balance)}');
+      await t.insert('invoice_payments', {
+        'id': newId(), 'invoice_id': invoiceId, 'method': method, 'amount_cents': amountCents, 'note': note,
+        'shift_id': method == 'cash' ? shiftId : null, 'staff_id': staffId, 'created_at': at ?? nowIso(),
+      });
+      await _audit(t, staffId, null, 'invoice_payment', '${inv['number']} ${fromCents(amountCents)} $method');
+    });
+  }
+
+  Future<void> deleteInvoicePayment(String paymentId, String staffId, String approvedBy) => db.transaction((t) async {
+        await t.delete('invoice_payments', where: 'id = ?', whereArgs: [paymentId]);
+        await _audit(t, staffId, approvedBy, 'invoice_payment_deleted', paymentId);
+      });
+
+  /// Cancels an invoice (puts products back in stock) or a quotation. Payments must be removed first.
+  Future<void> cancelInvoice(String id, String staffId, String approvedBy) async {
+    await db.transaction((t) async {
+      final inv = (await t.query('invoices', where: 'id = ?', whereArgs: [id])).first;
+      if (inv['status'] == 'cancelled') return;
+      if (inv['kind'] == 'receipt') {
+        await t.delete('invoice_payments', where: 'invoice_id = ?', whereArgs: [id]);
+      } else if (await _invoicePaid(t, id) > 0) {
+        throw PosException('Remove the payments on this invoice first');
+      }
+      await _reverseMoves(t, id, 'invoice_cancelled', inv['number'] as String);
+      await t.update('invoices', {'status': 'cancelled', 'updated_at': nowIso()}, where: 'id = ?', whereArgs: [id]);
+      await _audit(t, staffId, approvedBy, '${inv['kind']}_cancelled', inv['number'] as String);
+    });
+  }
+
+  /// Makes an invoice from an accepted quotation.
+  Future<Invoice> convertQuotation(Invoice q, String staffId, int dueDays) async {
+    if (q.kind != InvoiceKind.quotation && q.kind != InvoiceKind.proforma) throw PosException('Only a quotation or proforma can be turned into an invoice');
+    if (q.convertedTo != null) throw PosException('This quotation already has an invoice');
+    final today = DateTime.now();
+    final inv = await saveInvoice(
+      kind: InvoiceKind.invoice, customerId: q.customerId, customerName: q.customerName, customerPhone: q.customerPhone,
+      customerEmail: q.customerEmail, customerAddress: q.customerAddress, issueDate: today,
+      dueDate: DateTime(today.year, today.month, today.day + dueDays), lines: await invoiceLines(q.id),
+      discountCents: q.discountCents, taxPct: q.taxPct, notes: q.notes, staffId: staffId, fromQuote: q.id,
+    );
+    await db.update('invoices', {'converted_to': inv.id, 'updated_at': nowIso()}, where: 'id = ?', whereArgs: [q.id]);
+    return inv;
+  }
+
+  /// Money owed on unpaid invoices, per customer name.
+  Future<int> invoicesOutstanding() async => ((await db.rawQuery(
+              "SELECT COALESCE(SUM(i.total_cents - COALESCE((SELECT SUM(amount_cents) FROM invoice_payments p WHERE p.invoice_id = i.id),0)),0) b FROM invoices i WHERE i.kind = 'invoice' AND i.status != 'cancelled'"))
+          .first['b'] as num)
+      .toInt();
 
   // ---------------- Reports ----------------
 
@@ -439,6 +687,21 @@ class Repo {
       final k = _dayKey(DateTime.parse(r['created_at'] as String).toLocal());
       days[k] = (days[k] ?? 0) + (r['total_cents'] as int);
     }
+    final expenseRows = await db.rawQuery(
+        'SELECT category, SUM(amount_cents) t FROM expenses WHERE created_at >= ? AND created_at < ? GROUP BY category ORDER BY t DESC', [a, b]);
+    final invoicePaid = (await db.rawQuery(
+            "SELECT COALESCE(SUM(p.amount_cents),0) t FROM invoice_payments p JOIN invoices i ON i.id = p.invoice_id WHERE p.created_at >= ? AND p.created_at < ? AND i.status != 'cancelled' AND i.kind IN ('invoice','receipt')",
+            [a, b]))
+        .first['t'] as num;
+    // Profit on invoices issued in the period: line totals − cost − invoice discount (tax is not income).
+    final invProfit = (await db.rawQuery(
+            "SELECT COALESCE(SUM((CASE WHEN i.kind = 'creditNote' THEN -1 ELSE 1 END) * (it.line_total_cents - CAST(ROUND(it.cost_cents * it.qty) AS INTEGER))),0) p FROM invoice_items it JOIN invoices i ON i.id = it.invoice_id WHERE i.kind IN ('invoice','receipt','creditNote') AND i.status != 'cancelled' AND i.issue_date >= ? AND i.issue_date < ?",
+            [_dayKey(from), _dayKey(to)]))
+        .first['p'] as num;
+    final invDiscount = (await db.rawQuery(
+            "SELECT COALESCE(SUM((CASE WHEN kind = 'creditNote' THEN -1 ELSE 1 END) * discount_cents),0) d, COALESCE(SUM((CASE WHEN kind = 'creditNote' THEN -1 ELSE 1 END) * total_cents),0) t FROM invoices WHERE kind IN ('invoice','receipt','creditNote') AND status != 'cancelled' AND issue_date >= ? AND issue_date < ?",
+            [_dayKey(from), _dayKey(to)]))
+        .first;
     final total = (tot['t'] as num).toInt();
     final bills = (tot['n'] as num).toInt();
     // Bill-level discounts are not in line totals, so take them off profit too.
@@ -454,6 +717,11 @@ class Repo {
       top: top,
       methods: methods,
       byStaff: byStaff,
+      expenses: expenseRows,
+      expensesCents: expenseRows.fold<int>(0, (x, r) => x + (r['t'] as num).toInt()),
+      invoicePaidCents: invoicePaid.toInt(),
+      invoicedCents: (invDiscount['t'] as num).toInt(),
+      invoiceProfitCents: invProfit.toInt() - (invDiscount['d'] as num).toInt(),
     );
   }
 
@@ -510,12 +778,17 @@ class Repo {
 
 class Report {
   final int totalCents, bills, discountCents, returnsCents, serviceCents, profitCents;
+  final int expensesCents, invoicePaidCents, invoicedCents, invoiceProfitCents;
   final Map<String, int> byDay;
-  final List<Map<String, Object?>> top, methods, byStaff;
+  final List<Map<String, Object?>> top, methods, byStaff, expenses;
   Report({
     required this.totalCents, required this.bills, required this.discountCents, required this.returnsCents,
     required this.serviceCents, required this.profitCents, required this.byDay, required this.top, required this.methods,
-    required this.byStaff,
+    required this.byStaff, this.expenses = const [], this.expensesCents = 0, this.invoicePaidCents = 0,
+    this.invoicedCents = 0, this.invoiceProfitCents = 0,
   });
   int get averageCents => bills == 0 ? 0 : (totalCents / bills).round();
+
+  /// Gross profit on bills and invoices, less expenses.
+  int get netProfitCents => profitCents + invoiceProfitCents - expensesCents;
 }

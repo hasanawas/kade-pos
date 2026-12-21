@@ -172,7 +172,7 @@ class _SellScreenState extends State<SellScreen> {
         final p = shown[i];
         final n = inCart[p.id];
         return Material(
-          color: n != null ? brandGreen.withValues(alpha: 0.12) : Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+          color: n != null ? brandPrimary.withValues(alpha: 0.12) : Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
           borderRadius: BorderRadius.circular(10),
           child: InkWell(
             borderRadius: BorderRadius.circular(10),
@@ -184,8 +184,8 @@ class _SellScreenState extends State<SellScreen> {
                 Text(p.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
                 const Spacer(),
                 Row(children: [
-                  Expanded(child: Text(app.money(p.priceCents), style: const TextStyle(color: brandGreen, fontWeight: FontWeight.w600))),
-                  if (n != null) CircleAvatar(radius: 12, backgroundColor: brandGreen, child: Text(qtyText(n, 'each'), style: const TextStyle(fontSize: 11, color: Colors.white))),
+                  Expanded(child: Text(app.money(p.priceCents), style: const TextStyle(color: brandPrimary, fontWeight: FontWeight.w600))),
+                  if (n != null) CircleAvatar(radius: 12, backgroundColor: brandPrimary, child: Text(qtyText(n, 'each'), style: const TextStyle(fontSize: 11, color: Colors.white))),
                 ]),
               ]),
             ),
@@ -671,7 +671,7 @@ class _TablesScreenState extends State<TablesScreen> {
       final busy = order != null;
       final total = busy ? Cart.decode(order['cart_json'] as String).totalCents(app.config!.servicePct) : 0;
       return Material(
-        color: busy ? Colors.orange.shade100 : Colors.green.shade50,
+        color: busy ? Colors.orange.shade100 : brandSecondary.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(12),
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
@@ -681,7 +681,7 @@ class _TablesScreenState extends State<TablesScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(label, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
               const Spacer(),
-              Text(busy ? app.money(total) : 'Free', style: TextStyle(color: busy ? Colors.orange.shade900 : Colors.green.shade800)),
+              Text(busy ? app.money(total) : 'Free', style: TextStyle(color: busy ? Colors.orange.shade900 : const Color(0xFF0F766E))),
             ]),
           ),
         ),

@@ -10,7 +10,9 @@ import 'package:share_plus/share_plus.dart';
 
 import '../data/models.dart';
 import '../state/app_state.dart';
+import 'businesses_screen.dart';
 import 'common.dart';
+import 'invoice_settings.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -24,10 +26,12 @@ class SettingsScreen extends StatelessWidget {
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(children: [
         if (app.isOwner) ...[
-          ListTile(leading: const Icon(Icons.store), title: const Text('Business and receipt'), subtitle: Text(c.shopName), onTap: () => open(const BusinessSettings())),
+          ListTile(leading: const Icon(Icons.store), title: const Text('Business, receipts and invoices'), subtitle: Text(c.shopName), onTap: () => open(const BusinessSettings())),
+          ListTile(leading: const Icon(Icons.swap_horiz), title: const Text('Your businesses'), subtitle: Text('${app.businesses.length} on this phone · add, switch or delete'), onTap: () => open(const BusinessesScreen(manage: true))),
+          ListTile(leading: const Icon(Icons.description), title: const Text('Invoices and documents'), subtitle: const Text('Types, design, numbering, VAT, bank details'), onTap: () => open(const InvoiceSettings())),
           ListTile(leading: const Icon(Icons.tune), title: const Text('Features'), subtitle: Text('${c.type.label}: switch parts of the app on or off'), onTap: () => open(const FeatureSettings())),
-          ListTile(leading: const Icon(Icons.badge), title: const Text('Staff and PINs'), onTap: () => open(const StaffSettings())),
-          ListTile(leading: const Icon(Icons.backup), title: const Text('Backup and restore'), subtitle: const Text('Keep a copy of your data off this phone'), onTap: () => open(const BackupSettings())),
+          ListTile(leading: const Icon(Icons.badge), title: const Text('Staff and PIN lock'), subtitle: Text(c.pinLock ? 'PIN needed to open the app' : 'App opens without a PIN'), onTap: () => open(const StaffSettings())),
+          ListTile(leading: const Icon(Icons.backup), title: const Text('Backup and restore'), subtitle: Text(c.lastBackupAt.isEmpty ? 'No backup yet: save one to Google Drive or iCloud' : 'Last backup ${DateFormat('d MMM, h:mm a').format(DateTime.parse(c.lastBackupAt).toLocal())}'), onTap: () => open(const BackupSettings())),
           ListTile(leading: const Icon(Icons.history), title: const Text('Audit log'), subtitle: const Text('Voids, returns, stock changes'), onTap: () => open(const AuditScreen())),
         ] else
           const ListTile(leading: Icon(Icons.lock), title: Text('Only the owner can change settings')),
@@ -49,6 +53,9 @@ class _BusinessSettingsState extends State<BusinessSettings> {
     'shopName': TextEditingController(text: c.shopName),
     'address': TextEditingController(text: c.address),
     'phone': TextEditingController(text: c.phone),
+    'ownerName': TextEditingController(text: c.ownerName),
+    'email': TextEditingController(text: c.email),
+    'taxNo': TextEditingController(text: c.taxNo),
     'receiptHeader': TextEditingController(text: c.receiptHeader),
     'receiptFooter': TextEditingController(text: c.receiptFooter),
     'currency': TextEditingController(text: c.currency),
@@ -60,16 +67,27 @@ class _BusinessSettingsState extends State<BusinessSettings> {
   @override
   Widget build(BuildContext context) {
     final app = context.read<AppState>();
-    Widget f(String k, String label, {TextInputType? kb}) => Padding(
+    Widget f(String k, String label, {TextInputType? kb, int lines = 1}) => Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: TextField(controller: ctl[k], keyboardType: kb, decoration: InputDecoration(labelText: label)),
+          child: TextField(controller: ctl[k], keyboardType: kb, maxLines: lines, minLines: 1, decoration: InputDecoration(labelText: label)),
         );
+    Widget head(String t) => Padding(padding: const EdgeInsets.only(top: 8, bottom: 10), child: Text(t, style: Theme.of(context).textTheme.titleMedium));
     return Scaffold(
-      appBar: AppBar(title: const Text('Business and receipt')),
+      appBar: AppBar(title: const Text('Business details')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
+        head('Business'),
+        const LogoPicker(),
+        const SizedBox(height: 12),
         f('shopName', 'Business name'),
-        f('address', 'Address'),
-        f('phone', 'Phone', kb: TextInputType.phone),
+        f('ownerName', 'Owner name'),
+        f('address', 'Address', lines: 2),
+        Row(children: [
+          Expanded(child: f('phone', 'Phone', kb: TextInputType.phone)),
+          const SizedBox(width: 12),
+          Expanded(child: f('email', 'Email', kb: TextInputType.emailAddress)),
+        ]),
+        f('taxNo', 'VAT / BR number'),
+        head('Receipts'),
         f('receiptHeader', 'Extra line at the top of receipts'),
         f('receiptFooter', 'Message at the bottom of receipts'),
         Row(children: [
@@ -83,9 +101,15 @@ class _BusinessSettingsState extends State<BusinessSettings> {
             const SizedBox(width: 12),
             Expanded(child: f('servicePct', 'Service charge %', kb: const TextInputType.numberWithOptions(decimal: true))),
           ]),
+        const SizedBox(height: 8),
         FilledButton(
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
           onPressed: () async {
+            if (ctl['shopName']!.text.trim().isEmpty) return toast(context, 'Enter the business name', error: true);
             c
+              ..ownerName = ctl['ownerName']!.text.trim()
+              ..email = ctl['email']!.text.trim()
+              ..taxNo = ctl['taxNo']!.text.trim()
               ..shopName = ctl['shopName']!.text.trim()
               ..address = ctl['address']!.text.trim()
               ..phone = ctl['phone']!.text.trim()
@@ -95,8 +119,9 @@ class _BusinessSettingsState extends State<BusinessSettings> {
               ..billPrefix = ctl['billPrefix']!.text.trim().isEmpty ? 'A' : ctl['billPrefix']!.text.trim().toUpperCase()
               ..tableCount = int.tryParse(ctl['tableCount']!.text) ?? c.tableCount
               ..servicePct = double.tryParse(ctl['servicePct']!.text) ?? 0;
-            // Keep the bill counter that sales have moved on since this screen opened.
-            c.nextBillNo = (await app.repo.config())!.nextBillNo;
+            // Keep the counters that sales and invoices have moved on since this screen opened.
+            final now = (await app.repo.config())!;
+            c.keepCountersFrom(now);
             await app.saveConfig(c);
             if (context.mounted) Navigator.pop(context);
           },
@@ -116,7 +141,8 @@ class FeatureSettings extends StatelessWidget {
     final f = c.features;
     Future<void> set(void Function() change) async {
       change();
-      c.nextBillNo = (await app.repo.config())!.nextBillNo;
+      final now = (await app.repo.config())!;
+      c.keepCountersFrom(now);
       await app.saveConfig(c);
     }
 
@@ -154,10 +180,13 @@ class FeatureSettings extends StatelessWidget {
         sw('Kitchen tickets', 'Send new items on an order to the kitchen', f.kitchenTickets, (v) => f.kitchenTickets = v),
         sw('Shifts and cash-up', 'Open with a float, count cash at the end', f.shifts, (v) => f.shifts = v),
         sw('Sinhala / Tamil names', 'Second name on items and receipts', f.localNames, (v) => f.localNames = v),
+        sw('Invoices and documents', 'Invoices, quotations, receipts, delivery notes and more', f.invoices, (v) => f.invoices = v),
+        sw('Expenses', 'Rent, bills, salaries; shows profit after expenses', f.expenses, (v) => f.expenses = v),
+        sw('Suppliers', 'Supplier list, deliveries and payments', f.suppliers, (v) => f.suppliers = v),
         const Divider(),
         SwitchListTile(
           title: const Text('Manager PIN for voids, returns and big discounts'),
-          subtitle: const Text('Turn off if you run the shop alone'),
+          subtitle: const Text('Only used when the PIN lock is on (Settings > Staff)'),
           value: c.managerApproval,
           onChanged: (v) => set(() => c.managerApproval = v),
         ),
@@ -172,12 +201,19 @@ class StaffSettings extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     return Scaffold(
-      appBar: AppBar(title: const Text('Staff and PINs')),
+      appBar: AppBar(title: const Text('Staff and PIN lock')),
       floatingActionButton: FloatingActionButton(onPressed: () => edit(context, app, null), child: const Icon(Icons.person_add)),
       body: FutureBuilder<List<Staff>>(
         key: ValueKey(app.rev),
         future: app.repo.staff(),
         builder: (_, snap) => ListView(children: [
+          SwitchListTile(
+            title: const Text('Lock the app with PINs'),
+            subtitle: const Text('Off: the app opens straight away. On: everyone enters their own PIN, and bills show who made them.'),
+            value: app.config!.pinLock,
+            onChanged: (v) => setPinLock(context, app, v),
+          ),
+          const Divider(),
           for (final s in snap.data ?? <Staff>[])
             ListTile(
               leading: Icon(s.active ? Icons.person : Icons.person_off),
@@ -188,6 +224,32 @@ class StaffSettings extends StatelessWidget {
         ]),
       ),
     );
+  }
+
+  Future<void> setPinLock(BuildContext context, AppState app, bool on) async {
+    final c = app.config!;
+    if (on) {
+      final pin = await askText(context, 'Your owner PIN', number: true, label: '4 to 6 digits',
+          message: 'You will enter this PIN to open the app. Give staff their own PINs below.');
+      if (pin == null) return;
+      if (!RegExp(r'^\d{4,6}$').hasMatch(pin.trim())) {
+        if (context.mounted) toast(context, 'The PIN must be 4 to 6 digits', error: true);
+        return;
+      }
+      final me = app.staff!;
+      try {
+        await app.repo.saveStaff(id: me.id, name: me.name, role: me.role, pin: pin.trim(), active: true, maxDiscountPct: me.maxDiscountPct);
+      } catch (e) {
+        if (context.mounted) toast(context, e.toString(), error: true);
+        return;
+      }
+    }
+    final now = (await app.repo.config())!;
+    c
+      ..pinLock = on
+      ..keepCountersFrom(now);
+    await app.saveConfig(c);
+    if (context.mounted) toast(context, on ? 'PIN lock is on' : 'PIN lock is off');
   }
 
   Future<void> edit(BuildContext context, AppState app, Staff? s) async {
@@ -211,7 +273,7 @@ class StaffSettings extends StatelessWidget {
                   onChanged: (r) => set(() => role = r!),
                 ),
                 const SizedBox(height: 12),
-                TextField(controller: pin, keyboardType: TextInputType.number, inputFormatters: digitsOnly, maxLength: 6, decoration: InputDecoration(labelText: s == null ? 'PIN (4 to 6 digits)' : 'New PIN (leave empty to keep)')),
+                TextField(controller: pin, keyboardType: TextInputType.number, inputFormatters: digitsOnly, maxLength: 6, decoration: InputDecoration(labelText: s == null ? 'PIN, 4 to 6 digits (only for the PIN lock)' : 'New PIN (leave empty to keep)')),
                 TextField(controller: max, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Largest discount without a manager (%)')),
                 SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Can log in'), value: active, onChanged: (v) => set(() => active = v)),
               ]),
@@ -246,19 +308,26 @@ class BackupSettings extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Backup and restore')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
-        const Text('Everything is stored only on this phone. If the phone is lost, broken or reset, the data is gone. '
-            'Make a backup every day and save it to Google Drive, WhatsApp (to yourself) or email.'),
+        Text('Everything for ${app.config!.shopName} is stored only on this phone. If the phone is lost, broken or reset, the data is gone.\n\n'
+            'Tap the button below and pick Google Drive (your Gmail account), iCloud Drive, email or WhatsApp to yourself. '
+            'Do it every day, or at least once a week. Each business has its own backup.'),
+        if (app.config!.lastBackupAt.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text('Last backup: ${DateFormat('d MMM yyyy, h:mm a').format(DateTime.parse(app.config!.lastBackupAt).toLocal())}', style: const TextStyle(fontWeight: FontWeight.w600)),
+          ),
         const SizedBox(height: 20),
         FilledButton.icon(
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
           icon: const Icon(Icons.upload_file),
-          label: const Text('Make a backup and save it'),
+          label: const Text('Back up to Google Drive or iCloud'),
           onPressed: () async {
             final json = await app.repo.exportBackup();
             final dir = await getTemporaryDirectory();
             final file = File('${dir.path}/kade-pos-backup-${DateFormat('yyyy-MM-dd-HHmm').format(DateTime.now())}.json');
             await file.writeAsString(json);
-            await SharePlus.instance.share(ShareParams(files: [XFile(file.path, mimeType: 'application/json')], subject: 'Kadé POS backup'));
+            final r = await SharePlus.instance.share(ShareParams(files: [XFile(file.path, mimeType: 'application/json')], subject: 'Kadé POS backup · ${app.config!.shopName}'));
+            if (r.status != ShareResultStatus.dismissed) await app.markBackedUp();
           },
         ),
         const SizedBox(height: 12),
@@ -274,9 +343,7 @@ class BackupSettings extends StatelessWidget {
             if (!await confirm(context, 'Replace all data?', 'Everything on this phone will be replaced by the backup.', ok: 'Restore', danger: true)) return;
             try {
               await app.repo.importBackup(utf8.decode(bytes));
-              app.logout();
-              await app.load();
-              app.setCart(Cart());
+              await app.reopen();
               if (context.mounted) Navigator.popUntil(context, (r) => r.isFirst);
             } catch (e) {
               if (context.mounted) toast(context, e.toString(), error: true);
@@ -287,15 +354,57 @@ class BackupSettings extends StatelessWidget {
         TextButton.icon(
           style: TextButton.styleFrom(foregroundColor: Colors.red.shade700),
           icon: const Icon(Icons.delete_forever),
-          label: const Text('Delete everything and start again'),
-          onPressed: () async {
-            if (!await confirm(context, 'Delete everything?', 'All items, bills and staff on this phone will be deleted. Make a backup first.', ok: 'Delete all', danger: true)) return;
-            await app.repo.wipe();
-            app.setCart(Cart());
-            app.logout();
-            await app.load();
-            if (context.mounted) Navigator.popUntil(context, (r) => r.isFirst);
-          },
+          label: const Text('Delete this business'),
+          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BusinessesScreen(manage: true))),
+        ),
+      ]),
+    );
+  }
+}
+
+/// Pick a logo from the phone's files or photos, for invoices.
+class LogoPicker extends StatefulWidget {
+  const LogoPicker({super.key});
+  @override
+  State<LogoPicker> createState() => _LogoPickerState();
+}
+
+class _LogoPickerState extends State<LogoPicker> {
+  @override
+  Widget build(BuildContext context) {
+    final app = context.read<AppState>();
+    return FutureBuilder(
+      future: app.repo.logo(),
+      builder: (_, snap) => Row(children: [
+        Container(
+          width: 64,
+          height: 64,
+          decoration: BoxDecoration(border: Border.all(color: Colors.grey.shade300), borderRadius: BorderRadius.circular(8)),
+          child: snap.data == null ? const Icon(Icons.image_outlined, color: Colors.grey) : Image.memory(snap.data!, fit: BoxFit.contain),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Wrap(spacing: 8, children: [
+            OutlinedButton(
+              onPressed: () async {
+                final f = await FilePicker.pickFile(type: FileType.image);
+                if (f == null) return;
+                final bytes = await f.readAsBytes();
+                if (bytes.length > 1500000) {
+                  if (context.mounted) toast(context, 'That picture is too big. Pick one under 1.5 MB.', error: true);
+                  return;
+                }
+                await app.repo.saveLogo(bytes);
+                setState(() {});
+              },
+              child: Text(snap.data == null ? 'Add logo' : 'Change logo'),
+            ),
+            if (snap.data != null)
+              TextButton(onPressed: () async {
+                await app.repo.saveLogo(null);
+                setState(() {});
+              }, child: const Text('Remove')),
+          ]),
         ),
       ]),
     );

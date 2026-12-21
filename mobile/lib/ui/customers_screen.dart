@@ -52,23 +52,29 @@ class _CustomersScreenState extends State<CustomersScreen> {
 Future<void> editCustomer(BuildContext context, AppState app, Customer? c) async {
   final name = TextEditingController(text: c?.name);
   final phone = TextEditingController(text: c?.phone);
+  final email = TextEditingController(text: c?.email);
+  final address = TextEditingController(text: c?.address);
   final limit = TextEditingController(text: c == null || c.creditLimitCents == 0 ? '' : fromCents(c.creditLimitCents));
   final ok = await showDialog<bool>(
     context: context,
     builder: (d) => AlertDialog(
       title: Text(c == null ? 'New customer' : 'Edit customer'),
-      content: Column(mainAxisSize: MainAxisSize.min, children: [
-        TextField(controller: name, autofocus: true, decoration: const InputDecoration(labelText: 'Name')),
+      content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(controller: name, autofocus: true, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Name')),
         const SizedBox(height: 12),
         TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Phone')),
         const SizedBox(height: 12),
+        TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email (for invoices)')),
+        const SizedBox(height: 12),
+        TextField(controller: address, maxLines: 2, minLines: 1, decoration: const InputDecoration(labelText: 'Address (for invoices)')),
+        const SizedBox(height: 12),
         TextField(controller: limit, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Credit limit (empty = no limit)')),
-      ]),
+      ])),
       actions: [TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Save'))],
     ),
   );
   if (ok != true || name.text.trim().isEmpty) return;
-  await app.repo.saveCustomer(id: c?.id, name: name.text.trim(), phone: phone.text.trim(), creditLimitCents: toCents(limit.text));
+  await app.repo.saveCustomer(id: c?.id, name: name.text.trim(), phone: phone.text.trim(), email: email.text.trim(), address: address.text.trim(), creditLimitCents: toCents(limit.text));
   app.changed();
 }
 
@@ -112,7 +118,7 @@ class CustomerDetail extends StatelessWidget {
                 title: Text(r['note'] as String),
                 subtitle: Text(DateFormat('d MMM yyyy').format(DateTime.parse(r['created_at'] as String).toLocal())),
                 trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Text(amount(r['amount_cents'] as int), style: TextStyle(color: (r['amount_cents'] as int) < 0 ? brandGreen : null, fontWeight: FontWeight.w600)),
+                  Text(amount(r['amount_cents'] as int), style: TextStyle(color: (r['amount_cents'] as int) < 0 ? brandPrimary : null, fontWeight: FontWeight.w600)),
                   Text('bal ${amount(bal)}', style: const TextStyle(fontSize: 11)),
                 ]),
               ),

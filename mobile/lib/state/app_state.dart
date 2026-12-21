@@ -1,12 +1,23 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../data/businesses.dart';
 import '../data/models.dart';
 import '../data/repo.dart';
+import '../data/setup.dart';
 
-/// What the app is doing right now: who is logged in, the open shift, the bill on screen.
+/// What the app is doing right now: which business is open, who is logged in,
+/// the open shift, the bill on screen.
 class AppState extends ChangeNotifier {
-  final Repo repo;
-  AppState(this.repo);
+  final BusinessRegistry registry;
+  AppState(this.registry);
+
+  Repo? _repo;
+  Repo get repo => _repo!;
+  BusinessEntry? business;
+  List<BusinessEntry> businesses = [];
+
+  /// True while the owner is adding another business (shows the setup page).
+  bool addingBusiness = false;
 
   ShopConfig? config;
   Staff? staff;
@@ -17,10 +28,90 @@ class AppState extends ChangeNotifier {
   /// Bumped after any data change so screens reload.
   int rev = 0;
 
+  /// Opens the business used last, if there is one.
   Future<void> load() async {
+    businesses = await registry.list();
+    final last = await registry.lastOpened();
+    if (last != null) {
+      await openBusiness(last);
+    } else {
+      loaded = true;
+      notifyListeners();
+    }
+  }
+
+  Future<void> openBusiness(BusinessEntry b) async {
+    await _repo?.db.close();
+    _repo = Repo(await registry.openDb(b));
+    business = b;
+    await registry.touch(b.id);
     config = await repo.config();
     shift = await repo.openShift();
+    staff = await _autoLogin();
+    cart = Cart();
+    addingBusiness = false;
     loaded = true;
+    businesses = await registry.list();
+    changed();
+  }
+
+  /// Without the PIN lock the app opens straight in, as the owner.
+  Future<Staff?> _autoLogin() async {
+    if (config == null || config!.pinLock) return null;
+    final all = await repo.staff();
+    return all.where((s) => s.active && s.role == Role.owner).firstOrNull ?? all.firstOrNull;
+  }
+
+  /// Creates a new business with its own database, and opens it.
+  Future<void> createBusiness({
+    required BusinessType type, required String name, String address = '', String phone = '', String email = '',
+    String taxNo = '', String currency = 'Rs', required String ownerName, String? ownerPin, bool demo = false,
+  }) async {
+    final b = await registry.add(name, type);
+    final db = await registry.openDb(b);
+    await setupShop(Repo(db), type: type, shopName: name, address: address, phone: phone, email: email, taxNo: taxNo,
+        currency: currency, ownerName: ownerName, ownerPin: ownerPin, demo: demo);
+    await db.close();
+    await openBusiness(b);
+  }
+
+  /// Deletes a business and all of its data from this phone.
+  Future<void> deleteBusiness(BusinessEntry b) async {
+    if (business?.id == b.id) {
+      await _repo?.db.close();
+      _repo = null;
+      business = null;
+      config = null;
+      staff = null;
+    }
+    await registry.remove(b);
+    businesses = await registry.list();
+    if (business == null) {
+      if (businesses.isNotEmpty) {
+        await openBusiness(businesses.first);
+        return;
+      }
+    }
+    changed();
+  }
+
+  /// Reloads the open business, after a restore from backup.
+  Future<void> reopen() async {
+    final b = business!;
+    await openBusiness(b);
+    final c = config;
+    if (c != null && (c.shopName != b.name || c.type != b.type)) await saveConfig(c);
+  }
+
+  Future<void> markBackedUp() async {
+    final c = (await repo.config())!;
+    c.lastBackupAt = DateTime.now().toUtc().toIso8601String();
+    await repo.saveConfig(c);
+    await reloadConfig();
+  }
+
+  void startAddingBusiness(bool on) {
+    addingBusiness = on;
     notifyListeners();
   }
 
@@ -36,6 +127,11 @@ class AppState extends ChangeNotifier {
 
   Future<void> saveConfig(ShopConfig c) async {
     await repo.saveConfig(c);
+    if (business != null) {
+      await registry.update(business!.id, name: c.shopName, type: c.type);
+      businesses = await registry.list();
+      business = businesses.firstWhere((b) => b.id == business!.id);
+    }
     await reloadConfig();
   }
 
