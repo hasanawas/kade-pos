@@ -1,0 +1,41 @@
+# Nightly encrypted backup of the production database to Cloudflare R2 (free up to 10 GB).
+# Needs these repository secrets (Settings > Secrets and variables > Actions):
+#   SUPABASE_DB_URL       Supabase > Project Settings > Database > Connection string (URI, session pooler)
+#   BACKUP_PASSPHRASE     a long random password; keep a copy somewhere safe, backups cannot be opened without it
+#   R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET
+# In R2, add a lifecycle rule that deletes objects under daily/ after 30 days. Objects under monthly/ are kept.
+name: Nightly backup
+on:
+  schedule:
+    - cron: '30 20 * * *' # 02:00 in Sri Lanka
+  workflow_dispatch:
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    if: ${{ vars.BACKUPS_ENABLED == 'true' }}
+    steps:
+      - name: Dump, compress and encrypt
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          STAMP=$(date -u +%Y-%m-%d)
+          docker run --rm postgres:17 pg_dump "$DB_URL" --no-owner --no-privileges --schema=public --schema=auth \
+            | gzip -9 \
+            | gpg --batch --yes --symmetric --cipher-algo AES256 --passphrase "$PASSPHRASE" -o "pos-$STAMP.sql.gz.gpg"
+          ls -lh "pos-$STAMP.sql.gz.gpg"
+          echo "FILE=pos-$STAMP.sql.gz.gpg" >> "$GITHUB_ENV"
+      - name: Upload to R2
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          BUCKET: ${{ secrets.R2_BUCKET }}
+        run: |
+          set -euo pipefail
+          aws s3 cp "$FILE" "s3://$BUCKET/daily/$FILE" --endpoint-url "$ENDPOINT"
+          if [ "$(date -u +%d)" = "01" ]; then
+            aws s3 cp "$FILE" "s3://$BUCKET/monthly/$FILE" --endpoint-url "$ENDPOINT"
+          fi
