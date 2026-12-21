@@ -1,10 +1,8 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -323,10 +321,8 @@ class BackupSettings extends StatelessWidget {
           label: const Text('Back up to Google Drive or iCloud'),
           onPressed: () async {
             final json = await app.repo.exportBackup();
-            final dir = await getTemporaryDirectory();
-            final file = File('${dir.path}/kade-pos-backup-${DateFormat('yyyy-MM-dd-HHmm').format(DateTime.now())}.json');
-            await file.writeAsString(json);
-            final r = await SharePlus.instance.share(ShareParams(files: [XFile(file.path, mimeType: 'application/json')], subject: 'Kadé POS backup · ${app.config!.shopName}'));
+            final name = 'kade-pos-backup-${DateFormat('yyyy-MM-dd-HHmm').format(DateTime.now())}.json';
+            final r = await SharePlus.instance.share(ShareParams(files: [XFile.fromData(utf8.encode(json), name: name, mimeType: 'application/json')], fileNameOverrides: [name], subject: 'Kadé POS backup · ${app.config!.shopName}'));
             if (r.status != ShareResultStatus.dismissed) await app.markBackedUp();
           },
         ),

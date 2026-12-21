@@ -1,4 +1,7 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
+import 'package:sqflite/sqflite.dart' show databaseFactory;
+import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
 import 'package:provider/provider.dart';
 
 import 'data/businesses.dart';
@@ -10,6 +13,8 @@ import 'ui/setup_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // In a browser the data lives in the browser's own storage (IndexedDB) on that device.
+  if (kIsWeb) databaseFactory = databaseFactoryFfiWeb;
   final app = AppState(await BusinessRegistry.open());
   await app.load();
   runApp(ChangeNotifierProvider.value(value: app, child: const KadePosApp()));

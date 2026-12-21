@@ -1,4 +1,6 @@
-# Builds the app and publishes it on GitHub Pages on every push to main.
+# Publishes on GitHub Pages on every push to main:
+#   /<repo>/     the Kadé POS app (Flutter, from mobile/), running in the browser
+#   /<repo>/v1/  the first web version (React, from the repository root)
 # One-time setup: repository Settings > Pages > Source: GitHub Actions.
 # Optional cloud sync: add repository variables VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY
 # (Settings > Secrets and variables > Actions > Variables). Without them the app runs device-only.
@@ -27,12 +29,27 @@ jobs:
       - run: npm test
       - run: npm run build
         env:
-          BASE_PATH: /${{ github.event.repository.name }}/
+          BASE_PATH: /${{ github.event.repository.name }}/v1/
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.3
+          channel: stable
+          cache: true
+      - name: Build the Flutter app for the web
+        working-directory: mobile
+        run: |
+          flutter pub get
+          flutter build web --release --no-web-resources-cdn --base-href /${{ github.event.repository.name }}/
+      - name: Put both apps together
+        run: |
+          mkdir -p site
+          cp -r mobile/build/web/. site/
+          cp -r dist site/v1
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: site
   deploy:
     needs: build
     runs-on: ubuntu-latest

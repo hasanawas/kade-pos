@@ -1,8 +1,5 @@
-import 'dart:io';
-
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:printing/printing.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -231,10 +228,7 @@ Future<void> printOrSharePdf(BuildContext context, AppState app, InvoiceDoc d) a
   final bytes = await invoicePdf(app.config!, d, logo: await app.repo.logo());
   final name = '${d.title}-${d.number}'.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
   Future<XFile> file() async {
-    final dir = await getTemporaryDirectory();
-    final f = File('${dir.path}/$name.pdf');
-    await f.writeAsBytes(bytes);
-    return XFile(f.path, mimeType: 'application/pdf');
+    return XFile.fromData(bytes, name: '$name.pdf', mimeType: 'application/pdf');
   }
 
   switch (choice) {
@@ -253,13 +247,13 @@ Future<void> printOrSharePdf(BuildContext context, AppState app, InvoiceDoc d) a
     case 'email':
       // Share with a subject and body: Gmail and other email apps attach the PDF.
       await SharePlus.instance.share(ShareParams(
-        files: [await file()],
+        files: [await file()], fileNameOverrides: ['$name.pdf'],
         subject: '${d.title} ${d.number} from ${app.config!.shopName}',
         text: docMessage(app, d),
         title: hasEmail ? 'Send to ${d.customerEmail}' : 'Send by email',
       ));
     default:
-      await SharePlus.instance.share(ShareParams(files: [await file()], subject: '${d.title} ${d.number} from ${app.config!.shopName}', text: docMessage(app, d)));
+      await SharePlus.instance.share(ShareParams(files: [await file()], fileNameOverrides: ['$name.pdf'], subject: '${d.title} ${d.number} from ${app.config!.shopName}', text: docMessage(app, d)));
   }
 }
 
