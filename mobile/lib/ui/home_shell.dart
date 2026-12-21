@@ -27,6 +27,20 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int tab = 0;
+  late final AppLifecycleListener _life;
+
+  @override
+  void initState() {
+    super.initState();
+    // Save to Google as the app goes to the background, so nothing waits on the timer.
+    _life = AppLifecycleListener(onHide: () => context.read<AppState>().syncNow());
+  }
+
+  @override
+  void dispose() {
+    _life.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -69,7 +83,7 @@ class MoreScreen extends StatelessWidget {
             if (app.config!.pinLock) IconButton(tooltip: 'Lock', onPressed: app.logout, icon: const Icon(Icons.lock)),
           ]),
         ),
-        if (app.isOwner && _backupDue(app.config!.lastBackupAt))
+        if (app.isOwner && app.cloudEmail == null && _backupDue(app.config!.lastBackupAt))
           Card(
             color: Colors.amber.shade50,
             margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),

@@ -1,8 +1,11 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
 import '../data/businesses.dart';
+import '../data/cloud_sync.dart';
+import '../data/google_account.dart';
 import '../data/models.dart';
 import '../data/repo.dart';
 import '../data/setup.dart';
@@ -11,7 +14,22 @@ import '../data/setup.dart';
 /// the open shift, the bill on screen.
 class AppState extends ChangeNotifier {
   final BusinessRegistry registry;
-  AppState(this.registry);
+
+  /// The user's cloud folder. Google Drive in the app; a fake one in tests.
+  final CloudFolder Function() cloudFolder;
+  final Future<String> Function() cloudSignIn;
+  final bool cloudAvailable;
+  AppState(this.registry, {CloudFolder Function()? cloudFolder, Future<String> Function()? cloudSignIn})
+      : cloudFolder = cloudFolder ?? (() => GoogleDriveFolder(GoogleAccount.token)),
+        cloudSignIn = cloudSignIn ?? GoogleAccount.signIn,
+        cloudAvailable = cloudFolder != null || GoogleAccount.available;
+
+  /// The Google account that backups go to, or null when not signed in.
+  String? cloudEmail;
+  DateTime? cloudSyncedAt;
+  bool syncing = false;
+  String? syncError;
+  Timer? _syncTimer;
 
   Repo? _repo;
   Repo get repo => _repo!;
@@ -35,6 +53,9 @@ class AppState extends ChangeNotifier {
 
   /// Opens the business used last, if there is one.
   Future<void> load() async {
+    cloudEmail = await registry.setting('cloud_email');
+    cloudSyncedAt = DateTime.tryParse(await registry.setting('cloud_synced_at') ?? '');
+    if (cloudEmail != null) unawaited(GoogleAccount.resume());
     businesses = await registry.list();
     final last = await registry.lastOpened();
     if (last != null) {
@@ -91,6 +112,11 @@ class AppState extends ChangeNotifier {
 
   /// Deletes a business and all of its data from this phone.
   Future<void> deleteBusiness(BusinessEntry b) async {
+    if (cloudEmail != null) {
+      try {
+        await _cloud.forget(b.id);
+      } catch (_) {}
+    }
     if (business?.id == b.id) {
       await _repo?.db.close();
       _repo = null;
@@ -132,6 +158,66 @@ class AppState extends ChangeNotifier {
   void changed() {
     rev++;
     notifyListeners();
+    if (cloudEmail != null) {
+      _syncTimer?.cancel();
+      _syncTimer = Timer(const Duration(seconds: 20), () => syncNow());
+    }
+  }
+
+  CloudSync get _cloud => CloudSync(registry, cloudFolder());
+
+  /// Signs in to the user's Google account and starts saving every business there.
+  /// Businesses already saved there from another phone are brought back.
+  /// Returns how many businesses came back.
+  Future<int> connectCloud() async {
+    final email = await cloudSignIn();
+    if (email != cloudEmail) await registry.clearCloudFiles();
+    cloudEmail = email;
+    await registry.setSetting('cloud_email', email);
+    final restored = await _cloud.pullMissing();
+    businesses = await registry.list();
+    if (business == null && businesses.isNotEmpty) {
+      await openBusiness(restored.isNotEmpty ? restored.first : businesses.first);
+    }
+    await syncNow();
+    return restored.length;
+  }
+
+  Future<void> disconnectCloud() async {
+    _syncTimer?.cancel();
+    cloudEmail = null;
+    cloudSyncedAt = null;
+    await registry.setSetting('cloud_email', null);
+    await registry.setSetting('cloud_synced_at', null);
+    await registry.clearCloudFiles();
+    try {
+      await GoogleAccount.signOut();
+    } catch (_) {}
+    notifyListeners();
+  }
+
+  /// Saves every changed business to the cloud. Quietly keeps the error for the settings page.
+  Future<void> syncNow() async {
+    if (cloudEmail == null || syncing) return;
+    syncing = true;
+    notifyListeners();
+    try {
+      try {
+        await _cloud.pushAll(open: _repo, openId: business?.id);
+      } on PosException catch (e) {
+        if (!e.toString().contains('401')) rethrow;
+        await GoogleAccount.dropToken();
+        await _cloud.pushAll(open: _repo, openId: business?.id);
+      }
+      cloudSyncedAt = DateTime.now();
+      await registry.setSetting('cloud_synced_at', cloudSyncedAt!.toUtc().toIso8601String());
+      syncError = null;
+    } catch (e) {
+      syncError = e.toString();
+    } finally {
+      syncing = false;
+      notifyListeners();
+    }
   }
 
   Future<void> reloadConfig() async {

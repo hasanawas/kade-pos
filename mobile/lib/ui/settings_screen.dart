@@ -302,10 +302,11 @@ class BackupSettings extends StatelessWidget {
   const BackupSettings({super.key});
   @override
   Widget build(BuildContext context) {
-    final app = context.read<AppState>();
+    final app = context.watch<AppState>();
     return Scaffold(
       appBar: AppBar(title: const Text('Backup and restore')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
+        if (app.cloudAvailable) ...[const GoogleSyncCard(), const SizedBox(height: 24), Text('Or save a backup file yourself', style: Theme.of(context).textTheme.titleMedium), const SizedBox(height: 8)],
         Text('Everything for ${app.config!.shopName} is stored only on this phone. If the phone is lost, broken or reset, the data is gone.\n\n'
             'Tap the button below and pick Google Drive (your Gmail account), iCloud Drive, email or WhatsApp to yourself. '
             'Do it every day, or at least once a week. Each business has its own backup.'),
@@ -354,6 +355,79 @@ class BackupSettings extends StatelessWidget {
           onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BusinessesScreen(manage: true))),
         ),
       ]),
+    );
+  }
+}
+
+/// Automatic backup of every business to the user's own Google Drive.
+class GoogleSyncCard extends StatelessWidget {
+  const GoogleSyncCard({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    final on = app.cloudEmail != null;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Icon(on ? Icons.cloud_done : Icons.cloud_outlined, color: on ? brandSecondary : brandPrimary, size: 28),
+            const SizedBox(width: 10),
+            const Expanded(child: Text('Automatic backup to Google', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: brandPrimary))),
+          ]),
+          const SizedBox(height: 8),
+          if (!on) ...[
+            const Text('Sign in once with your Google (Gmail) account. Every business is then saved to your own Google Drive '
+                'a few seconds after each change. On a new phone, sign in with the same account and everything comes back.'),
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+              icon: const Icon(Icons.login),
+              label: const Text('Sign in with Google'),
+              onPressed: () async {
+                try {
+                  final n = await app.connectCloud();
+                  if (context.mounted) toast(context, n == 0 ? 'Backing up to ${app.cloudEmail}' : '$n business${n == 1 ? '' : 'es'} brought back from ${app.cloudEmail}');
+                } catch (e) {
+                  if (context.mounted) toast(context, e.toString(), error: true);
+                }
+              },
+            ),
+          ] else ...[
+            Text('Saving to ${app.cloudEmail}', style: const TextStyle(fontWeight: FontWeight.w600)),
+            const SizedBox(height: 4),
+            Text(app.syncing
+                ? 'Saving now…'
+                : app.syncError != null
+                    ? 'Last try failed: ${app.syncError}. It will try again after the next change.'
+                    : app.cloudSyncedAt == null
+                        ? 'Not saved yet'
+                        : 'Last saved ${DateFormat('d MMM, h:mm a').format(app.cloudSyncedAt!.toLocal())}',
+                style: TextStyle(color: app.syncError != null ? Colors.red.shade700 : Colors.black54)),
+            const SizedBox(height: 12),
+            Row(children: [
+              Expanded(
+                child: FilledButton.icon(
+                  icon: const Icon(Icons.sync),
+                  label: const Text('Save now'),
+                  onPressed: app.syncing ? null : app.syncNow,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton(
+                  child: const Text('Sign out'),
+                  onPressed: () async {
+                    if (await confirm(context, 'Stop automatic backup?', 'Your data stays on this phone and the copy in Google Drive is kept. New changes will not be saved there.', ok: 'Sign out')) {
+                      await app.disconnectCloud();
+                    }
+                  },
+                ),
+              ),
+            ]),
+          ],
+        ]),
+      ),
     );
   }
 }

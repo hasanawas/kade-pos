@@ -232,7 +232,7 @@ class _Guide extends StatelessWidget {
       ('Make your first sale or invoice', 'Tap New sale, or create an invoice', counts.sales + counts.docs > 0, onSell),
       if (app.features.invoices)
         ('Add bank details for invoices', 'So customers know where to pay', cfg.bankDetails.trim().isNotEmpty, () => open(const InvoiceSettings())),
-      ('Back up to Google Drive or iCloud', 'Keeps your data safe if the phone is lost', cfg.lastBackupAt.isNotEmpty, () => open(const BackupSettings())),
+      ('Back up to Google Drive or iCloud', 'Keeps your data safe if the phone is lost', cfg.lastBackupAt.isNotEmpty || app.cloudEmail != null, () => open(const BackupSettings())),
     ];
     final done = steps.where((s) => s.$3).length;
     if (done == steps.length) return const SizedBox.shrink();
