@@ -12,6 +12,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     defaults:
       run:
         working-directory: mobile
@@ -60,3 +62,18 @@ jobs:
         with:
           name: kade-pos-play-store-bundle
           path: mobile/build/app/outputs/bundle/release/app-release.aab
+
+      # A fixed download link that works on any phone without a GitHub login:
+      # https://github.com/<owner>/<repo>/releases/latest/download/kade-pos.apk
+      - name: Publish the APK as the latest release
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk kade-pos.apk
+          TAG="android-${{ github.run_number }}"
+          gh release create "$TAG" kade-pos.apk \
+            --repo "${{ github.repository }}" \
+            --title "Kadé POS for Android (build ${{ github.run_number }})" \
+            --notes "Download kade-pos.apk on your Android phone and open it to install. Allow 'install unknown apps' if asked." \
+            --latest
