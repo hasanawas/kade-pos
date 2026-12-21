@@ -56,6 +56,14 @@ moving data.
 
 ## Put it online (free)
 
+### GitHub Pages (current hosting)
+
+Every push to `main` runs `.github/workflows/deploy-pages.yml`, which tests, builds and publishes the
+app at `https://<your-username>.github.io/<repo-name>/`. One-time setup: repository
+**Settings › Pages › Source: GitHub Actions**. To turn on cloud sync, add repository variables
+`VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (Settings › Secrets and variables › Actions ›
+Variables) and run the workflow again. Cloudflare Pages below is an alternative.
+
 ### 1. Supabase (database, logins, backups of sales)
 
 1. Create a free project at [supabase.com](https://supabase.com). Pick the Singapore region (closest to Sri Lanka).
@@ -67,7 +75,7 @@ moving data.
 To suspend a shop that stops paying: `select public.set_shop_status('<shop id>', 'suspended');`
 (`'active'` to turn it back on). `select * from public.admin_shops;` lists every shop and when its tills last synced.
 
-### 2. Cloudflare Pages (hosting)
+### 2. Cloudflare Pages (alternative hosting)
 
 1. Push this repository to GitHub.
 2. In Cloudflare, **Workers & Pages › Create › Pages › Connect to Git**, and choose the repository.
