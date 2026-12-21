@@ -1,0 +1,331 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
+
+import '../data/models.dart';
+import '../state/app_state.dart';
+import 'common.dart';
+
+class SettingsScreen extends StatelessWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    final c = app.config!;
+    void open(Widget w) => Navigator.push(context, MaterialPageRoute(builder: (_) => w));
+    return Scaffold(
+      appBar: AppBar(title: const Text('Settings')),
+      body: ListView(children: [
+        if (app.isOwner) ...[
+          ListTile(leading: const Icon(Icons.store), title: const Text('Business and receipt'), subtitle: Text(c.shopName), onTap: () => open(const BusinessSettings())),
+          ListTile(leading: const Icon(Icons.tune), title: const Text('Features'), subtitle: Text('${c.type.label}: switch parts of the app on or off'), onTap: () => open(const FeatureSettings())),
+          ListTile(leading: const Icon(Icons.badge), title: const Text('Staff and PINs'), onTap: () => open(const StaffSettings())),
+          ListTile(leading: const Icon(Icons.backup), title: const Text('Backup and restore'), subtitle: const Text('Keep a copy of your data off this phone'), onTap: () => open(const BackupSettings())),
+          ListTile(leading: const Icon(Icons.history), title: const Text('Audit log'), subtitle: const Text('Voids, returns, stock changes'), onTap: () => open(const AuditScreen())),
+        ] else
+          const ListTile(leading: Icon(Icons.lock), title: Text('Only the owner can change settings')),
+        ListTile(leading: const Icon(Icons.info_outline), title: const Text('About'), subtitle: const Text('Kadé POS 1.0 · all data stays on this phone')),
+      ]),
+    );
+  }
+}
+
+class BusinessSettings extends StatefulWidget {
+  const BusinessSettings({super.key});
+  @override
+  State<BusinessSettings> createState() => _BusinessSettingsState();
+}
+
+class _BusinessSettingsState extends State<BusinessSettings> {
+  late final ShopConfig c = ShopConfig.fromJson(context.read<AppState>().config!.toJson());
+  late final ctl = {
+    'shopName': TextEditingController(text: c.shopName),
+    'address': TextEditingController(text: c.address),
+    'phone': TextEditingController(text: c.phone),
+    'receiptHeader': TextEditingController(text: c.receiptHeader),
+    'receiptFooter': TextEditingController(text: c.receiptFooter),
+    'currency': TextEditingController(text: c.currency),
+    'billPrefix': TextEditingController(text: c.billPrefix),
+    'servicePct': TextEditingController(text: c.servicePct == 0 ? '' : '${c.servicePct}'),
+    'tableCount': TextEditingController(text: '${c.tableCount}'),
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.read<AppState>();
+    Widget f(String k, String label, {TextInputType? kb}) => Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: TextField(controller: ctl[k], keyboardType: kb, decoration: InputDecoration(labelText: label)),
+        );
+    return Scaffold(
+      appBar: AppBar(title: const Text('Business and receipt')),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        f('shopName', 'Business name'),
+        f('address', 'Address'),
+        f('phone', 'Phone', kb: TextInputType.phone),
+        f('receiptHeader', 'Extra line at the top of receipts'),
+        f('receiptFooter', 'Message at the bottom of receipts'),
+        Row(children: [
+          Expanded(child: f('currency', 'Currency symbol')),
+          const SizedBox(width: 12),
+          Expanded(child: f('billPrefix', 'Bill number letter')),
+        ]),
+        if (c.features.tables)
+          Row(children: [
+            Expanded(child: f('tableCount', 'Number of tables', kb: TextInputType.number)),
+            const SizedBox(width: 12),
+            Expanded(child: f('servicePct', 'Service charge %', kb: const TextInputType.numberWithOptions(decimal: true))),
+          ]),
+        FilledButton(
+          onPressed: () async {
+            c
+              ..shopName = ctl['shopName']!.text.trim()
+              ..address = ctl['address']!.text.trim()
+              ..phone = ctl['phone']!.text.trim()
+              ..receiptHeader = ctl['receiptHeader']!.text.trim()
+              ..receiptFooter = ctl['receiptFooter']!.text.trim()
+              ..currency = ctl['currency']!.text.trim().isEmpty ? 'Rs' : ctl['currency']!.text.trim()
+              ..billPrefix = ctl['billPrefix']!.text.trim().isEmpty ? 'A' : ctl['billPrefix']!.text.trim().toUpperCase()
+              ..tableCount = int.tryParse(ctl['tableCount']!.text) ?? c.tableCount
+              ..servicePct = double.tryParse(ctl['servicePct']!.text) ?? 0;
+            // Keep the bill counter that sales have moved on since this screen opened.
+            c.nextBillNo = (await app.repo.config())!.nextBillNo;
+            await app.saveConfig(c);
+            if (context.mounted) Navigator.pop(context);
+          },
+          child: const Text('Save'),
+        ),
+      ]),
+    );
+  }
+}
+
+class FeatureSettings extends StatelessWidget {
+  const FeatureSettings({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    final c = app.config!;
+    final f = c.features;
+    Future<void> set(void Function() change) async {
+      change();
+      c.nextBillNo = (await app.repo.config())!.nextBillNo;
+      await app.saveConfig(c);
+    }
+
+    Widget sw(String title, String sub, bool v, void Function(bool) on) =>
+        SwitchListTile(title: Text(title), subtitle: Text(sub), value: v, onChanged: (x) => set(() => on(x)));
+    return Scaffold(
+      appBar: AppBar(title: const Text('Features')),
+      body: ListView(children: [
+        ListTile(
+          title: const Text('Business type'),
+          subtitle: Text('${c.type.label}. Changing it resets the switches below to suit that business.'),
+          trailing: DropdownButton<BusinessType>(
+            value: c.type,
+            items: [for (final t in BusinessType.values) DropdownMenuItem(value: t, child: Text(t.name[0].toUpperCase() + t.name.substring(1)))],
+            onChanged: (t) => t == null
+                ? null
+                : set(() {
+                    c.type = t;
+                    c.features = Features.preset(t);
+                    if (t == BusinessType.restaurant && c.tableCount == 0) c.tableCount = 10;
+                  }),
+          ),
+        ),
+        const Divider(),
+        sw('Barcode scanning', 'Scan with the camera or a Bluetooth scanner', f.barcode, (v) => f.barcode = v),
+        sw('Menu buttons', 'Tap items on a grid instead of scanning', f.menuGrid, (v) => f.menuGrid = v),
+        sw('Sell by weight', 'Rice, vegetables and other loose goods', f.weighed, (v) => f.weighed = v),
+        sw('Stock', 'Track stock, receive goods, low stock list', f.stock, (v) => f.stock = v),
+        sw('Customer credit book', '"Pay later" customers and repayments', f.credit, (v) => f.credit = v),
+        sw('Discounts', 'Item and bill discounts', f.discounts, (v) => f.discounts = v),
+        sw('Tables and open orders', 'For hotels, restaurants and cafés', f.tables, (v) {
+          f.tables = v;
+          if (v && c.tableCount == 0) c.tableCount = 10;
+        }),
+        sw('Kitchen tickets', 'Send new items on an order to the kitchen', f.kitchenTickets, (v) => f.kitchenTickets = v),
+        sw('Shifts and cash-up', 'Open with a float, count cash at the end', f.shifts, (v) => f.shifts = v),
+        sw('Sinhala / Tamil names', 'Second name on items and receipts', f.localNames, (v) => f.localNames = v),
+        const Divider(),
+        SwitchListTile(
+          title: const Text('Manager PIN for voids, returns and big discounts'),
+          subtitle: const Text('Turn off if you run the shop alone'),
+          value: c.managerApproval,
+          onChanged: (v) => set(() => c.managerApproval = v),
+        ),
+      ]),
+    );
+  }
+}
+
+class StaffSettings extends StatelessWidget {
+  const StaffSettings({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    return Scaffold(
+      appBar: AppBar(title: const Text('Staff and PINs')),
+      floatingActionButton: FloatingActionButton(onPressed: () => edit(context, app, null), child: const Icon(Icons.person_add)),
+      body: FutureBuilder<List<Staff>>(
+        key: ValueKey(app.rev),
+        future: app.repo.staff(),
+        builder: (_, snap) => ListView(children: [
+          for (final s in snap.data ?? <Staff>[])
+            ListTile(
+              leading: Icon(s.active ? Icons.person : Icons.person_off),
+              title: Text(s.name),
+              subtitle: Text('${s.role.label} · discounts up to ${s.maxDiscountPct.toStringAsFixed(0)}%${s.active ? '' : ' · disabled'}'),
+              onTap: () => edit(context, app, s),
+            ),
+        ]),
+      ),
+    );
+  }
+
+  Future<void> edit(BuildContext context, AppState app, Staff? s) async {
+    final name = TextEditingController(text: s?.name);
+    final pin = TextEditingController();
+    final max = TextEditingController(text: '${s?.maxDiscountPct.toStringAsFixed(0) ?? 5}');
+    var role = s?.role ?? Role.cashier;
+    var active = s?.active ?? true;
+    await showDialog(
+      context: context,
+      builder: (d) => StatefulBuilder(builder: (d, set) => AlertDialog(
+            title: Text(s == null ? 'Add staff' : 'Edit ${s.name}'),
+            content: SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                TextField(controller: name, decoration: const InputDecoration(labelText: 'Name')),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<Role>(
+                  initialValue: role,
+                  decoration: const InputDecoration(labelText: 'Role'),
+                  items: [for (final r in Role.values) DropdownMenuItem(value: r, child: Text(r.label))],
+                  onChanged: (r) => set(() => role = r!),
+                ),
+                const SizedBox(height: 12),
+                TextField(controller: pin, keyboardType: TextInputType.number, inputFormatters: digitsOnly, maxLength: 6, decoration: InputDecoration(labelText: s == null ? 'PIN (4 to 6 digits)' : 'New PIN (leave empty to keep)')),
+                TextField(controller: max, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Largest discount without a manager (%)')),
+                SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Can log in'), value: active, onChanged: (v) => set(() => active = v)),
+              ]),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(d), child: const Text('Cancel')),
+              FilledButton(
+                onPressed: () async {
+                  if (name.text.trim().isEmpty) return toast(d, 'Enter a name', error: true);
+                  if (pin.text.isNotEmpty && pin.text.length < 4) return toast(d, 'PIN must be 4 to 6 digits', error: true);
+                  try {
+                    await app.repo.saveStaff(id: s?.id, name: name.text.trim(), role: role, pin: pin.text, active: active, maxDiscountPct: double.tryParse(max.text) ?? 0);
+                    app.changed();
+                    if (d.mounted) Navigator.pop(d);
+                  } catch (e) {
+                    if (d.mounted) toast(d, e.toString(), error: true);
+                  }
+                },
+                child: const Text('Save'),
+              ),
+            ],
+          )),
+    );
+  }
+}
+
+class BackupSettings extends StatelessWidget {
+  const BackupSettings({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final app = context.read<AppState>();
+    return Scaffold(
+      appBar: AppBar(title: const Text('Backup and restore')),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        const Text('Everything is stored only on this phone. If the phone is lost, broken or reset, the data is gone. '
+            'Make a backup every day and save it to Google Drive, WhatsApp (to yourself) or email.'),
+        const SizedBox(height: 20),
+        FilledButton.icon(
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+          icon: const Icon(Icons.upload_file),
+          label: const Text('Make a backup and save it'),
+          onPressed: () async {
+            final json = await app.repo.exportBackup();
+            final dir = await getTemporaryDirectory();
+            final file = File('${dir.path}/kade-pos-backup-${DateFormat('yyyy-MM-dd-HHmm').format(DateTime.now())}.json');
+            await file.writeAsString(json);
+            await SharePlus.instance.share(ShareParams(files: [XFile(file.path, mimeType: 'application/json')], subject: 'Kadé POS backup'));
+          },
+        ),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+          icon: const Icon(Icons.restore),
+          label: const Text('Restore from a backup file'),
+          onPressed: () async {
+            final picked = await FilePicker.pickFile();
+            if (picked == null) return;
+            final bytes = await picked.readAsBytes();
+            if (!context.mounted) return;
+            if (!await confirm(context, 'Replace all data?', 'Everything on this phone will be replaced by the backup.', ok: 'Restore', danger: true)) return;
+            try {
+              await app.repo.importBackup(utf8.decode(bytes));
+              app.logout();
+              await app.load();
+              app.setCart(Cart());
+              if (context.mounted) Navigator.popUntil(context, (r) => r.isFirst);
+            } catch (e) {
+              if (context.mounted) toast(context, e.toString(), error: true);
+            }
+          },
+        ),
+        const SizedBox(height: 40),
+        TextButton.icon(
+          style: TextButton.styleFrom(foregroundColor: Colors.red.shade700),
+          icon: const Icon(Icons.delete_forever),
+          label: const Text('Delete everything and start again'),
+          onPressed: () async {
+            if (!await confirm(context, 'Delete everything?', 'All items, bills and staff on this phone will be deleted. Make a backup first.', ok: 'Delete all', danger: true)) return;
+            await app.repo.wipe();
+            app.setCart(Cart());
+            app.logout();
+            await app.load();
+            if (context.mounted) Navigator.popUntil(context, (r) => r.isFirst);
+          },
+        ),
+      ]),
+    );
+  }
+}
+
+class AuditScreen extends StatelessWidget {
+  const AuditScreen({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final app = context.read<AppState>();
+    return Scaffold(
+      appBar: AppBar(title: const Text('Audit log')),
+      body: FutureBuilder(
+        future: Future.wait([app.repo.auditLog(), app.repo.staff()]),
+        builder: (_, snap) {
+          if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+          final rows = snap.data![0] as List<Map<String, Object?>>;
+          final staff = {for (final s in snap.data![1] as List<Staff>) s.id: s.name};
+          if (rows.isEmpty) return const EmptyState(Icons.history, 'Nothing yet');
+          return ListView(children: [
+            for (final r in rows)
+              ListTile(
+                dense: true,
+                title: Text('${(r['action'] as String).replaceAll('_', ' ')} · ${r['detail']}'),
+                subtitle: Text('${DateFormat('d MMM HH:mm').format(DateTime.parse(r['created_at'] as String).toLocal())} · ${staff[r['staff_id']] ?? ''}${r['approved_by'] == null ? '' : ' · approved by ${staff[r['approved_by']] ?? ''}'}'),
+              ),
+          ]);
+        },
+      ),
+    );
+  }
+}

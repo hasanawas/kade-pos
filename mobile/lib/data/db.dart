@@ -1,0 +1,89 @@
+import 'package:path/path.dart' as p;
+import 'package:sqflite/sqflite.dart';
+
+/// The whole shop lives in one SQLite file on the phone. No server is needed.
+class AppDb {
+  static const version = 1;
+
+  /// Opens (and creates on first run) the database. Tests pass an in-memory factory.
+  static Future<Database> open({DatabaseFactory? factory, String? path}) async {
+    final f = factory ?? databaseFactory;
+    final dbPath = path ?? p.join(await f.getDatabasesPath(), 'kade_pos.db');
+    return f.openDatabase(
+      dbPath,
+      options: OpenDatabaseOptions(
+        version: version,
+        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
+        onCreate: (db, _) async {
+          final batch = db.batch();
+          for (final s in schema) {
+            batch.execute(s);
+          }
+          await batch.commit(noResult: true);
+        },
+      ),
+    );
+  }
+
+  /// Every table, in the order a backup is restored.
+  static const tables = [
+    'settings', 'staff', 'categories', 'products', 'customers', 'suppliers', 'shifts',
+    'sales', 'sale_items', 'payments', 'stock_movements', 'customer_ledger', 'open_orders', 'audit_log',
+  ];
+
+  static const schema = [
+    'CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)',
+    '''CREATE TABLE staff (
+      id TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL, pin_hash TEXT NOT NULL,
+      active INTEGER NOT NULL DEFAULT 1, max_discount_pct REAL NOT NULL DEFAULT 0, created_at TEXT NOT NULL)''',
+    '''CREATE TABLE categories (
+      id TEXT PRIMARY KEY, name TEXT NOT NULL, sort INTEGER NOT NULL DEFAULT 0, color INTEGER NOT NULL DEFAULT 0)''',
+    '''CREATE TABLE products (
+      id TEXT PRIMARY KEY, name TEXT NOT NULL, name_local TEXT NOT NULL DEFAULT '', barcode TEXT NOT NULL DEFAULT '',
+      category_id TEXT, unit TEXT NOT NULL DEFAULT 'each', sold_by_weight INTEGER NOT NULL DEFAULT 0,
+      cost_cents INTEGER NOT NULL DEFAULT 0, price_cents INTEGER NOT NULL DEFAULT 0,
+      track_stock INTEGER NOT NULL DEFAULT 1, reorder_level REAL NOT NULL DEFAULT 0,
+      active INTEGER NOT NULL DEFAULT 1, deleted INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL, updated_at TEXT NOT NULL)''',
+    'CREATE INDEX products_barcode ON products (barcode)',
+    '''CREATE TABLE customers (
+      id TEXT PRIMARY KEY, name TEXT NOT NULL, phone TEXT NOT NULL DEFAULT '',
+      credit_limit_cents INTEGER NOT NULL DEFAULT 0, deleted INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL)''',
+    'CREATE TABLE suppliers (id TEXT PRIMARY KEY, name TEXT NOT NULL, phone TEXT NOT NULL DEFAULT \'\')',
+    '''CREATE TABLE shifts (
+      id TEXT PRIMARY KEY, staff_id TEXT NOT NULL, opened_at TEXT NOT NULL, closed_at TEXT,
+      opening_float_cents INTEGER NOT NULL, expected_cash_cents INTEGER, counted_cash_cents INTEGER, difference_cents INTEGER)''',
+    '''CREATE TABLE sales (
+      id TEXT PRIMARY KEY, bill_no TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL, staff_id TEXT NOT NULL,
+      shift_id TEXT, customer_id TEXT, table_name TEXT NOT NULL DEFAULT '', order_type TEXT NOT NULL DEFAULT '',
+      subtotal_cents INTEGER NOT NULL, discount_cents INTEGER NOT NULL DEFAULT 0, service_cents INTEGER NOT NULL DEFAULT 0,
+      total_cents INTEGER NOT NULL, status TEXT NOT NULL, original_sale_id TEXT, void_reason TEXT,
+      approved_by TEXT, note TEXT NOT NULL DEFAULT '')''',
+    'CREATE INDEX sales_created ON sales (created_at)',
+    '''CREATE TABLE sale_items (
+      id TEXT PRIMARY KEY, sale_id TEXT NOT NULL REFERENCES sales (id), line_no INTEGER NOT NULL,
+      product_id TEXT NOT NULL, name TEXT NOT NULL, name_local TEXT NOT NULL DEFAULT '', qty REAL NOT NULL,
+      unit TEXT NOT NULL, unit_price_cents INTEGER NOT NULL, cost_cents INTEGER NOT NULL DEFAULT 0,
+      discount_cents INTEGER NOT NULL DEFAULT 0, line_total_cents INTEGER NOT NULL, note TEXT NOT NULL DEFAULT '')''',
+    'CREATE INDEX sale_items_sale ON sale_items (sale_id)',
+    '''CREATE TABLE payments (
+      id TEXT PRIMARY KEY, sale_id TEXT NOT NULL REFERENCES sales (id), method TEXT NOT NULL,
+      amount_cents INTEGER NOT NULL, tendered_cents INTEGER NOT NULL DEFAULT 0, change_cents INTEGER NOT NULL DEFAULT 0,
+      reference TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL)''',
+    'CREATE INDEX payments_sale ON payments (sale_id)',
+    '''CREATE TABLE stock_movements (
+      id TEXT PRIMARY KEY, product_id TEXT NOT NULL, qty REAL NOT NULL, reason TEXT NOT NULL,
+      source_id TEXT, note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL)''',
+    'CREATE INDEX stock_product ON stock_movements (product_id)',
+    '''CREATE TABLE customer_ledger (
+      id TEXT PRIMARY KEY, customer_id TEXT NOT NULL, amount_cents INTEGER NOT NULL, sale_id TEXT,
+      note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL)''',
+    'CREATE INDEX ledger_customer ON customer_ledger (customer_id)',
+    '''CREATE TABLE open_orders (
+      id TEXT PRIMARY KEY, label TEXT NOT NULL, table_name TEXT NOT NULL DEFAULT '', cart_json TEXT NOT NULL,
+      created_at TEXT NOT NULL, updated_at TEXT NOT NULL)''',
+    '''CREATE TABLE audit_log (
+      id TEXT PRIMARY KEY, created_at TEXT NOT NULL, staff_id TEXT NOT NULL, approved_by TEXT,
+      action TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '')''',
+  ];
+}

@@ -1,0 +1,521 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
+import 'package:sqflite/sqflite.dart';
+import 'package:uuid/uuid.dart';
+
+import 'db.dart';
+import 'models.dart';
+
+const _uuid = Uuid();
+String newId() => _uuid.v4();
+String nowIso() => DateTime.now().toUtc().toIso8601String();
+
+class PosException implements Exception {
+  final String message;
+  PosException(this.message);
+  @override
+  String toString() => message;
+}
+
+/// All reads and writes of shop data. Every multi-row change runs in one SQLite transaction.
+class Repo {
+  final Database db;
+  Repo(this.db);
+
+  // ---------------- Config ----------------
+
+  Future<ShopConfig?> config() async {
+    final r = await db.query('settings', where: 'key = ?', whereArgs: ['config']);
+    if (r.isEmpty) return null;
+    return ShopConfig.fromJson(jsonDecode(r.first['value'] as String) as Map<String, dynamic>);
+  }
+
+  Future<void> saveConfig(ShopConfig c, [DatabaseExecutor? ex]) async {
+    await (ex ?? db).insert('settings', {'key': 'config', 'value': jsonEncode(c.toJson())},
+        conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  // ---------------- Staff and PINs ----------------
+
+  static String hashPin(String pin, String staffId) => sha256.convert(utf8.encode('kade-pin:$staffId:$pin')).toString();
+
+  Future<List<Staff>> staff() async => (await db.query('staff', orderBy: 'name')).map(Staff.fromMap).toList();
+
+  Future<Staff?> staffByPin(String pin) async {
+    for (final s in await staff()) {
+      if (s.active && s.pinHash == hashPin(pin, s.id)) return s;
+    }
+    return null;
+  }
+
+  Future<void> saveStaff({String? id, required String name, required Role role, String? pin, required bool active, required double maxDiscountPct}) async {
+    final sid = id ?? newId();
+    if (pin != null && pin.isNotEmpty) {
+      final clash = await staffByPin(pin);
+      if (clash != null && clash.id != sid) throw PosException('Another person already uses that PIN');
+    }
+    final existing = id == null ? null : (await db.query('staff', where: 'id = ?', whereArgs: [id])).firstOrNull;
+    if (existing == null && (pin == null || pin.isEmpty)) throw PosException('Choose a PIN');
+    if (existing != null && existing['role'] == 'owner' && (role != Role.owner || !active)) {
+      final owners = (await staff()).where((s) => s.role == Role.owner && s.active).length;
+      if (owners <= 1) throw PosException('The shop needs at least one owner');
+    }
+    await db.insert(
+      'staff',
+      Staff(
+        id: sid, name: name, role: role,
+        pinHash: (pin != null && pin.isNotEmpty) ? hashPin(pin, sid) : existing!['pin_hash'] as String,
+        active: active, maxDiscountPct: maxDiscountPct, createdAt: (existing?['created_at'] as String?) ?? nowIso(),
+      ).toMap(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  // ---------------- Catalogue ----------------
+
+  Future<List<Category>> categories() async => (await db.query('categories', orderBy: 'sort, name')).map(Category.fromMap).toList();
+
+  Future<Category> saveCategory({String? id, required String name, int? sort, int color = 0}) async {
+    final c = Category(id: id ?? newId(), name: name, sort: sort ?? (await categories()).length, color: color);
+    await db.insert('categories', c.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
+    return c;
+  }
+
+  Future<void> deleteCategory(String id) async {
+    await db.transaction((t) async {
+      await t.update('products', {'category_id': null}, where: 'category_id = ?', whereArgs: [id]);
+      await t.delete('categories', where: 'id = ?', whereArgs: [id]);
+    });
+  }
+
+  Future<List<Product>> products({bool includeHidden = true}) async {
+    final rows = await db.query('products', where: includeHidden ? 'deleted = 0' : 'deleted = 0 AND active = 1', orderBy: 'name COLLATE NOCASE');
+    return rows.map(Product.fromMap).toList();
+  }
+
+  Future<Product?> productByBarcode(String code) async {
+    final r = await db.query('products', where: 'barcode = ? AND deleted = 0', whereArgs: [code], limit: 1);
+    return r.isEmpty ? null : Product.fromMap(r.first);
+  }
+
+  Future<Product> saveProduct(Product p, {double openingStock = 0}) async {
+    if (p.barcode.isNotEmpty) {
+      final clash = await productByBarcode(p.barcode);
+      if (clash != null && clash.id != p.id) throw PosException('Barcode already used by ${clash.name}');
+    }
+    await db.transaction((t) async {
+      await t.insert('products', {...p.toMap(), 'updated_at': nowIso(), 'deleted': 0}, conflictAlgorithm: ConflictAlgorithm.replace);
+      if (openingStock != 0) await _move(t, p.id, openingStock, 'opening', null, 'Opening stock');
+    });
+    return p;
+  }
+
+  Future<void> deleteProduct(String id) => db.update('products', {'deleted': 1, 'updated_at': nowIso()}, where: 'id = ?', whereArgs: [id]);
+
+  // ---------------- Stock (a log of movements; the level is their sum) ----------------
+
+  Future<void> _move(DatabaseExecutor t, String productId, double qty, String reason, String? sourceId, String note, [String? at]) =>
+      t.insert('stock_movements', {
+        'id': newId(), 'product_id': productId, 'qty': round3(qty), 'reason': reason, 'source_id': sourceId, 'note': note,
+        'created_at': at ?? nowIso(),
+      });
+
+  Future<Map<String, double>> stockLevels() async {
+    final rows = await db.rawQuery('SELECT product_id, SUM(qty) AS q FROM stock_movements GROUP BY product_id');
+    return {for (final r in rows) r['product_id'] as String: round3((r['q'] as num).toDouble())};
+  }
+
+  Future<void> receiveStock(List<({Product product, double qty, int costCents})> lines, String supplier, String invoice, String staffId, {bool updateCost = true}) async {
+    if (lines.isEmpty) throw PosException('Add at least one item');
+    final id = newId();
+    await db.transaction((t) async {
+      for (final l in lines) {
+        await _move(t, l.product.id, l.qty, 'purchase', id, [supplier, invoice].where((s) => s.isNotEmpty).join(' · '));
+        if (updateCost && l.costCents > 0 && l.costCents != l.product.costCents) {
+          await t.update('products', {'cost_cents': l.costCents, 'updated_at': nowIso()}, where: 'id = ?', whereArgs: [l.product.id]);
+        }
+      }
+      await _audit(t, staffId, null, 'receive', '${lines.length} items${supplier.isNotEmpty ? ' from $supplier' : ''}');
+    });
+  }
+
+  Future<void> adjustStock(Product p, double delta, String reason, String note, String staffId) async {
+    if (delta == 0) return;
+    await db.transaction((t) async {
+      await _move(t, p.id, delta, reason, null, note);
+      await _audit(t, staffId, null, reason, '${p.name}: ${delta > 0 ? '+' : ''}${round3(delta)} $note');
+    });
+  }
+
+  Future<List<Map<String, Object?>>> stockHistory({int limit = 200}) => db.rawQuery(
+      "SELECT m.*, p.name FROM stock_movements m LEFT JOIN products p ON p.id = m.product_id WHERE m.reason != 'sale' ORDER BY m.created_at DESC LIMIT ?",
+      [limit]);
+
+  // ---------------- Customers and the credit book ----------------
+
+  Future<List<Customer>> customers() async =>
+      (await db.query('customers', where: 'deleted = 0', orderBy: 'name COLLATE NOCASE')).map(Customer.fromMap).toList();
+
+  Future<Customer> saveCustomer({String? id, required String name, String phone = '', int creditLimitCents = 0}) async {
+    final existing = id == null ? null : (await db.query('customers', where: 'id = ?', whereArgs: [id])).firstOrNull;
+    final c = Customer(id: id ?? newId(), name: name, phone: phone, creditLimitCents: creditLimitCents, createdAt: (existing?['created_at'] as String?) ?? nowIso());
+    await db.insert('customers', {...c.toMap(), 'deleted': 0}, conflictAlgorithm: ConflictAlgorithm.replace);
+    return c;
+  }
+
+  Future<Map<String, int>> customerBalances() async {
+    final rows = await db.rawQuery('SELECT customer_id, SUM(amount_cents) AS b FROM customer_ledger GROUP BY customer_id');
+    return {for (final r in rows) r['customer_id'] as String: (r['b'] as num).toInt()};
+  }
+
+  Future<int> customerBalance(String id) async {
+    final r = await db.rawQuery('SELECT COALESCE(SUM(amount_cents), 0) AS b FROM customer_ledger WHERE customer_id = ?', [id]);
+    return (r.first['b'] as num).toInt();
+  }
+
+  Future<List<Map<String, Object?>>> ledger(String customerId) =>
+      db.query('customer_ledger', where: 'customer_id = ?', whereArgs: [customerId], orderBy: 'created_at');
+
+  Future<void> recordRepayment(String customerId, int cents, String staffId, String customerName) async {
+    if (cents <= 0) throw PosException('Enter an amount');
+    await db.transaction((t) async {
+      await t.insert('customer_ledger', {'id': newId(), 'customer_id': customerId, 'amount_cents': -cents, 'sale_id': null, 'note': 'Repayment', 'created_at': nowIso()});
+      await _audit(t, staffId, null, 'credit_repayment', '$customerName paid ${fromCents(cents)}');
+    });
+  }
+
+  // ---------------- Sales ----------------
+
+  Future<String> _nextBillNo(DatabaseExecutor t) async {
+    final r = await t.query('settings', where: 'key = ?', whereArgs: ['config']);
+    final c = ShopConfig.fromJson(jsonDecode(r.first['value'] as String) as Map<String, dynamic>);
+    final no = '${c.billPrefix}-${c.nextBillNo.toString().padLeft(6, '0')}';
+    c.nextBillNo++;
+    await saveConfig(c, t);
+    return no;
+  }
+
+  /// Saves a finished bill, its lines, payments, stock and credit entries together.
+  Future<Sale> completeSale(Cart cart, List<PaymentInput> payments, {required String staffId, String? shiftId, double servicePct = 0, String? at}) async {
+    if (cart.isEmpty) throw PosException('The bill is empty');
+    final total = cart.totalCents(servicePct);
+    final paid = payments.fold(0, (s, p) => s + p.amountCents);
+    if (paid < total) throw PosException('Payment is less than the bill total');
+    final credit = payments.where((p) => p.method == 'credit').fold(0, (s, p) => s + p.amountCents);
+    if (credit > 0 && cart.customerId == null) throw PosException('Choose a customer for a credit sale');
+    if (payments.any((p) => p.method != 'cash' && p.amountCents > total)) throw PosException('Only cash can be more than the bill');
+
+    final when = at ?? nowIso();
+    final saleId = newId();
+    late Map<String, Object?> saleRow;
+    await db.transaction((t) async {
+      saleRow = {
+        'id': saleId, 'bill_no': await _nextBillNo(t), 'created_at': when, 'staff_id': staffId, 'shift_id': shiftId,
+        'customer_id': cart.customerId, 'table_name': cart.tableName, 'order_type': cart.tableName.isEmpty ? '' : 'table',
+        'subtotal_cents': cart.subtotalCents, 'discount_cents': cart.discountCents, 'service_cents': cart.serviceCents(servicePct),
+        'total_cents': total, 'status': 'completed', 'original_sale_id': null, 'void_reason': null, 'approved_by': null, 'note': '',
+      };
+      await t.insert('sales', saleRow);
+      var lineNo = 1;
+      for (final l in cart.lines) {
+        await t.insert('sale_items', {
+          'id': newId(), 'sale_id': saleId, 'line_no': lineNo++, 'product_id': l.productId, 'name': l.name, 'name_local': l.nameLocal,
+          'qty': l.qty, 'unit': l.unit, 'unit_price_cents': l.unitPriceCents, 'cost_cents': l.costCents,
+          'discount_cents': l.discountCents, 'line_total_cents': l.totalCents, 'note': l.note,
+        });
+        await _move(t, l.productId, -l.qty, 'sale', saleId, '', when);
+      }
+      // Change comes only from cash, and from the last cash payment.
+      var over = paid - total;
+      for (final p in payments.reversed) {
+        var change = 0;
+        if (p.method == 'cash' && over > 0) {
+          change = over < p.amountCents ? over : p.amountCents;
+          over -= change;
+        }
+        await t.insert('payments', {
+          'id': newId(), 'sale_id': saleId, 'method': p.method, 'amount_cents': p.amountCents - change,
+          'tendered_cents': p.amountCents, 'change_cents': change, 'reference': p.reference, 'created_at': when,
+        });
+      }
+      if (credit > 0) {
+        await t.insert('customer_ledger', {
+          'id': newId(), 'customer_id': cart.customerId, 'amount_cents': credit, 'sale_id': saleId,
+          'note': 'Bill ${saleRow['bill_no']}', 'created_at': when,
+        });
+      }
+      if (cart.openOrderId != null) await t.delete('open_orders', where: 'id = ?', whereArgs: [cart.openOrderId]);
+    });
+    return Sale(saleRow);
+  }
+
+  Future<Sale?> sale(String id) async {
+    final r = await db.query('sales', where: 'id = ?', whereArgs: [id]);
+    return r.isEmpty ? null : Sale(r.first);
+  }
+
+  Future<List<SaleItem>> saleItems(String saleId) async =>
+      (await db.query('sale_items', where: 'sale_id = ?', whereArgs: [saleId], orderBy: 'line_no')).map(SaleItem.new).toList();
+
+  Future<List<Payment>> salePayments(String saleId) async =>
+      (await db.query('payments', where: 'sale_id = ?', whereArgs: [saleId])).map(Payment.new).toList();
+
+  Future<List<Sale>> salesBetween(DateTime from, DateTime to) async => (await db.query('sales',
+          where: 'created_at >= ? AND created_at < ?', whereArgs: [from.toUtc().toIso8601String(), to.toUtc().toIso8601String()], orderBy: 'created_at DESC'))
+      .map(Sale.new)
+      .toList();
+
+  Future<List<Sale>> findBills(String q) async =>
+      (await db.query('sales', where: 'bill_no LIKE ?', whereArgs: ['%$q%'], orderBy: 'created_at DESC', limit: 100)).map(Sale.new).toList();
+
+  /// Cancel a bill: stock goes back, credit is reversed, and the void is logged.
+  Future<void> voidSale(String saleId, String staffId, String approvedBy, String reason) async {
+    await db.transaction((t) async {
+      final s = Sale((await t.query('sales', where: 'id = ?', whereArgs: [saleId])).first);
+      if (s.status != 'completed') throw PosException('Only a completed bill can be voided');
+      final returns = Sqflite.firstIntValue(await t.rawQuery('SELECT COUNT(*) FROM sales WHERE original_sale_id = ?', [saleId])) ?? 0;
+      if (returns > 0) throw PosException('This bill has returns. Use a return instead.');
+      for (final it in (await t.query('sale_items', where: 'sale_id = ?', whereArgs: [saleId])).map(SaleItem.new)) {
+        await _move(t, it.productId, it.qty, 'void', saleId, reason);
+      }
+      for (final e in await t.query('customer_ledger', where: 'sale_id = ?', whereArgs: [saleId])) {
+        await t.insert('customer_ledger', {
+          'id': newId(), 'customer_id': e['customer_id'], 'amount_cents': -(e['amount_cents'] as int), 'sale_id': saleId,
+          'note': 'Void of ${s.billNo}', 'created_at': nowIso(),
+        });
+      }
+      await t.update('sales', {'status': 'voided', 'void_reason': reason, 'approved_by': approvedBy}, where: 'id = ?', whereArgs: [saleId]);
+      await _audit(t, staffId, approvedBy, 'void', '${s.billNo}: $reason');
+    });
+  }
+
+  Future<Map<String, double>> returnedQty(String originalId) async {
+    final rows = await db.rawQuery(
+        'SELECT i.product_id, SUM(-i.qty) AS q FROM sale_items i JOIN sales s ON s.id = i.sale_id WHERE s.original_sale_id = ? GROUP BY i.product_id',
+        [originalId]);
+    return {for (final r in rows) r['product_id'] as String: (r['q'] as num).toDouble()};
+  }
+
+  /// Return some items from a past bill. Creates a new "return" bill with negative lines.
+  Future<Sale> returnItems(Sale original, List<({SaleItem item, double qty})> lines, {required String staffId, required String approvedBy, String? shiftId, required String reason}) async {
+    final picked = lines.where((l) => l.qty > 0).toList();
+    if (picked.isEmpty) throw PosException('Choose at least one item to return');
+    final already = await returnedQty(original.id);
+    for (final l in picked) {
+      final left = l.item.qty - (already[l.item.productId] ?? 0);
+      if (l.qty > left + 1e-9) throw PosException('Only ${round3(left)} of ${l.item.name} can be returned');
+    }
+    final paidByCredit = (await salePayments(original.id)).any((p) => p.method == 'credit');
+    final saleId = newId();
+    late Map<String, Object?> row;
+    await db.transaction((t) async {
+      var total = 0;
+      for (final l in picked) {
+        total += (l.item.lineTotalCents * l.qty / l.item.qty).round();
+      }
+      row = {
+        'id': saleId, 'bill_no': await _nextBillNo(t), 'created_at': nowIso(), 'staff_id': staffId, 'shift_id': shiftId,
+        'customer_id': original.customerId, 'table_name': '', 'order_type': '', 'subtotal_cents': -total, 'discount_cents': 0,
+        'service_cents': 0, 'total_cents': -total, 'status': 'return', 'original_sale_id': original.id, 'void_reason': reason,
+        'approved_by': approvedBy, 'note': '',
+      };
+      await t.insert('sales', row);
+      var n = 1;
+      for (final l in picked) {
+        final value = (l.item.lineTotalCents * l.qty / l.item.qty).round();
+        await t.insert('sale_items', {
+          ...l.item.m, 'id': newId(), 'sale_id': saleId, 'line_no': n++, 'qty': -l.qty, 'discount_cents': 0, 'line_total_cents': -value,
+        });
+        await _move(t, l.item.productId, l.qty, 'return', saleId, reason);
+      }
+      final method = paidByCredit && original.customerId != null ? 'credit' : 'cash';
+      await t.insert('payments', {
+        'id': newId(), 'sale_id': saleId, 'method': method, 'amount_cents': -total, 'tendered_cents': 0, 'change_cents': 0,
+        'reference': 'refund', 'created_at': nowIso(),
+      });
+      if (method == 'credit') {
+        await t.insert('customer_ledger', {
+          'id': newId(), 'customer_id': original.customerId, 'amount_cents': -total, 'sale_id': saleId,
+          'note': 'Return on ${original.billNo}', 'created_at': nowIso(),
+        });
+      }
+      await _audit(t, staffId, approvedBy, 'return', '${row['bill_no']} returns items from ${original.billNo}: $reason');
+    });
+    return Sale(row);
+  }
+
+  // ---------------- Open orders (held bills and table orders) ----------------
+
+  Future<List<Map<String, Object?>>> openOrders() => db.query('open_orders', orderBy: 'created_at');
+
+  Future<String> saveOpenOrder(Cart cart, {String? label}) async {
+    final id = cart.openOrderId ?? newId();
+    final existing = (await db.query('open_orders', where: 'id = ?', whereArgs: [id])).firstOrNull;
+    await db.insert(
+      'open_orders',
+      {
+        'id': id, 'label': label ?? (cart.tableName.isNotEmpty ? cart.tableName : 'Held bill'), 'table_name': cart.tableName,
+        'cart_json': cart.encode(), 'created_at': (existing?['created_at'] as String?) ?? nowIso(), 'updated_at': nowIso(),
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+    return id;
+  }
+
+  Future<void> deleteOpenOrder(String id) => db.delete('open_orders', where: 'id = ?', whereArgs: [id]);
+
+  // ---------------- Shifts ----------------
+
+  Future<Shift?> openShift() async {
+    final r = await db.query('shifts', where: 'closed_at IS NULL', limit: 1);
+    return r.isEmpty ? null : Shift(r.first);
+  }
+
+  Future<Shift> startShift(String staffId, int floatCents) async {
+    if (await openShift() != null) throw PosException('A shift is already open');
+    final row = {
+      'id': newId(), 'staff_id': staffId, 'opened_at': nowIso(), 'closed_at': null, 'opening_float_cents': floatCents,
+      'expected_cash_cents': null, 'counted_cash_cents': null, 'difference_cents': null,
+    };
+    await db.insert('shifts', row);
+    return Shift(row);
+  }
+
+  /// Float + cash taken − change − cash refunds, for bills in this shift that were not voided.
+  Future<int> expectedCash(Shift s) async {
+    final r = await db.rawQuery(
+        "SELECT COALESCE(SUM(p.amount_cents), 0) AS c FROM payments p JOIN sales s ON s.id = p.sale_id WHERE s.shift_id = ? AND s.status != 'voided' AND p.method = 'cash'",
+        [s.id]);
+    return s.openingFloatCents + (r.first['c'] as num).toInt();
+  }
+
+  Future<Shift> closeShift(Shift s, int countedCents) async {
+    final expected = await expectedCash(s);
+    final patch = {'closed_at': nowIso(), 'expected_cash_cents': expected, 'counted_cash_cents': countedCents, 'difference_cents': countedCents - expected};
+    await db.update('shifts', patch, where: 'id = ?', whereArgs: [s.id]);
+    return Shift({...s.m, ...patch});
+  }
+
+  Future<List<Shift>> recentShifts() async =>
+      (await db.query('shifts', where: 'closed_at IS NOT NULL', orderBy: 'opened_at DESC', limit: 20)).map(Shift.new).toList();
+
+  // ---------------- Audit ----------------
+
+  Future<void> _audit(DatabaseExecutor t, String staffId, String? approvedBy, String action, String detail) => t.insert('audit_log', {
+        'id': newId(), 'created_at': nowIso(), 'staff_id': staffId, 'approved_by': approvedBy, 'action': action, 'detail': detail,
+      });
+
+  Future<List<Map<String, Object?>>> auditLog() => db.query('audit_log', orderBy: 'created_at DESC', limit: 100);
+
+  // ---------------- Reports ----------------
+
+  Future<Report> report(DateTime from, DateTime to) async {
+    final a = from.toUtc().toIso8601String();
+    final b = to.toUtc().toIso8601String();
+    const live = "s.created_at >= ? AND s.created_at < ? AND s.status != 'voided'";
+    final tot = (await db.rawQuery(
+            "SELECT COALESCE(SUM(total_cents),0) t, COALESCE(SUM(CASE WHEN status='completed' THEN 1 ELSE 0 END),0) n, COALESCE(SUM(discount_cents),0) d, COALESCE(SUM(CASE WHEN status='return' THEN -total_cents ELSE 0 END),0) r, COALESCE(SUM(service_cents),0) sv FROM sales s WHERE $live",
+            [a, b]))
+        .first;
+    final lineCost = (await db.rawQuery(
+            'SELECT COALESCE(SUM(i.line_total_cents),0) lt, COALESCE(SUM(CAST(ROUND(i.cost_cents * i.qty) AS INTEGER)),0) c FROM sale_items i JOIN sales s ON s.id = i.sale_id WHERE $live',
+            [a, b]))
+        .first;
+    final top = await db.rawQuery(
+        'SELECT i.name, i.unit, SUM(i.qty) q, SUM(i.line_total_cents) t FROM sale_items i JOIN sales s ON s.id = i.sale_id WHERE $live GROUP BY i.product_id ORDER BY t DESC LIMIT 15',
+        [a, b]);
+    final methods = await db.rawQuery(
+        'SELECT p.method, SUM(p.amount_cents) t FROM payments p JOIN sales s ON s.id = p.sale_id WHERE $live GROUP BY p.method ORDER BY t DESC',
+        [a, b]);
+    final byStaff = await db.rawQuery(
+        "SELECT COALESCE(st.name, 'Unknown') name, SUM(CASE WHEN s.status='completed' THEN 1 ELSE 0 END) n, SUM(s.total_cents) t FROM sales s LEFT JOIN staff st ON st.id = s.staff_id WHERE $live GROUP BY s.staff_id ORDER BY t DESC",
+        [a, b]);
+    final days = <String, int>{};
+    for (var d = DateTime(from.year, from.month, from.day); d.isBefore(to); d = DateTime(d.year, d.month, d.day + 1)) {
+      days[_dayKey(d)] = 0;
+    }
+    for (final r in await db.rawQuery('SELECT created_at, total_cents FROM sales s WHERE $live', [a, b])) {
+      final k = _dayKey(DateTime.parse(r['created_at'] as String).toLocal());
+      days[k] = (days[k] ?? 0) + (r['total_cents'] as int);
+    }
+    final total = (tot['t'] as num).toInt();
+    final bills = (tot['n'] as num).toInt();
+    // Bill-level discounts are not in line totals, so take them off profit too.
+    final billDiscount = (tot['d'] as num).toInt() - (await _lineDiscounts(a, b));
+    return Report(
+      totalCents: total,
+      bills: bills,
+      discountCents: (tot['d'] as num).toInt(),
+      returnsCents: (tot['r'] as num).toInt(),
+      serviceCents: (tot['sv'] as num).toInt(),
+      profitCents: (lineCost['lt'] as num).toInt() - (lineCost['c'] as num).toInt() - billDiscount,
+      byDay: days,
+      top: top,
+      methods: methods,
+      byStaff: byStaff,
+    );
+  }
+
+  Future<int> _lineDiscounts(String a, String b) async => ((await db.rawQuery(
+              "SELECT COALESCE(SUM(i.discount_cents),0) d FROM sale_items i JOIN sales s ON s.id = i.sale_id WHERE s.created_at >= ? AND s.created_at < ? AND s.status != 'voided'",
+              [a, b]))
+          .first['d'] as num)
+      .toInt();
+
+  static String _dayKey(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  // ---------------- Backup ----------------
+
+  /// The whole shop as one JSON document, for saving to Google Drive, WhatsApp or a computer.
+  Future<String> exportBackup() async {
+    final out = <String, Object?>{'app': 'kade_pos', 'format': 1, 'exported_at': nowIso()};
+    for (final t in AppDb.tables) {
+      out[t] = await db.query(t);
+    }
+    return jsonEncode(out);
+  }
+
+  /// Replaces everything on this phone with a backup file.
+  Future<void> importBackup(String json) async {
+    final Map<String, dynamic> data;
+    try {
+      data = jsonDecode(json) as Map<String, dynamic>;
+    } catch (_) {
+      throw PosException('That file is not a Kadé POS backup');
+    }
+    if (data['app'] != 'kade_pos') throw PosException('That file is not a Kadé POS backup');
+    await db.transaction((t) async {
+      for (final table in AppDb.tables.reversed) {
+        await t.delete(table);
+      }
+      for (final table in AppDb.tables) {
+        final batch = t.batch();
+        for (final row in (data[table] as List? ?? const [])) {
+          batch.insert(table, Map<String, Object?>.from(row as Map));
+        }
+        await batch.commit(noResult: true);
+      }
+    });
+  }
+
+  Future<void> wipe() async {
+    await db.transaction((t) async {
+      for (final table in AppDb.tables.reversed) {
+        await t.delete(table);
+      }
+    });
+  }
+}
+
+class Report {
+  final int totalCents, bills, discountCents, returnsCents, serviceCents, profitCents;
+  final Map<String, int> byDay;
+  final List<Map<String, Object?>> top, methods, byStaff;
+  Report({
+    required this.totalCents, required this.bills, required this.discountCents, required this.returnsCents,
+    required this.serviceCents, required this.profitCents, required this.byDay, required this.top, required this.methods,
+    required this.byStaff,
+  });
+  int get averageCents => bills == 0 ? 0 : (totalCents / bills).round();
+}
