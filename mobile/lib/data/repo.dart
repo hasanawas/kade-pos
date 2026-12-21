@@ -927,8 +927,8 @@ class Repo {
   // ---------------- Backup ----------------
 
   /// The whole shop as one JSON document, for saving to Google Drive, WhatsApp or a computer.
-  Future<String> exportBackup() async {
-    final out = <String, Object?>{'app': 'kade_pos', 'format': 1, 'exported_at': nowIso()};
+  Future<String> exportBackup({bool stamp = true}) async {
+    final out = <String, Object?>{'app': 'kade_pos', 'format': 1, if (stamp) 'exported_at': nowIso()};
     for (final t in AppDb.tables) {
       out[t] = await db.query(t);
     }

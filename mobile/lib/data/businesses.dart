@@ -29,16 +29,50 @@ class BusinessRegistry {
 
   static const legacyFile = 'kade_pos.db';
 
+  // Version 2: what was last saved to the user's Google Drive, and small settings for the whole phone.
+  static const _v2 = [
+    'CREATE TABLE cloud_files (business_id TEXT PRIMARY KEY, file_id TEXT NOT NULL, hash TEXT NOT NULL, synced_at TEXT NOT NULL)',
+    'CREATE TABLE phone_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)',
+  ];
+
+  Future<String?> setting(String key) async =>
+      (await db.query('phone_settings', where: 'key = ?', whereArgs: [key])).firstOrNull?['value'] as String?;
+
+  Future<void> setSetting(String key, String? value) => value == null
+      ? db.delete('phone_settings', where: 'key = ?', whereArgs: [key])
+      : db.insert('phone_settings', {'key': key, 'value': value}, conflictAlgorithm: ConflictAlgorithm.replace);
+
+  Future<Map<String, Object?>?> cloudFile(String businessId) async =>
+      (await db.query('cloud_files', where: 'business_id = ?', whereArgs: [businessId])).firstOrNull;
+
+  Future<void> setCloudFile(String businessId, String fileId, String hash) => db.insert(
+      'cloud_files', {'business_id': businessId, 'file_id': fileId, 'hash': hash, 'synced_at': nowIso()},
+      conflictAlgorithm: ConflictAlgorithm.replace);
+
+  Future<void> clearCloudFiles() => db.delete('cloud_files');
+
   static Future<BusinessRegistry> open({DatabaseFactory? factory, String? dir}) async {
     final f = factory ?? databaseFactory;
     final d = dir ?? await f.getDatabasesPath();
     final db = await f.openDatabase(
       p.join(d, 'kade_businesses.db'),
       options: OpenDatabaseOptions(
-        version: 1,
-        onCreate: (db, _) => db.execute('''CREATE TABLE businesses (
-          id TEXT PRIMARY KEY, name TEXT NOT NULL, type TEXT NOT NULL, file TEXT NOT NULL,
-          created_at TEXT NOT NULL, last_opened TEXT)'''),
+        version: 2,
+        onCreate: (db, _) async {
+          await db.execute('''CREATE TABLE businesses (
+            id TEXT PRIMARY KEY, name TEXT NOT NULL, type TEXT NOT NULL, file TEXT NOT NULL,
+            created_at TEXT NOT NULL, last_opened TEXT)''');
+          for (final q in _v2) {
+            await db.execute(q);
+          }
+        },
+        onUpgrade: (db, from, _) async {
+          if (from < 2) {
+            for (final q in _v2) {
+              await db.execute(q);
+            }
+          }
+        },
       ),
     );
     final r = BusinessRegistry._(f, d, db);
@@ -66,8 +100,8 @@ class BusinessRegistry {
   Future<BusinessEntry?> lastOpened() async =>
       (await db.query('businesses', orderBy: 'last_opened DESC', limit: 1)).map(BusinessEntry.fromMap).firstOrNull;
 
-  Future<BusinessEntry> add(String name, BusinessType type) async {
-    final id = newId();
+  Future<BusinessEntry> add(String name, BusinessType type, {String? id}) async {
+    id ??= newId();
     final m = {'id': id, 'name': name, 'type': type.name, 'file': 'biz_$id.db', 'created_at': nowIso(), 'last_opened': null};
     await db.insert('businesses', m);
     return BusinessEntry.fromMap(m);
@@ -83,6 +117,7 @@ class BusinessRegistry {
   /// Removes the business and deletes its database file for good.
   Future<void> remove(BusinessEntry b) async {
     await db.delete('businesses', where: 'id = ?', whereArgs: [b.id]);
+    await db.delete('cloud_files', where: 'business_id = ?', whereArgs: [b.id]);
     await factory.deleteDatabase(p.join(dir, b.file));
   }
 }

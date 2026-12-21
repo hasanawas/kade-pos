@@ -110,8 +110,13 @@ class _SetupScreenState extends State<SetupScreen> {
                 const SizedBox(height: 8),
                 Text('Welcome to Kadé POS / ERP', textAlign: TextAlign.center, style: text.headlineSmall),
                 const SizedBox(height: 4),
-                const Text('Tell us about your business. No account or login needed: everything stays on this phone.', textAlign: TextAlign.center),
-                const SizedBox(height: 24),
+                const Text('Tell us about your business. No account needed: everything is kept on this phone.', textAlign: TextAlign.center),
+                const SizedBox(height: 16),
+                if (context.read<AppState>().cloudAvailable) ...[
+                  const GoogleRestoreCard(),
+                  const SizedBox(height: 16),
+                ] else
+                  const SizedBox(height: 8),
               ],
               Text('Business details', style: text.titleMedium),
               const SizedBox(height: 10),
@@ -200,4 +205,52 @@ class _SetupScreenState extends State<SetupScreen> {
       ),
     );
   }
+}
+
+
+/// "Used Kadé before?" Signs in with Google and brings back the businesses saved there.
+class GoogleRestoreCard extends StatefulWidget {
+  const GoogleRestoreCard({super.key});
+  @override
+  State<GoogleRestoreCard> createState() => _GoogleRestoreCardState();
+}
+
+class _GoogleRestoreCardState extends State<GoogleRestoreCard> {
+  bool busy = false;
+
+  @override
+  Widget build(BuildContext context) => Card(
+        color: brandSecondary.withValues(alpha: 0.08),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const Text('Used Kadé before, or got a new phone?', style: TextStyle(fontWeight: FontWeight.bold, color: brandPrimary)),
+            const SizedBox(height: 4),
+            const Text('Sign in with the Google account you used, and your businesses come back with all their data.'),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46), backgroundColor: Colors.white),
+              icon: busy ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.cloud_download),
+              label: const Text('Sign in with Google'),
+              onPressed: busy
+                  ? null
+                  : () async {
+                      final app = context.read<AppState>();
+                      setState(() => busy = true);
+                      try {
+                        final n = await app.connectCloud();
+                        if (!context.mounted) return;
+                        if (n == 0) {
+                          toast(context, 'Signed in as ${app.cloudEmail}. Nothing saved there yet: fill in your business below and it will be saved to this account.');
+                        }
+                      } catch (e) {
+                        if (context.mounted) toast(context, e.toString(), error: true);
+                      } finally {
+                        if (mounted) setState(() => busy = false);
+                      }
+                    },
+            ),
+          ]),
+        ),
+      );
 }
