@@ -178,8 +178,6 @@ void main() {
     await t.enterText(find.widgetWithText(TextField, 'Business name *'), 'Perera Hardware');
     await t.enterText(find.widgetWithText(TextField, 'Owner name'), 'Nimal Perera');
     await t.enterText(find.widgetWithText(TextField, 'Phone'), '077 123 4567');
-    await tapVisible(t, find.text('Other shop'));
-    await t.pump();
     await tapVisible(t, find.text('Start'));
     await settle(t, 20);
     expect(app.config!.shopName, 'Perera Hardware');
@@ -272,8 +270,6 @@ void main() {
     await t.tap(find.text('Add a business'));
     await settle(t);
     await t.enterText(find.widgetWithText(TextField, 'Business name *'), 'Nimal Salon');
-    await tapVisible(t, find.text('Salon, repairs or services'));
-    await t.pump();
     await settle(t, 20);
     await tapVisible(t, find.text('Create business'));
     await settle(t, 20);
@@ -408,6 +404,40 @@ void main() {
     final c = (await t.runAsync(() => app.repo.customers()))!.firstWhere((x) => x.name == 'Hotel Blue Lagoon');
     expect(c.taxNo, 'PV 4455');
     expect(c.payDays, 45);
+  });
+
+  testWidgets('shop: stock alerts warn ahead and can be customized', (t) async {
+    final app = await boot(t, BusinessType.grocery);
+    await t.tap(find.widgetWithText(NavigationDestination, 'More'));
+    await settle(t);
+    await tapVisible(t, find.text('Stock'));
+    await settle(t, 20);
+    expect(find.text('Needs attention'), findsWidgets);
+    await snap('30-stock-alerts');
+    await t.tap(find.byTooltip('Stock alert settings'));
+    await settle(t);
+    await t.tap(find.text('Days ahead to warn'));
+    await settle(t);
+    await t.enterText(find.byType(TextField).last, '14');
+    await t.tap(find.text('OK'));
+    await settle(t, 20);
+    expect(app.config!.planDays, 14);
+    await t.tap(find.text('Low-stock level for new items'));
+    await settle(t);
+    await t.enterText(find.byType(TextField).last, '25');
+    await t.tap(find.text('OK'));
+    await settle(t, 20);
+    expect(app.config!.lowStockDefault, 25);
+    await snap('31-stock-alert-settings');
+    await t.tap(find.text('Set the low-stock level for many items'));
+    await settle(t, 20);
+    await t.tap(find.text('All items'));
+    await settle(t);
+    await t.enterText(find.byType(TextField).last, '5');
+    await t.tap(find.text('OK'));
+    await settle(t, 20);
+    final ps = (await t.runAsync(() => app.repo.products()))!.where((p) => p.trackStock);
+    expect(ps.every((p) => p.reorderLevel == 5), isTrue);
   });
 
   testWidgets('first run: pick supplier', (t) async {

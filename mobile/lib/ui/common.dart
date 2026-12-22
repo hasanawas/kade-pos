@@ -229,3 +229,6 @@ class Kpi extends StatelessWidget {
         ),
       );
 }
+
+/// 10.0 as "10", 2.5 as "2.5".
+String numText(double v) => v == v.roundToDouble() ? v.toInt().toString() : '$v';

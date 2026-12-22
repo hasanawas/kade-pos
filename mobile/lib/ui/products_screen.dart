@@ -154,7 +154,7 @@ class _ProductFormState extends State<ProductForm> {
   late final barcode = TextEditingController(text: widget.product?.barcode);
   late final price = TextEditingController(text: widget.product == null ? '' : fromCents(widget.product!.priceCents));
   late final cost = TextEditingController(text: widget.product == null ? '' : fromCents(widget.product!.costCents));
-  late final reorder = TextEditingController(text: widget.product == null ? '' : '${widget.product!.reorderLevel}');
+  late final reorder = TextEditingController(text: numText(widget.product?.reorderLevel ?? context.read<AppState>().config?.lowStockDefault ?? 0));
   final opening = TextEditingController();
   late String? cat = widget.product?.categoryId;
   late bool weight = widget.product?.soldByWeight ?? false;
