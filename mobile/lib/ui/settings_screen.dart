@@ -1,8 +1,7 @@
 import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:intl/intl.dart';
-import 'package:material_ui/material_ui.dart';
+import 'ui.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -13,6 +12,7 @@ import 'businesses_screen.dart';
 import 'common.dart';
 import 'currency_field.dart';
 import 'stock_screen.dart';
+import 'language.dart';
 import 'invoice_settings.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -34,10 +34,11 @@ class SettingsScreen extends StatelessWidget {
             ListTile(leading: const Icon(Icons.notifications_active_outlined), title: const Text('Low item warnings'), subtitle: Text(c.planDays > 0 ? 'Warns ${c.planDays} days before items finish' : 'Warns when few are left'), onTap: () => open(const StockAlertSettings())),
           ListTile(leading: const Icon(Icons.tune), title: const Text('Features'), subtitle: Text('${c.type.label}: switch parts of the app on or off'), onTap: () => open(const FeatureSettings())),
           ListTile(leading: const Icon(Icons.badge), title: const Text('Staff and PIN lock'), subtitle: Text(c.pinLock ? 'PIN needed to open the app' : 'App opens without a PIN'), onTap: () => open(const StaffSettings())),
-          ListTile(leading: const Icon(Icons.backup), title: const Text('Backup'), subtitle: Text(c.lastBackupAt.isEmpty ? 'No backup yet: save one to Google Drive or iCloud' : 'Last backup ${DateFormat('d MMM, h:mm a').format(DateTime.parse(c.lastBackupAt).toLocal())}'), onTap: () => open(const BackupSettings())),
+          ListTile(leading: const Icon(Icons.backup), title: const Text('Backup'), subtitle: Text(c.lastBackupAt.isEmpty ? 'No backup yet: save one to Google Drive or iCloud' : 'Last backup ${uiDate('d MMM, h:mm a').format(DateTime.parse(c.lastBackupAt).toLocal())}'), onTap: () => open(const BackupSettings())),
           ListTile(leading: const Icon(Icons.history), title: const Text('History of changes'), subtitle: const Text('Cancelled bills, returns, item changes'), onTap: () => open(const AuditScreen())),
         ] else
           const ListTile(leading: Icon(Icons.lock), title: Text('Only the owner can change settings')),
+        ListTile(leading: const Icon(Icons.translate), title: const Text('Language'), subtitle: Text(appLang.label), onTap: () => chooseLanguage(context)),
         ListTile(leading: const Icon(Icons.info_outline), title: const Text('About Mudalali'), subtitle: const Text(brandCaption), onTap: () => open(const AboutScreen())),
       ]),
     );
@@ -71,7 +72,7 @@ class _BusinessSettingsState extends State<BusinessSettings> {
     final app = context.read<AppState>();
     Widget f(String k, String label, {TextInputType? kb, int lines = 1}) => Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: TextField(controller: ctl[k], keyboardType: kb, maxLines: lines, minLines: 1, decoration: InputDecoration(labelText: label)),
+          child: TextField(controller: ctl[k], keyboardType: kb, maxLines: lines, minLines: 1, decoration: InputDecoration(labelText: tr(label))),
         );
     Widget head(String t) => Padding(padding: const EdgeInsets.only(top: 8, bottom: 10), child: Text(t, style: Theme.of(context).textTheme.titleMedium));
     return Scaffold(
@@ -305,17 +306,17 @@ class StaffSettings extends StatelessWidget {
             title: Text(s == null ? 'Add staff' : 'Edit ${s.name}'),
             content: SingleChildScrollView(
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                TextField(controller: name, decoration: const InputDecoration(labelText: 'Name')),
+                TextField(controller: name, decoration: InputDecoration(labelText: tr('Name'))),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<Role>(
                   initialValue: role,
-                  decoration: const InputDecoration(labelText: 'Role'),
+                  decoration: InputDecoration(labelText: tr('Role')),
                   items: [for (final r in Role.values) DropdownMenuItem(value: r, child: Text(r.label))],
                   onChanged: (r) => set(() => role = r!),
                 ),
                 const SizedBox(height: 12),
-                TextField(controller: pin, keyboardType: TextInputType.number, inputFormatters: digitsOnly, maxLength: 6, decoration: InputDecoration(labelText: s == null ? 'PIN, 4 to 6 digits (only for the PIN lock)' : 'New PIN (leave empty to keep)')),
-                TextField(controller: max, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Largest discount without a manager (%)')),
+                TextField(controller: pin, keyboardType: TextInputType.number, inputFormatters: digitsOnly, maxLength: 6, decoration: InputDecoration(labelText: s == null ? tr('PIN, 4 to 6 digits (only for the PIN lock)') : tr('New PIN (leave empty to keep)'))),
+                TextField(controller: max, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: tr('Largest discount without a manager (%)'))),
                 SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Can log in'), value: active, onChanged: (v) => set(() => active = v)),
               ]),
             ),
@@ -356,7 +357,7 @@ class BackupSettings extends StatelessWidget {
         if (app.config!.lastBackupAt.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 12),
-            child: Text('Last backup: ${DateFormat('d MMM yyyy, h:mm a').format(DateTime.parse(app.config!.lastBackupAt).toLocal())}', style: const TextStyle(fontWeight: FontWeight.w600)),
+            child: Text('Last backup: ${uiDate('d MMM yyyy, h:mm a').format(DateTime.parse(app.config!.lastBackupAt).toLocal())}', style: const TextStyle(fontWeight: FontWeight.w600)),
           ),
         const SizedBox(height: 20),
         FilledButton.icon(
@@ -445,7 +446,7 @@ class GoogleSyncCard extends StatelessWidget {
                     ? 'Last try failed: ${app.syncError}. It will try again after the next change.'
                     : app.cloudSyncedAt == null
                         ? 'Not saved yet'
-                        : 'Last saved ${DateFormat('d MMM, h:mm a').format(app.cloudSyncedAt!.toLocal())}',
+                        : 'Last saved ${uiDate('d MMM, h:mm a').format(app.cloudSyncedAt!.toLocal())}',
                 style: TextStyle(color: app.syncError != null ? Colors.red.shade700 : Colors.black54)),
             const SizedBox(height: 12),
             Row(children: [
@@ -543,7 +544,7 @@ class AuditScreen extends StatelessWidget {
               ListTile(
                 dense: true,
                 title: Text('${(r['action'] as String).replaceAll('_', ' ')} · ${r['detail']}'),
-                subtitle: Text('${DateFormat('d MMM HH:mm').format(DateTime.parse(r['created_at'] as String).toLocal())} · ${staff[r['staff_id']] ?? ''}${r['approved_by'] == null ? '' : ' · approved by ${staff[r['approved_by']] ?? ''}'}'),
+                subtitle: Text('${uiDate('d MMM HH:mm').format(DateTime.parse(r['created_at'] as String).toLocal())} · ${staff[r['staff_id']] ?? ''}${r['approved_by'] == null ? '' : ' · approved by ${staff[r['approved_by']] ?? ''}'}'),
               ),
           ]);
         },

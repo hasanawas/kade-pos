@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'ui.dart';
 import 'package:printing/printing.dart';
 import 'package:provider/provider.dart';
 
@@ -104,7 +104,7 @@ class _InvoiceSettingsState extends State<InvoiceSettings> {
         SwitchListTile(dense: true, title: Text(t), subtitle: sub == null ? null : Text(sub), value: v, onChanged: (x) => setState(() => on(x)));
     Widget field(TextEditingController ctl, String label, {int lines = 1, TextInputType? kb}) => Padding(
           padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
-          child: TextField(controller: ctl, maxLines: lines, minLines: 1, keyboardType: kb, decoration: InputDecoration(labelText: label)),
+          child: TextField(controller: ctl, maxLines: lines, minLines: 1, keyboardType: kb, decoration: InputDecoration(labelText: tr(label))),
         );
 
     return Scaffold(

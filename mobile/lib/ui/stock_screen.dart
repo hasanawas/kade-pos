@@ -1,5 +1,4 @@
-import 'package:intl/intl.dart';
-import 'package:material_ui/material_ui.dart';
+import 'ui.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -22,12 +21,12 @@ class StockScreen extends StatelessWidget {
           title: const Text('Items left'),
           actions: [
             IconButton(
-              tooltip: 'Low item warnings',
+              tooltip: tr('Low item warnings'),
               icon: const Icon(Icons.notifications_active_outlined),
               onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StockAlertSettings())),
             ),
           ],
-          bottom: const TabBar(tabs: [Tab(text: 'Left'), Tab(text: 'Add'), Tab(text: 'History')]),
+          bottom: TabBar(tabs: [Tab(text: tr('Left')), Tab(text: tr('Add')), Tab(text: tr('History'))]),
         ),
         body: const TabBarView(children: [_Levels(), _Receive(), _History()]),
       ),
@@ -156,9 +155,9 @@ class _ReceiveState extends State<_Receive> {
       TextField(
         controller: supplier,
         decoration: InputDecoration(
-          labelText: 'Supplier (optional)',
+          labelText: tr('Supplier (optional)'),
           suffixIcon: IconButton(
-            tooltip: 'Saved suppliers',
+            tooltip: tr('Saved suppliers'),
             icon: const Icon(Icons.local_shipping),
             onPressed: () async {
               final list = await app.repo.suppliers();
@@ -177,7 +176,7 @@ class _ReceiveState extends State<_Receive> {
         ),
       ),
       const SizedBox(height: 12),
-      TextField(controller: invoice, decoration: const InputDecoration(labelText: 'Bill number (optional)')),
+      TextField(controller: invoice, decoration: InputDecoration(labelText: tr('Bill number (optional)'))),
       const SizedBox(height: 12),
       for (final l in lines)
         ListTile(
@@ -252,7 +251,7 @@ class _History extends StatelessWidget {
           ListTile(
             dense: true,
             title: Text('${m['name'] ?? ''}'),
-            subtitle: Text('${m['reason']} · ${DateFormat('d MMM HH:mm').format(DateTime.parse(m['created_at'] as String).toLocal())}${(m['note'] as String).isEmpty ? '' : ' · ${m['note']}'}'),
+            subtitle: Text('${m['reason']} · ${uiDate('d MMM HH:mm').format(DateTime.parse(m['created_at'] as String).toLocal())}${(m['note'] as String).isEmpty ? '' : ' · ${m['note']}'}'),
             trailing: Text('${(m['qty'] as num) > 0 ? '+' : ''}${m['qty']}', style: TextStyle(color: (m['qty'] as num) < 0 ? Colors.red.shade700 : brandPrimary, fontWeight: FontWeight.bold)),
           ),
       ]),

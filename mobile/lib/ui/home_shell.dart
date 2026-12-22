@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'ui.dart';
 import 'package:provider/provider.dart';
 
 import '../data/models.dart';
@@ -114,8 +114,8 @@ class _HomeShellState extends State<HomeShell> {
         },
         destinations: [
           for (var i = 0; i < pages.length; i++) ...[
-            if (f.barcode && i == _scanAt) const NavigationDestination(icon: _ScanIcon(), label: 'Scan'),
-            NavigationDestination(icon: Icon(pages[i].$2), label: pages[i].$1),
+            if (f.barcode && i == _scanAt) NavigationDestination(icon: _ScanIcon(), label: tr('Scan')),
+            NavigationDestination(icon: Icon(pages[i].$2), label: tr(pages[i].$1)),
           ],
         ],
       ),
@@ -198,18 +198,18 @@ class _MoreScreenState extends State<MoreScreen> {
       ]),
     ];
     final words = q.toLowerCase().split(' ').where((w) => w.isNotEmpty);
-    bool match(Shortcut s) => words.every((w) => '${s.label} ${s.hint}'.toLowerCase().contains(w));
+    bool match(Shortcut s) => words.every((w) => '${s.label} ${tr(s.label)} ${s.hint}'.toLowerCase().contains(w));
     final shown = [for (final (t, l) in groups) (t, l.where(match).toList())].where((g) => g.$2.isNotEmpty).toList();
 
     return Scaffold(
       appBar: AppBar(title: Text(cfg.shopName), actions: [
-        IconButton(tooltip: 'Switch business', onPressed: () => open(BusinessesScreen(manage: app.isOwner)), icon: const Icon(Icons.swap_horiz)),
-        if (cfg.pinLock) IconButton(tooltip: 'Lock', onPressed: app.logout, icon: const Icon(Icons.lock)),
+        IconButton(tooltip: tr('Switch business'), onPressed: () => open(BusinessesScreen(manage: app.isOwner)), icon: const Icon(Icons.swap_horiz)),
+        if (cfg.pinLock) IconButton(tooltip: tr('Lock'), onPressed: app.logout, icon: const Icon(Icons.lock)),
       ]),
       body: ListView(padding: const EdgeInsets.only(top: 12, bottom: 24), children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Find anything'), onChanged: (v) => setState(() => q = v.trim())),
+          child: TextField(decoration: InputDecoration(prefixIcon: Icon(Icons.search), hintText: tr('Find anything')), onChanged: (v) => setState(() => q = v.trim())),
         ),
         if (cfg.role == BusinessRole.both) const Padding(padding: EdgeInsets.fromLTRB(16, 12, 16, 0), child: PortalSwitch()),
         if (app.isOwner && app.cloudEmail == null && _backupDue(cfg.lastBackupAt) && q.isEmpty)

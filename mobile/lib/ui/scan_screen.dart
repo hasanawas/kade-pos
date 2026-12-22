@@ -1,5 +1,5 @@
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
+import 'ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import 'common.dart';
@@ -64,7 +64,7 @@ class _ScanScreenState extends State<ScanScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text(widget.title), actions: [
-        IconButton(tooltip: 'Light', onPressed: () => controller.toggleTorch(), icon: const Icon(Icons.flashlight_on)),
+        IconButton(tooltip: tr('Light'), onPressed: () => controller.toggleTorch(), icon: const Icon(Icons.flashlight_on)),
       ]),
       body: Column(children: [
         Expanded(

@@ -1,6 +1,6 @@
 
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
+import 'ui.dart';
 import 'package:provider/provider.dart';
 
 import '../data/models.dart';
@@ -110,7 +110,7 @@ class _SellScreenState extends State<SellScreen> {
               label: Text('Tables${open.isNotEmpty ? ' (${open.length})' : ''}'),
             ),
           PopupMenuButton<String>(
-            tooltip: 'More choices',
+            tooltip: tr('More choices'),
             icon: const Icon(Icons.more_vert),
             onSelected: (v) => switch (v) { 'hold' => saveTable(app), 'name' => nameBill(app), 'pay' => pay(app), _ => clear(app) },
             itemBuilder: (_) => [
@@ -138,7 +138,7 @@ class _SellScreenState extends State<SellScreen> {
               focusNode: searchFocus,
               decoration: InputDecoration(
                 prefixIcon: const Icon(Icons.search),
-                hintText: 'Search items',
+                hintText: tr('Search items'),
                 suffixIcon: searching ? IconButton(onPressed: () => setState(search.clear), icon: const Icon(Icons.close)) : null,
               ),
               onChanged: (_) => setState(() {}),
@@ -252,7 +252,7 @@ class _SellScreenState extends State<SellScreen> {
                 child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                   Icon(icon, size: 19, color: on ? inkTeal : inkSoft),
                   const SizedBox(width: 6),
-                  Text(label, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: on ? brandPrimary : const Color(0xFF55677B))),
+                  Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(label, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: on ? brandPrimary : const Color(0xFF55677B))))),
                 ]),
               ),
             ),
@@ -428,7 +428,7 @@ class _SellScreenState extends State<SellScreen> {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Row(children: [
               if (!c.isEmpty) ...[
-                if (f.kitchenTickets) IconButton.outlined(tooltip: 'Send to kitchen', onPressed: () => sendToKitchen(app), icon: const Icon(Icons.soup_kitchen)),
+                if (f.kitchenTickets) IconButton.outlined(tooltip: tr('Send to kitchen'), onPressed: () => sendToKitchen(app), icon: const Icon(Icons.soup_kitchen)),
                 if (f.discounts && view == _View.items) TextButton(onPressed: () => billDiscount(app), child: Text(c.billDiscountCents > 0 ? '-${amount(c.billDiscountCents)}' : 'Discount', style: const TextStyle(color: inkTeal, fontWeight: FontWeight.w700))),
               ],
               if (view == _View.bill || c.isEmpty) Text(c.discountCents > 0 ? 'Total after ${amount(c.discountCents)} off' : 'Total', style: const TextStyle(color: inkSoft, fontSize: 15)),
@@ -462,7 +462,7 @@ class _SellScreenState extends State<SellScreen> {
                   style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54), backgroundColor: brandSecondary, foregroundColor: brandPrimary),
                   onPressed: ready ? () => quickPay(app, 'cash') : null,
                   icon: const Icon(Icons.payments),
-                  label: const Text('Paid cash', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                  label: const FittedBox(fit: BoxFit.scaleDown, child: Text('Paid cash', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
                 ),
               ),
             ]),
@@ -484,7 +484,7 @@ class _SellScreenState extends State<SellScreen> {
             app.cartChanged();
           }
 
-          if (name == null) return IconButton(tooltip: 'Add customer', onPressed: choose, icon: const Icon(Icons.person_add));
+          if (name == null) return IconButton(tooltip: tr('Add customer'), onPressed: choose, icon: const Icon(Icons.person_add));
           return TextButton.icon(
             style: TextButton.styleFrom(foregroundColor: Colors.white),
             onPressed: choose,
@@ -637,7 +637,7 @@ class _PlusMinus extends StatelessWidget {
   Widget build(BuildContext context) {
     Widget button(IconData icon, String name, VoidCallback onTap, {bool strong = false}) => Semantics(
           button: true,
-          label: name,
+          label: tr(name),
           child: Material(
             color: strong ? brandSecondary : Colors.white,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9), side: BorderSide(color: strong ? brandSecondary : const Color(0xFFC9D4E0))),
@@ -682,7 +682,7 @@ class _OtherItemState extends State<_OtherItem> {
       scrollable: true,
       content: Column(mainAxisSize: MainAxisSize.min, children: [
         const SizedBox(height: 6),
-        TextField(controller: name, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(labelText: 'What is it? (optional)')),
+        TextField(controller: name, textCapitalization: TextCapitalization.sentences, decoration: InputDecoration(labelText: tr('What is it? (optional)'))),
         const SizedBox(height: 12),
         Row(children: [
           Expanded(
@@ -692,13 +692,13 @@ class _OtherItemState extends State<_OtherItem> {
               autofocus: true,
               keyboardType: number,
               inputFormatters: moneyInput,
-              decoration: InputDecoration(labelText: 'Price', prefixText: '${context.read<AppState>().config!.currency} '),
+              decoration: InputDecoration(labelText: tr('Price'), prefixText: '${context.read<AppState>().config!.currency} '),
               onChanged: (_) => setState(() {}),
               onSubmitted: (_) => ok ? done() : null,
             ),
           ),
           const SizedBox(width: 10),
-          Expanded(flex: 2, child: TextField(controller: qty, keyboardType: number, decoration: const InputDecoration(labelText: 'How many'), onChanged: (_) => setState(() {}), onSubmitted: (_) => ok ? done() : null)),
+          Expanded(flex: 2, child: TextField(controller: qty, keyboardType: number, decoration: InputDecoration(labelText: tr('How many')), onChanged: (_) => setState(() {}), onSubmitted: (_) => ok ? done() : null)),
         ]),
       ]),
       actions: [
@@ -853,7 +853,7 @@ Future<double?> weighDialog(BuildContext context, Product p, AppState app) {
             controller: ctl,
             autofocus: true,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: InputDecoration(labelText: byAmount ? 'Amount (${app.config!.currency})' : 'Weight (${p.unit == 'g' ? 'grams' : p.unit})'),
+            decoration: InputDecoration(labelText: tr(byAmount ? 'Amount (${app.config!.currency})' : 'Weight (${p.unit == 'g' ? 'grams' : p.unit})')),
             onChanged: (_) => set(() {}),
           ),
           if (!byAmount)
@@ -933,7 +933,7 @@ Future<String?> pickCustomer(BuildContext context, AppState app, List<Customer> 
             if (title != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700))),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Name or phone'), onChanged: (v) => set(() => q = v)),
+              child: TextField(decoration: InputDecoration(prefixIcon: Icon(Icons.search), hintText: tr('Name or phone')), onChanged: (v) => set(() => q = v)),
             ),
             if (walkIn) ListTile(leading: const Icon(Icons.person_outline), title: const Text('Walk-in customer'), onTap: () => Navigator.pop(c, '')),
             ListTile(

@@ -1,5 +1,4 @@
-import 'package:intl/intl.dart';
-import 'package:material_ui/material_ui.dart';
+import 'ui.dart';
 import 'package:provider/provider.dart';
 
 import '../data/models.dart';
@@ -49,15 +48,15 @@ Future<void> editSupplier(BuildContext context, AppState app, Supplier? s) async
       title: Text(s == null ? 'New supplier' : 'Edit supplier'),
       content: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: name, autofocus: true, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Name')),
+          TextField(controller: name, autofocus: true, textCapitalization: TextCapitalization.words, decoration: InputDecoration(labelText: tr('Name'))),
           const SizedBox(height: 12),
-          TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Phone')),
+          TextField(controller: phone, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: tr('Phone'))),
           const SizedBox(height: 12),
-          TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email')),
+          TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: InputDecoration(labelText: tr('Email'))),
           const SizedBox(height: 12),
-          TextField(controller: address, decoration: const InputDecoration(labelText: 'Address')),
+          TextField(controller: address, decoration: InputDecoration(labelText: tr('Address'))),
           const SizedBox(height: 12),
-          TextField(controller: note, decoration: const InputDecoration(labelText: 'What they supply / note')),
+          TextField(controller: note, decoration: InputDecoration(labelText: tr('What they supply / note'))),
         ]),
       ),
       actions: [TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Save'))],
@@ -74,14 +73,14 @@ class SupplierDetail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    final df = DateFormat('d MMM yyyy');
+    final df = uiDate('d MMM yyyy');
     return Scaffold(
       appBar: AppBar(title: Text(s.name), actions: [
-        IconButton(tooltip: 'Edit', icon: const Icon(Icons.edit), onPressed: () async {
+        IconButton(tooltip: tr('Edit'), icon: const Icon(Icons.edit), onPressed: () async {
           await editSupplier(context, app, s);
           if (context.mounted) Navigator.pop(context);
         }),
-        IconButton(tooltip: 'Delete', icon: const Icon(Icons.delete_outline), onPressed: () async {
+        IconButton(tooltip: tr('Delete'), icon: const Icon(Icons.delete_outline), onPressed: () async {
           if (!await confirm(context, 'Delete ${s.name}?', 'Past payments and deliveries are kept.', ok: 'Delete', danger: true)) return;
           await app.repo.deleteSupplier(s.id);
           app.changed();

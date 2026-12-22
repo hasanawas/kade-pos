@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'ui.dart';
 
 import 'common.dart';
 
@@ -21,6 +21,7 @@ ThemeData kadeTheme() {
       outlineVariant: const Color(0xFFE3E9F0),
     ),
     scaffoldBackgroundColor: brandBackground,
+    fontFamilyFallback: const ['Noto Sans Sinhala', 'Noto Sans Tamil'],
     visualDensity: VisualDensity.standard,
   );
   return base.copyWith(

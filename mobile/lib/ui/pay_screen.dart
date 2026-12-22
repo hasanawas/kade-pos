@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'ui.dart';
 import 'package:provider/provider.dart';
 
 import '../data/models.dart';
@@ -85,7 +85,7 @@ class _PayScreenState extends State<PayScreen> {
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           inputFormatters: moneyInput,
           style: const TextStyle(fontSize: 22),
-          decoration: InputDecoration(labelText: method == 'cash' ? 'Cash received' : 'Amount', hintText: amount(remaining), prefixText: '${app.config!.currency} '),
+          decoration: InputDecoration(labelText: tr(method == 'cash' ? 'Cash received' : 'Amount'), hintText: tr(amount(remaining)), prefixText: '${app.config!.currency} '),
           onChanged: (_) => setState(() {}),
           onSubmitted: (_) => addPayment(typed),
         ),

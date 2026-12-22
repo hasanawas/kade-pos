@@ -1,5 +1,4 @@
-import 'package:intl/intl.dart';
-import 'package:material_ui/material_ui.dart';
+import 'ui.dart';
 import 'package:provider/provider.dart';
 
 import '../data/models.dart';
@@ -136,7 +135,7 @@ class _StatsScreenState extends State<StatsScreen> {
         padding: const EdgeInsets.fromLTRB(18, 14, 18, 12),
         radius: 14,
         child: SalesArea(buckets, money: app.money, byMonth: byMonth,
-            note: best == null || best.$2 <= 0 ? '' : 'Best ${byMonth ? 'month' : 'day'}: ${DateFormat(byMonth ? 'MMMM' : 'EEE d MMM').format(best.$1)}, ${app.money(best.$2)}'),
+            note: best == null || best.$2 <= 0 ? '' : 'Best ${byMonth ? 'month' : 'day'}: ${uiDate(byMonth ? 'MMMM' : 'EEE d MMM').format(best.$1)}, ${app.money(best.$2)}'),
       ),
       _Chart('Busiest days', week[bestDay] == 0 ? null : 'You sell the most on ${longDays[bestDay]}',
           s.sales == 0 ? null : ColumnBars([for (var i = 0; i < 7; i++) (days[i], week[i])], height: 80, strong: (i) => i == bestDay)),

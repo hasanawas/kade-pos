@@ -1,7 +1,6 @@
 import 'dart:math';
 
-import 'package:intl/intl.dart';
-import 'package:material_ui/material_ui.dart';
+import 'ui.dart';
 
 import 'common.dart';
 
@@ -85,7 +84,7 @@ class SalesArea extends StatelessWidget {
       const SizedBox(height: 6),
       Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
         for (final i in {0, if (last > 1) last ~/ 2, last})
-          Text(DateFormat(byMonth ? 'MMM' : 'd MMM').format(points[i].$1), style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 12)),
+          Text(uiDate(byMonth ? 'MMM' : 'd MMM').format(points[i].$1), style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 12)),
       ]),
     ]);
   }

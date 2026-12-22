@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'ui.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'common.dart';

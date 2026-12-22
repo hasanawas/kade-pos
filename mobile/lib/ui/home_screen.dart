@@ -1,5 +1,4 @@
-import 'package:intl/intl.dart';
-import 'package:material_ui/material_ui.dart';
+import 'ui.dart';
 import 'package:provider/provider.dart';
 
 import '../data/models.dart';
@@ -14,6 +13,7 @@ import 'dashboard.dart';
 import 'expenses_screen.dart';
 import 'invoice_settings.dart';
 import 'invoices_screen.dart';
+import 'language.dart';
 import 'portal_switch.dart';
 import 'products_screen.dart';
 import 'sell_screen.dart';
@@ -118,7 +118,7 @@ class HomeScreen extends StatelessWidget {
                       LineRow(
                         first: b == d.bills.first,
                         title: b.party,
-                        sub: '${b.till ? 'Bill ' : ''}${b.number} · ${friendlyDay(b.at) == 'Today' ? DateFormat('h:mm a').format(b.at) : friendlyDay(b.at)}',
+                        sub: '${b.till ? 'Bill ' : ''}${b.number} · ${friendlyDay(b.at) == 'Today' ? uiDate('h:mm a').format(b.at) : friendlyDay(b.at)}',
                         value: app.money(b.totalCents),
                         status: b.status,
                         statusColor: billStatusColor(b.status),
@@ -138,7 +138,7 @@ class HomeScreen extends StatelessWidget {
                       padding: const EdgeInsets.only(left: 4, bottom: 10),
                       child: Text(app.money(d.week.fold(0, (s, x) => s + x.$2)), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: brandText)),
                     ),
-                    ColumnBars([for (final x in d.week) (DateFormat('EEE').format(x.$1), x.$2)], strong: (i) => i == d.week.length - 1),
+                    ColumnBars([for (final x in d.week) (uiDate('EEE').format(x.$1), x.$2)], strong: (i) => i == d.week.length - 1),
                   ]),
                 ),
               ],
@@ -184,11 +184,12 @@ class HomeScreen extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(cfg.shopName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w700)),
-              Text(DateFormat('EEEE, d MMMM').format(DateTime.now()), style: TextStyle(color: Colors.white.withValues(alpha: 0.78), fontSize: 13.5)),
+              Text(uiDate('EEEE, d MMMM').format(DateTime.now()), style: TextStyle(color: Colors.white.withValues(alpha: 0.78), fontSize: 13.5)),
             ]),
           ),
+          IconButton(tooltip: tr('Language'), color: Colors.white, onPressed: () => chooseLanguage(context), icon: const Icon(Icons.translate)),
           IconButton(
-            tooltip: 'Switch business',
+            tooltip: tr('Switch business'),
             color: Colors.white,
             onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => BusinessesScreen(manage: app.isOwner))),
             icon: const Icon(Icons.swap_horiz),
@@ -368,7 +369,7 @@ class _Guide extends StatelessWidget {
               Text(next.$2, style: const TextStyle(color: inkSoft, fontSize: 13)),
             ]),
           ),
-          IconButton(tooltip: 'Hide this guide', icon: const Icon(Icons.close, size: 18, color: inkSoft), onPressed: () => app.saveConfig(cfg..hideGuide = true)),
+          IconButton(tooltip: tr('Hide this guide'), icon: const Icon(Icons.close, size: 18, color: inkSoft), onPressed: () => app.saveConfig(cfg..hideGuide = true)),
         ]),
       );
     }
@@ -381,7 +382,7 @@ class _Guide extends StatelessWidget {
             const Expanded(child: Text('Get started', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: brandPrimary))),
             Text('$done of ${steps.length} done', style: const TextStyle(color: Colors.black54, fontSize: 12)),
             IconButton(
-              tooltip: 'Hide this guide',
+              tooltip: tr('Hide this guide'),
               icon: const Icon(Icons.close, size: 18),
               onPressed: () => app.saveConfig(cfg..hideGuide = true),
             ),

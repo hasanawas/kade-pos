@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:material_ui/material_ui.dart';
+import 'ui.dart';
 import 'package:provider/provider.dart';
 
 import '../data/models.dart';
@@ -30,7 +30,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(menu ? 'Menu items' : 'Items'), actions: [
         PopupMenuButton<String>(
-          tooltip: 'More choices',
+          tooltip: tr('More choices'),
           onSelected: (v) {
             if (v == 'groups') {
               Navigator.push(context, MaterialPageRoute(builder: (_) => const CategoriesScreen()));
@@ -84,7 +84,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
           return Column(children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-              child: TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search items'), onChanged: (v) => setState(() => q = v)),
+              child: TextField(decoration: InputDecoration(prefixIcon: Icon(Icons.search), hintText: tr('Search items')), onChanged: (v) => setState(() => q = v)),
             ),
             // One row of choices: what kind, then the owner's own groups.
             SizedBox(
@@ -210,7 +210,7 @@ class _ProductFormState extends State<ProductForm> {
           controller: c,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           inputFormatters: moneyInput,
-          decoration: InputDecoration(labelText: label, prefixText: '${app.config!.currency} '),
+          decoration: InputDecoration(labelText: tr(label), prefixText: '${app.config!.currency} '),
         );
     return Scaffold(
       appBar: AppBar(title: Text(widget.product == null ? 'Add item' : 'Edit item'), actions: [
@@ -244,7 +244,7 @@ class _ProductFormState extends State<ProductForm> {
             ]),
           ),
           const SizedBox(width: 14),
-          Expanded(child: TextField(controller: name, autofocus: widget.product == null, decoration: const InputDecoration(labelText: 'Name *'))),
+          Expanded(child: TextField(controller: name, autofocus: widget.product == null, decoration: InputDecoration(labelText: tr('Name *')))),
         ]),
         if (f.production || app.config!.type == BusinessType.home) ...[
           gap,
@@ -263,7 +263,7 @@ class _ProductFormState extends State<ProductForm> {
           TextField(
             controller: barcode,
             decoration: InputDecoration(
-              labelText: 'Barcode (if it has one)',
+              labelText: tr('Barcode (if it has one)'),
               suffixIcon: Padding(
                 padding: const EdgeInsets.all(6),
                 child: FilledButton.icon(
@@ -285,7 +285,7 @@ class _ProductFormState extends State<ProductForm> {
         if (material) ...[
           DropdownButtonFormField<String>(
             initialValue: unit,
-            decoration: const InputDecoration(labelText: 'Measured in'),
+            decoration: InputDecoration(labelText: tr('Measured in')),
             items: [for (final u in {'each', 'kg', 'g', 'L', 'ml', 'm', 'pack', 'roll', unit}) DropdownMenuItem(value: u, child: Text(u))],
             onChanged: (v) => setState(() => unit = v ?? 'each'),
           ),
@@ -294,7 +294,7 @@ class _ProductFormState extends State<ProductForm> {
         money(cost, material ? 'What you pay for one' : 'What it costs you (to see your profit)'),
         if (f.stock && (track || madeToOrder) && widget.product == null) ...[
           gap,
-          TextField(controller: opening, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: 'How many do you have now?', helperText: madeToOrder ? 'Leave empty if you make it when it is ordered' : null)),
+          TextField(controller: opening, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: tr('How many do you have now?'), helperText: madeToOrder ? tr('Leave empty if you make it when it is ordered') : null)),
         ],
         if (f.production && !material && widget.product != null) ...[
           gap,
@@ -317,15 +317,15 @@ class _ProductFormState extends State<ProductForm> {
             children: [
               DropdownButtonFormField<String?>(
                 initialValue: cat,
-                decoration: const InputDecoration(labelText: 'Group'),
+                decoration: InputDecoration(labelText: tr('Group')),
                 items: [const DropdownMenuItem(value: null, child: Text('None')), for (final c in cats) DropdownMenuItem(value: c.id, child: Text(c.name))],
                 onChanged: (v) => setState(() => cat = v),
               ),
-              if (f.localNames) ...[gap, TextField(controller: local, decoration: const InputDecoration(labelText: 'Name in Sinhala or Tamil'))],
+              if (f.localNames) ...[gap, TextField(controller: local, decoration: InputDecoration(labelText: tr('Name in Sinhala or Tamil')))],
               if (f.weighed && !material) SwitchListTile(contentPadding: EdgeInsets.zero, value: weight, onChanged: (v) => setState(() => weight = v), title: const Text('Sold loose by weight')),
               if (f.stock) ...[
                 SwitchListTile(contentPadding: EdgeInsets.zero, value: track, onChanged: (v) => setState(() => track = v), title: const Text('Count how many are left')),
-                if (track) TextField(controller: reorder, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Warn me when this many are left')),
+                if (track) TextField(controller: reorder, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: tr('Warn me when this many are left'))),
               ],
               if (!material && f.retail) SwitchListTile(contentPadding: EdgeInsets.zero, value: active, onChanged: (v) => setState(() => active = v), title: const Text('Show on the sale screen')),
             ],

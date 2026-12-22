@@ -1,7 +1,6 @@
 import 'dart:math';
 
-import 'package:intl/intl.dart';
-import 'package:material_ui/material_ui.dart';
+import 'ui.dart';
 
 import 'common.dart';
 
@@ -96,7 +95,7 @@ class ShortcutGrid extends StatelessWidget {
                             child: Column(children: [
                               IconBox(items[j].icon, size: iconSize, strong: strongFirst && j == 0),
                               const SizedBox(height: 6),
-                              Text(items[j].label, textAlign: TextAlign.center, maxLines: 2, style: const TextStyle(fontSize: 13, height: 1.2, fontWeight: FontWeight.w600, color: brandText)),
+                              Text(items[j].label, textAlign: TextAlign.center, maxLines: 2, style: TextStyle(fontSize: appLang == AppLang.en ? 13 : 11.5, height: 1.2, fontWeight: FontWeight.w600, color: brandText)),
                             ]),
                           ),
                         ),
@@ -233,5 +232,5 @@ Color billStatusColor(String s) => switch (s) {
 String friendlyDay(DateTime d) {
   final n = DateTime.now();
   final diff = DateTime.utc(d.year, d.month, d.day).difference(DateTime.utc(n.year, n.month, n.day)).inDays;
-  return switch (diff) { 0 => 'Today', 1 => 'Tomorrow', -1 => 'Yesterday', _ => DateFormat('EEE d MMM').format(d) };
+  return switch (diff) { 0 => 'Today', 1 => 'Tomorrow', -1 => 'Yesterday', _ => uiDate('EEE d MMM').format(d) };
 }

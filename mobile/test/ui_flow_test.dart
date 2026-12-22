@@ -9,6 +9,8 @@ import 'package:kade_pos/data/models.dart';
 import 'package:kade_pos/main.dart';
 import 'package:kade_pos/ui/businesses_screen.dart';
 import 'package:kade_pos/ui/item_picker.dart';
+import 'package:kade_pos/ui/l10n.dart';
+import 'package:kade_pos/ui/stats_screen.dart';
 import 'package:kade_pos/ui/brand.dart';
 import 'package:kade_pos/ui/invoice_pdf.dart';
 import 'package:kade_pos/ui/invoices_screen.dart';
@@ -29,7 +31,10 @@ Future<void> loadFonts() async {
   }
 
   const mf = '/opt/sdk/flutter/bin/cache/artifacts/material_fonts';
-  await load('Roboto', ['$mf/Roboto-Regular.ttf', '$mf/Roboto-Medium.ttf', '$mf/Roboto-Bold.ttf', '/usr/share/fonts/truetype/noto/NotoSansSinhala-Regular.ttf']);
+  await load('Roboto', ['$mf/Roboto-Regular.ttf', '$mf/Roboto-Medium.ttf', '$mf/Roboto-Bold.ttf']);
+  for (final l in ['Sinhala', 'Tamil']) {
+    await load('Noto Sans $l', ['/usr/share/fonts/truetype/noto/NotoSans$l-Regular.ttf', '/usr/share/fonts/truetype/noto/NotoSans$l-Bold.ttf']);
+  }
   await load('MaterialIcons', ['$mf/MaterialIcons-Regular.otf']);
   await load('Outfit', ['assets/fonts/Outfit-Bold.ttf']);
   await load('monospace', ['/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf']);
@@ -841,5 +846,53 @@ void main() {
     await settle(t);
     await snap('71-small-bill');
     expect(find.text('Paid cash').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('language: chosen on the first page, changed from Home, remembered', (t) async {
+    addTearDown(() => appLang = AppLang.en);
+    final first = await boot(t, null);
+    await t.enterText(find.byType(TextField).first, 'Nimal Stores');
+    await t.tap(find.text('தமிழ்'));
+    await settle(t);
+    await snap('80-first-page-ta');
+    expect(find.text('Nimal Stores'), findsOneWidget, reason: 'what was typed stays');
+    await t.tap(find.text('සිංහල'));
+    await settle(t);
+    await snap('81-first-page-si');
+    expect(await t.runAsync(() => first.registry.setting('lang')), 'si');
+
+    for (final (lang, items) in [(AppLang.si, 'බඩු'), (AppLang.ta, 'பொருட்கள்')]) {
+      final app = await boot(t, BusinessType.grocery, role: BusinessRole.shop);
+
+      await t.tap(find.byTooltip('Language'));
+      await settle(t);
+      await snap('82-choose-language');
+      await t.tap(find.text(lang.label));
+      await settle(t);
+      expect(find.text(tr('Items you have'), skipOffstage: false), findsWidgets);
+      await snap('83-home-${lang.name}');
+      await t.tap(find.text(tr('New bill')).first);
+      await settle(t, 20);
+      expect(find.text(items), findsWidgets);
+      await t.tap(find.text('Bread loaf'));
+      await settle(t);
+      await snap('84-new-bill-${lang.name}');
+      await t.tap(find.text(tr('Paid cash')));
+      await settle(t, 20);
+      await snap('85-paid-${lang.name}');
+      expect(app.cart.isEmpty, isTrue);
+      await t.tap(find.text(tr('New sale')));
+      await settle(t);
+      await t.pageBack();
+      await settle(t, 20);
+      await t.tap(find.text(tr('More')).last);
+      await settle(t);
+      await snap('86-more-${lang.name}');
+      Navigator.push(t.element(find.byType(Scaffold).first), MaterialPageRoute<void>(builder: (_) => const StatsScreen()));
+      await settle(t, 20);
+      await snap('87-stats-${lang.name}');
+      await t.runAsync(() => app.setLang(AppLang.en));
+      await t.pumpWidget(const SizedBox());
+    }
   });
 }

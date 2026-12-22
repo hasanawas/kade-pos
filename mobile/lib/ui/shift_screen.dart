@@ -1,5 +1,4 @@
-import 'package:intl/intl.dart';
-import 'package:material_ui/material_ui.dart';
+import 'ui.dart';
 import 'package:provider/provider.dart';
 
 import '../data/models.dart';
@@ -22,7 +21,7 @@ class _OpenShiftPanelState extends State<OpenShiftPanel> {
       const SizedBox(height: 6),
       const Text('Count the cash in the drawer and type it here.'),
       const SizedBox(height: 16),
-      TextField(controller: ctl, autofocus: true, keyboardType: const TextInputType.numberWithOptions(decimal: true), inputFormatters: moneyInput, decoration: InputDecoration(labelText: 'Opening cash', prefixText: '${app.config!.currency} ')),
+      TextField(controller: ctl, autofocus: true, keyboardType: const TextInputType.numberWithOptions(decimal: true), inputFormatters: moneyInput, decoration: InputDecoration(labelText: tr('Opening cash'), prefixText: '${app.config!.currency} ')),
       const SizedBox(height: 16),
       FilledButton(
         style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
@@ -68,7 +67,7 @@ class _ShiftScreenState extends State<ShiftScreen> {
                 final c = toCents(counted.text);
                 final diff = c - expected;
                 return ListView(padding: const EdgeInsets.all(16), children: [
-                  Text('Opened ${DateFormat('d MMM HH:mm').format(shift.openedAt)} by ${staff.where((s) => s.id == shift.staffId).firstOrNull?.name ?? ''}'),
+                  Text('Opened ${uiDate('d MMM HH:mm').format(shift.openedAt)} by ${staff.where((s) => s.id == shift.staffId).firstOrNull?.name ?? ''}'),
                   const SizedBox(height: 8),
                   Row(children: [
                     Expanded(child: Kpi('Cash at the start', app.money(shift.openingFloatCents))),
@@ -78,7 +77,7 @@ class _ShiftScreenState extends State<ShiftScreen> {
                   Text('Close the day', style: Theme.of(context).textTheme.titleMedium),
                   const Text('Count all the cash in the drawer.'),
                   const SizedBox(height: 12),
-                  TextField(controller: counted, keyboardType: const TextInputType.numberWithOptions(decimal: true), inputFormatters: moneyInput, decoration: InputDecoration(labelText: 'Cash counted', prefixText: '${app.config!.currency} '), onChanged: (_) => setState(() {})),
+                  TextField(controller: counted, keyboardType: const TextInputType.numberWithOptions(decimal: true), inputFormatters: moneyInput, decoration: InputDecoration(labelText: tr('Cash counted'), prefixText: '${app.config!.currency} '), onChanged: (_) => setState(() {})),
                   if (counted.text.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
@@ -102,7 +101,7 @@ class _ShiftScreenState extends State<ShiftScreen> {
                   for (final s in recent)
                     ListTile(
                       dense: true,
-                      title: Text(DateFormat('d MMM HH:mm').format(s.openedAt)),
+                      title: Text(uiDate('d MMM HH:mm').format(s.openedAt)),
                       subtitle: Text('Expected ${amount(s.expectedCashCents ?? 0)} · counted ${amount(s.countedCashCents ?? 0)}'),
                       trailing: Text(amount(s.differenceCents ?? 0), style: TextStyle(color: (s.differenceCents ?? 0) < 0 ? Colors.red.shade700 : null)),
                     ),

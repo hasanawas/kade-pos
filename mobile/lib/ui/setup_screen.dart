@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:material_ui/material_ui.dart';
+import 'ui.dart';
 import 'package:provider/provider.dart';
 
 import '../data/models.dart';
@@ -9,6 +9,7 @@ import '../state/app_state.dart';
 import 'brand.dart';
 import 'common.dart';
 import 'currency_field.dart';
+import 'language.dart';
 
 IconData roleIcon(BusinessRole r) => switch (r) {
       BusinessRole.shop => Icons.storefront,
@@ -126,7 +127,7 @@ class _SetupScreenState extends State<SetupScreen> {
               ],
               Text('What is your shop or business called?', style: text.titleMedium!.copyWith(fontWeight: FontWeight.w700)),
               const SizedBox(height: 10),
-              TextField(controller: name, textCapitalization: TextCapitalization.words, style: const TextStyle(fontSize: 18), decoration: const InputDecoration(labelText: 'Business name', prefixIcon: Icon(Icons.storefront))),
+              TextField(controller: name, textCapitalization: TextCapitalization.words, style: const TextStyle(fontSize: 18), decoration: InputDecoration(labelText: tr('Business name'), prefixIcon: Icon(Icons.storefront))),
               const SizedBox(height: 22),
               Text('What do you do?', style: text.titleMedium!.copyWith(fontWeight: FontWeight.w700)),
               const SizedBox(height: 10),
@@ -160,8 +161,10 @@ class _Hero extends StatelessWidget {
         decoration: const BoxDecoration(gradient: brandGradient, borderRadius: BorderRadius.vertical(bottom: Radius.circular(32))),
         padding: EdgeInsets.fromLTRB(24, MediaQuery.paddingOf(context).top + 22, 24, 22),
         child: Column(children: [
-          const BrandMark(size: 72),
-          const SizedBox(height: 12),
+          const LanguageBar(),
+          const SizedBox(height: 16),
+          const BrandMark(size: 64),
+          const SizedBox(height: 10),
           const BrandName(),
           const SizedBox(height: 16),
           const Text(brandCaption, textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontFamily: 'Outfit', fontSize: 29, fontWeight: FontWeight.w700, height: 1.1)),

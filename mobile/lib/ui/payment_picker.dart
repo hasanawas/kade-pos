@@ -1,6 +1,5 @@
 import 'package:flutter/services.dart';
-import 'package:intl/intl.dart';
-import 'package:material_ui/material_ui.dart';
+import 'ui.dart';
 
 import '../data/models.dart';
 
@@ -77,9 +76,9 @@ class _PaymentPickerState extends State<PaymentPicker> {
       if (v.method == 'cheque') ...[
         const SizedBox(height: 12),
         Row(children: [
-          Expanded(child: TextField(controller: chequeNo, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Cheque number'), onChanged: (_) => _update())),
+          Expanded(child: TextField(controller: chequeNo, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: tr('Cheque number')), onChanged: (_) => _update())),
           const SizedBox(width: 10),
-          Expanded(child: TextField(controller: bank, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Bank', hintText: 'e.g. BOC'), onChanged: (_) => _update())),
+          Expanded(child: TextField(controller: bank, textCapitalization: TextCapitalization.words, decoration: InputDecoration(labelText: tr('Bank'), hintText: tr('e.g. BOC')), onChanged: (_) => _update())),
         ]),
         const SizedBox(height: 8),
         OutlinedButton.icon(
@@ -90,7 +89,7 @@ class _PaymentPickerState extends State<PaymentPicker> {
             _update();
           },
           icon: const Icon(Icons.event),
-          label: Text('Cheque date ${DateFormat('d MMM yyyy').format(chequeDate)}'),
+          label: Text('Cheque date ${uiDate('d MMM yyyy').format(chequeDate)}'),
         ),
         const Padding(
           padding: EdgeInsets.only(top: 4),
@@ -98,7 +97,7 @@ class _PaymentPickerState extends State<PaymentPicker> {
         ),
       ] else if (v.method != 'cash' && v.method != 'credit') ...[
         const SizedBox(height: 12),
-        TextField(controller: ref, decoration: InputDecoration(labelText: referenceLabel(v.method)), onChanged: (_) => _update()),
+        TextField(controller: ref, decoration: InputDecoration(labelText: tr(referenceLabel(v.method))), onChanged: (_) => _update()),
       ],
     ]);
   }
@@ -121,7 +120,7 @@ Future<({int cents, PaymentChoice choice})?> askPayment(BuildContext context, St
             autofocus: true,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
-            decoration: InputDecoration(labelText: amountLabel),
+            decoration: InputDecoration(labelText: tr(amountLabel)),
           ),
           const SizedBox(height: 14),
           const Text('How was it paid?'),
