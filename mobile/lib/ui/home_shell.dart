@@ -30,6 +30,7 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int tab = 0;
   Portal? _portal;
+  final _opened = <String>{};
   late final AppLifecycleListener _life;
 
   @override
@@ -64,10 +65,15 @@ class _HomeShellState extends State<HomeShell> {
     if (portal != _portal) {
       _portal = portal;
       tab = 0;
+      _opened.clear();
     }
     if (tab >= pages.length) tab = 0;
+    _opened.add(pages[tab].$1);
     return Scaffold(
-      body: IndexedStack(key: ValueKey(portal), index: tab, children: [for (final p in pages) p.$3]),
+      // A tab is built the first time it is opened, not at start-up, so the app opens faster.
+      body: IndexedStack(key: ValueKey(portal), index: tab, children: [
+        for (var i = 0; i < pages.length; i++) (i == tab || _opened.contains(pages[i].$1)) ? pages[i].$3 : const SizedBox.shrink(),
+      ]),
       bottomNavigationBar: NavigationBar(
         selectedIndex: tab,
         onDestinationSelected: (i) => setState(() => tab = i),

@@ -10,14 +10,74 @@ import 'ui/common.dart';
 import 'ui/home_shell.dart';
 import 'ui/login_screen.dart';
 import 'ui/setup_screen.dart';
+import 'ui/theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // In a browser the data lives in the browser's own storage (IndexedDB) on that device.
   if (kIsWeb) databaseFactory = databaseFactoryFfiWeb;
-  final app = AppState(await BusinessRegistry.open());
-  await app.load();
-  runApp(ChangeNotifierProvider.value(value: app, child: const KadePosApp()));
+  // Draw the first frame straight away (the branded splash) and open the data behind it,
+  // so the phone never sits on a blank screen.
+  runApp(const Boot());
+}
+
+/// Shows the splash while the businesses are opened, then the app.
+class Boot extends StatefulWidget {
+  const Boot({super.key});
+  @override
+  State<Boot> createState() => _BootState();
+}
+
+class _BootState extends State<Boot> {
+  AppState? app;
+  Object? error;
+
+  @override
+  void initState() {
+    super.initState();
+    () async {
+      try {
+        final a = AppState(await BusinessRegistry.open());
+        await a.load();
+        if (mounted) setState(() => app = a);
+      } catch (e) {
+        if (mounted) setState(() => error = e);
+      }
+    }();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (app == null) {
+      return MaterialApp(debugShowCheckedModeBanner: false, theme: kadeTheme(), home: SplashScreen(error: error));
+    }
+    return ChangeNotifierProvider.value(value: app!, child: const KadePosApp());
+  }
+}
+
+/// The navy splash with the Kadé mark. Matches the Android launch screen, so the change is not seen.
+class SplashScreen extends StatelessWidget {
+  final Object? error;
+  const SplashScreen({super.key, this.error});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: Container(
+          decoration: const BoxDecoration(gradient: brandGradient),
+          alignment: Alignment.center,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const KadeMark(size: 88),
+            const SizedBox(height: 18),
+            const Text('Kadé', style: TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: 0.5)),
+            const SizedBox(height: 4),
+            Text('POS and ERP for your business', style: TextStyle(color: Colors.white.withValues(alpha: 0.7))),
+            const SizedBox(height: 28),
+            if (error == null)
+              const SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: brandSecondary))
+            else
+              Padding(padding: const EdgeInsets.all(24), child: Text('Could not open your data: $error', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white))),
+          ]),
+        ),
+      );
 }
 
 class KadePosApp extends StatelessWidget {
@@ -28,38 +88,7 @@ class KadePosApp extends StatelessWidget {
     return MaterialApp(
       title: 'Kadé POS',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: brandPrimary,
-          primary: brandPrimary,
-          onPrimary: Colors.white,
-          secondary: brandSecondary,
-          onSecondary: Colors.white,
-          secondaryContainer: brandSecondary.withValues(alpha: 0.18),
-          onSecondaryContainer: brandText,
-          tertiary: brandAccent,
-          surface: Colors.white,
-          onSurface: brandText,
-        ),
-        scaffoldBackgroundColor: brandBackground,
-        appBarTheme: const AppBarTheme(backgroundColor: brandPrimary, foregroundColor: Colors.white, surfaceTintColor: Colors.transparent),
-        navigationBarTheme: NavigationBarThemeData(
-          backgroundColor: Colors.white,
-          indicatorColor: brandSecondary.withValues(alpha: 0.2),
-          surfaceTintColor: Colors.transparent,
-        ),
-        cardTheme: const CardThemeData(color: Colors.white, surfaceTintColor: Colors.transparent),
-        floatingActionButtonTheme: const FloatingActionButtonThemeData(backgroundColor: brandSecondary, foregroundColor: Colors.white),
-        tabBarTheme: const TabBarThemeData(labelColor: Colors.white, unselectedLabelColor: Colors.white70, indicatorColor: brandSecondary),
-        inputDecorationTheme: const InputDecorationTheme(
-          border: OutlineInputBorder(),
-          isDense: true,
-          filled: true,
-          fillColor: Colors.white,
-          focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: brandSecondary, width: 2)),
-        ),
-        visualDensity: VisualDensity.standard,
-      ),
+      theme: kadeTheme(),
       home: const Root(),
     );
   }
@@ -70,7 +99,7 @@ class Root extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    if (!app.loaded) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (!app.loaded) return const SplashScreen();
     if (app.addingBusiness || app.config == null) return const SetupScreen();
     if (app.staff == null) return const LoginScreen();
     return const HomeShell();

@@ -84,12 +84,16 @@ class HomeScreen extends StatelessWidget {
           );
         }(),
         builder: (context, snap) {
-          final d = snap.data;
+          // Keep the last numbers on screen while new ones load, so Home never blinks empty.
+          final d = _keepLast(app.business?.id, snap.data);
           return CustomScrollView(slivers: [
             SliverToBoxAdapter(
               child: Container(
-                color: brandPrimary,
-                padding: EdgeInsets.fromLTRB(16, MediaQuery.paddingOf(context).top + 14, 8, 20),
+                decoration: const BoxDecoration(
+                  gradient: brandGradient,
+                  borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+                ),
+                padding: EdgeInsets.fromLTRB(16, MediaQuery.paddingOf(context).top + 14, 8, 24),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
                     BrandAvatar(logo: app.logo, type: cfg.type, size: 48),
@@ -109,61 +113,74 @@ class HomeScreen extends StatelessWidget {
                     ),
                   ]),
                   if (cfg.role == BusinessRole.both) const Padding(padding: EdgeInsets.only(top: 14), child: PortalSwitch(onDark: true)),
-                  const SizedBox(height: 18),
-                  Text("Today's sales", style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 13)),
+                  const SizedBox(height: 20),
+                  Text("Today's sales", style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 13.5, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 2),
                   Text(d == null ? '…' : app.money(d.$1.income + d.$1.vat),
-                      style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.bold)),
+                      style: const TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w800)),
                   if (d != null && app.isManager)
                     Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text('Money in today ${app.money(d.$1.inTotal)} · out ${app.money(d.$1.outTotal)}',
-                          style: const TextStyle(color: brandSecondary, fontSize: 13, fontWeight: FontWeight.w600)),
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Wrap(spacing: 8, runSpacing: 6, children: [
+                        _Pill(Icons.south_west, 'In ${app.money(d.$1.inTotal)}', brandSecondary),
+                        _Pill(Icons.north_east, 'Out ${app.money(d.$1.outTotal)}', const Color(0xFFFCA5A5)),
+                      ]),
                     ),
                 ]),
               ),
             ),
             if (d != null && app.isManager && supplier)
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(8, 10, 8, 0),
+                padding: const EdgeInsets.fromLTRB(10, 14, 10, 0),
                 sliver: SliverGrid.count(
                   crossAxisCount: 2,
-                  childAspectRatio: 2.3,
+                  childAspectRatio: 1.75,
                   children: [
-                    _Stat('Orders to deliver', '${d.$4.orders.length} · ${app.money(d.$4.orders.fold(0, (s, o) => s + o.totalCents))}', Icons.assignment, brandAccent,
+                    _Stat(dark: true, 'Orders to deliver', '${d.$4.orders.length} · ${app.money(d.$4.orders.fold(0, (s, o) => s + o.totalCents))}', Icons.assignment, brandAccent,
                         () => open(const InvoicesScreen(initialKind: InvoiceKind.salesOrder))),
-                    _Stat('Shops owe you', app.money(d.$2.toCollect), Icons.call_received, const Color(0xFFEA580C), () => open(const InvoicesScreen())),
-                    _Stat('Profit this month', app.money(d.$2.netProfit), Icons.trending_up,
+                    _Stat(dark: false, 'Shops owe you', app.money(d.$2.toCollect), Icons.call_received, const Color(0xFFEA580C), () => open(const InvoicesScreen())),
+                    _Stat(dark: false, 'Profit this month', app.money(d.$2.netProfit), Icons.trending_up,
                         d.$2.netProfit >= 0 ? const Color(0xFF16A34A) : Colors.red.shade700, () => open(const AccountsScreen())),
-                    _Stat('Made this month', '${d.$4.made.length} runs · ${app.money(d.$4.made.fold(0, (s, r) => s + r.materialCostCents + r.extraCostCents))}',
+                    _Stat(dark: true, 'Made this month', '${d.$4.made.length} runs · ${app.money(d.$4.made.fold(0, (s, r) => s + r.materialCostCents + r.extraCostCents))}',
                         Icons.precision_manufacturing, const Color(0xFF9333EA), f.production ? () => open(const ProductionScreen()) : null),
                   ],
                 ),
               ),
             if (d != null && app.isManager && !supplier)
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(8, 10, 8, 0),
+                padding: const EdgeInsets.fromLTRB(10, 14, 10, 0),
                 sliver: SliverGrid.count(
                   crossAxisCount: 2,
-                  childAspectRatio: 2.3,
+                  childAspectRatio: 1.75,
                   children: [
-                    _Stat('Profit this month', app.money(d.$2.netProfit), Icons.trending_up,
+                    _Stat(dark: true, 'Profit this month', app.money(d.$2.netProfit), Icons.trending_up,
                         d.$2.netProfit >= 0 ? const Color(0xFF16A34A) : Colors.red.shade700, () => open(const AccountsScreen())),
-                    _Stat('Sales this month', app.money(d.$2.income + d.$2.vat), Icons.calendar_month, brandAccent, () => open(const AccountsScreen())),
-                    _Stat('Customers owe you', app.money(d.$2.toCollect), Icons.call_received, const Color(0xFFEA580C),
+                    _Stat(dark: false, 'Sales this month', app.money(d.$2.income + d.$2.vat), Icons.calendar_month, brandAccent, () => open(const AccountsScreen())),
+                    _Stat(dark: false, 'Customers owe you', app.money(d.$2.toCollect), Icons.call_received, const Color(0xFFEA580C),
                         f.invoices ? () => open(const InvoicesScreen()) : (f.credit ? () => open(const CustomersScreen()) : null)),
-                    _Stat('You owe suppliers', app.money(d.$2.toPay), Icons.call_made, Colors.red.shade700,
+                    _Stat(dark: true, 'You owe suppliers', app.money(d.$2.toPay), Icons.call_made, Colors.red.shade700,
                         f.suppliers ? () => open(const PurchasesScreen()) : null),
                   ],
+                ),
+              ),
+            if (d != null && app.isManager)
+              SliverToBoxAdapter(
+                child: Panel(
+                  gradient: navyCardGradient,
+                  margin: const EdgeInsets.fromLTRB(14, 10, 14, 4),
+                  padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
+                  onTap: () => open(const AccountsScreen()),
+                  child: SalesArea(d.$4.days, money: app.money),
                 ),
               ),
             if (d != null && f.stock && d.$3.lowStock > 0 && app.isManager)
               SliverToBoxAdapter(
                 child: Card(
-                  margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
-                  color: Colors.orange.shade50,
+                  margin: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+                  color: const Color(0xFFFFF7E8),
+                  elevation: 0,
                   child: ListTile(
-                    leading: const Icon(Icons.warning_amber, color: Colors.orange),
+                    leading: const CircleAvatar(backgroundColor: Color(0xFFFFE3B0), child: Icon(Icons.inventory_2, color: Color(0xFFB45309))),
                     title: Text('${d.$3.lowStock} ${d.$3.lowStock == 1 ? 'item is' : 'items are'} running low'),
                     subtitle: const Text('Tap to see what to buy'),
                     trailing: const Icon(Icons.chevron_right),
@@ -174,22 +191,19 @@ class HomeScreen extends StatelessWidget {
             if (d != null && app.isOwner && !cfg.hideGuide) SliverToBoxAdapter(child: _Guide(counts: d.$3, onSell: onSell)),
             const SliverToBoxAdapter(
               child: Padding(
-                padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
-                child: Text('What would you like to do?', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: brandText)),
+                padding: EdgeInsets.fromLTRB(18, 18, 16, 6),
+                child: Text('What would you like to do?', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: brandText)),
               ),
             ),
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+              padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
               sliver: SliverGrid.count(
                 crossAxisCount: 3,
-                childAspectRatio: 1.05,
+                childAspectRatio: 1.0,
                 children: [for (final a in actions) _ActionTile(a)],
               ),
             ),
             if (d != null && app.isManager) ...[
-              SliverToBoxAdapter(
-                child: ChartCard('Sales, last 14 days', DailyBars(d.$4.days, money: app.money), onMore: () => open(const AccountsScreen())),
-              ),
               if (supplier)
                 SliverToBoxAdapter(
                   child: ChartCard(
@@ -228,51 +242,90 @@ class _ActionTile extends StatelessWidget {
   final _Action a;
   const _ActionTile(this.a);
   @override
-  Widget build(BuildContext context) => Card(
-        margin: const EdgeInsets.all(4),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: a.onTap,
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-            CircleAvatar(radius: 22, backgroundColor: a.color.withValues(alpha: 0.12), child: Icon(a.icon, color: a.color)),
-            const SizedBox(height: 8),
-            Text(a.label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-          ]),
-        ),
+  Widget build(BuildContext context) => Panel(
+        margin: const EdgeInsets.all(5),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+        radius: 18,
+        onTap: a.onTap,
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [a.color.withValues(alpha: 0.2), a.color.withValues(alpha: 0.08)]),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Icon(a.icon, color: a.color, size: 24),
+          ),
+          const SizedBox(height: 8),
+          Text(a.label, textAlign: TextAlign.center, maxLines: 2, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: brandText)),
+        ]),
       );
 }
 
+/// A small rounded label on the dark header.
+class _Pill extends StatelessWidget {
+  final IconData icon;
+  final String text;
+  final Color color;
+  const _Pill(this.icon, this.text, this.color);
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(20)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, size: 14, color: color),
+          const SizedBox(width: 5),
+          Text(text, style: TextStyle(color: color, fontSize: 12.5, fontWeight: FontWeight.w700)),
+        ]),
+      );
+}
+
+/// A number tile in navy or teal, as on the dashboard: label on top, big value below.
 class _Stat extends StatelessWidget {
   final String label, value;
   final IconData icon;
   final Color color;
   final VoidCallback? onTap;
-  const _Stat(this.label, this.value, this.icon, this.color, this.onTap);
+  final bool dark;
+  const _Stat(this.label, this.value, this.icon, this.color, this.onTap, {this.dark = true});
   @override
-  Widget build(BuildContext context) => Card(
-        margin: const EdgeInsets.all(4),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Row(children: [
-              Icon(icon, color: color, size: 22),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Colors.black54)),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(value, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: brandText)),
-                  ),
-                ]),
-              ),
-            ]),
+  Widget build(BuildContext context) => Panel(
+        gradient: dark ? navyCardGradient : tealCardGradient,
+        margin: const EdgeInsets.all(5),
+        padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+        radius: 18,
+        onTap: onTap,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          Row(children: [
+            Expanded(
+              child: Text(label, maxLines: 2, style: TextStyle(fontSize: 12.5, letterSpacing: 0.2, fontWeight: FontWeight.w700, color: Colors.white.withValues(alpha: 0.75))),
+            ),
+            Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(10)),
+              child: Icon(icon, size: 16, color: color == Colors.red.shade700 ? const Color(0xFFFCA5A5) : Colors.white),
+            ),
+          ]),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Colors.white)),
           ),
-        ),
+        ]),
       );
+}
+
+final _lastDashboard = <String?, Object?>{};
+
+/// Returns [fresh] once it has loaded (and remembers it), otherwise the last value for this business.
+T? _keepLast<T>(String? business, T? fresh) {
+  if (fresh != null) {
+    _lastDashboard[business] = fresh;
+    return fresh;
+  }
+  final old = _lastDashboard[business];
+  return old is T ? old : null;
 }
 
 /// Five steps that get a new owner from "just installed" to "running the business".
