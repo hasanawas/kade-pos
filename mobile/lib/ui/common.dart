@@ -12,6 +12,40 @@ const brandBackground = Color(0xFFF5F7FA);
 const brandText = Color(0xFF172033);
 const brandAccent = Color(0xFF3B82F6); // blue
 
+// Gradients for the dashboard look: deep navy into ocean teal.
+const brandDeep = Color(0xFF0F2438);
+const brandOcean = Color(0xFF1B5E70);
+const brandGradient = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [brandDeep, brandPrimary, brandOcean]);
+const navyCardGradient = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF1A3A5A), brandPrimary]);
+const tealCardGradient = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF1E7D86), Color(0xFF2A9D9B)]);
+
+/// The soft shadow under white cards.
+final softShadow = [BoxShadow(color: brandPrimary.withValues(alpha: 0.08), blurRadius: 18, offset: const Offset(0, 6))];
+
+/// A rounded panel: white with a soft shadow, or filled with a gradient.
+class Panel extends StatelessWidget {
+  final Widget child;
+  final Gradient? gradient;
+  final EdgeInsetsGeometry padding, margin;
+  final VoidCallback? onTap;
+  final double radius;
+  const Panel({super.key, required this.child, this.gradient, this.padding = const EdgeInsets.all(16), this.margin = EdgeInsets.zero, this.onTap, this.radius = 20});
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: margin,
+        decoration: BoxDecoration(
+          color: gradient == null ? Colors.white : null,
+          gradient: gradient,
+          borderRadius: BorderRadius.circular(radius),
+          boxShadow: gradient == null ? softShadow : [BoxShadow(color: brandPrimary.withValues(alpha: 0.22), blurRadius: 16, offset: const Offset(0, 6))],
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(borderRadius: BorderRadius.circular(radius), onTap: onTap, child: Padding(padding: padding, child: child)),
+        ),
+      );
+}
+
 void toast(BuildContext context, String msg, {bool error = false}) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()

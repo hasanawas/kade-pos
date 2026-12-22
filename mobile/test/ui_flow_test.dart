@@ -38,6 +38,14 @@ Future<void> settle(WidgetTester t, [int rounds = 12]) async {
   }
 }
 
+/// Scrolls the page until [f] is really on screen, then taps it.
+Future<void> tapVisible(WidgetTester t, Finder f) async {
+  await t.scrollUntilVisible(f, 300, scrollable: find.byType(Scrollable).first);
+  await t.ensureVisible(f);
+  await settle(t);
+  await t.tap(f);
+}
+
 Future<void> snap(String name) async {
   if (!shots) return;
   await expectLater(find.byType(KadePosApp), matchesGoldenFile('screenshots/$name.png'));
@@ -165,16 +173,14 @@ void main() {
 
   testWidgets('first run: business details, invoice, payment, second business', (t) async {
     final app = await boot(t, null);
-    expect(find.text('Welcome to Kadé POS / ERP'), findsOneWidget);
+    expect(find.text('Welcome to Kadé'), findsOneWidget);
     await snap('10-setup');
     await t.enterText(find.widgetWithText(TextField, 'Business name *'), 'Perera Hardware');
     await t.enterText(find.widgetWithText(TextField, 'Owner name'), 'Nimal Perera');
     await t.enterText(find.widgetWithText(TextField, 'Phone'), '077 123 4567');
-    await t.scrollUntilVisible(find.text('Other shop'), 300, scrollable: find.byType(Scrollable).first);
-    await t.tap(find.text('Other shop'));
+    await tapVisible(t, find.text('Other shop'));
     await t.pump();
-    await t.scrollUntilVisible(find.text('Start'), 300, scrollable: find.byType(Scrollable).first);
-    await t.tap(find.text('Start'));
+    await tapVisible(t, find.text('Start'));
     await settle(t, 20);
     expect(app.config!.shopName, 'Perera Hardware');
     expect(app.staff, isNotNull, reason: 'no PIN: opens straight in');
@@ -266,13 +272,10 @@ void main() {
     await t.tap(find.text('Add a business'));
     await settle(t);
     await t.enterText(find.widgetWithText(TextField, 'Business name *'), 'Nimal Salon');
-    await t.scrollUntilVisible(find.text('Salon, repairs or services'), 300, scrollable: find.byType(Scrollable).first);
-    await t.tap(find.text('Salon, repairs or services'));
+    await tapVisible(t, find.text('Salon, repairs or services'));
     await t.pump();
     await settle(t, 20);
-    await t.scrollUntilVisible(find.text('Create business'), 300, scrollable: find.byType(Scrollable).first);
-    await settle(t);
-    await t.tap(find.text('Create business'));
+    await tapVisible(t, find.text('Create business'));
     await settle(t, 20);
     expect(app.config!.shopName, 'Nimal Salon');
     expect(app.businesses.length, 2);
@@ -319,7 +322,8 @@ void main() {
 
     await t.tap(find.text('Shops and customers'));
     await settle(t, 20);
-    await t.dragUntilVisible(find.widgetWithText(FilterChip, 'Kandy'), find.text('Owes money'), const Offset(-150, 0));
+    await t.scrollUntilVisible(find.widgetWithText(FilterChip, 'Kandy'), 120,
+        scrollable: find.ancestor(of: find.text('Owes money'), matching: find.byType(Scrollable)).first);
     await settle(t);
     await t.tap(find.widgetWithText(FilterChip, 'Kandy'));
     await settle(t);
@@ -379,10 +383,7 @@ void main() {
     await settle(t);
     expect(find.text('What kind of shop is it?'), findsNothing);
     await t.enterText(find.widgetWithText(TextField, 'Business name *'), 'Lanka Spices');
-    await t.scrollUntilVisible(find.text('Start'), 300, scrollable: find.byType(Scrollable).first);
-    await t.ensureVisible(find.text('Start'));
-    await settle(t);
-    await t.tap(find.text('Start'));
+    await tapVisible(t, find.text('Start'));
     await settle(t, 30);
     expect(app.config!.role, BusinessRole.supplier);
     expect(app.config!.type, BusinessType.manufacturer);

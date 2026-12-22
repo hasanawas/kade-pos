@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../data/models.dart';
 import '../state/app_state.dart';
 import 'common.dart';
+import 'theme.dart';
 
 IconData roleIcon(BusinessRole r) => switch (r) {
       BusinessRole.shop => Icons.storefront,
@@ -108,24 +109,17 @@ class _SetupScreenState extends State<SetupScreen> {
               leading: IconButton(icon: const Icon(Icons.close), onPressed: busy ? null : () => app.startAddingBusiness(false)),
             )
           : null,
-      body: SafeArea(
-        child: Center(
+      body: ListView(padding: EdgeInsets.zero, children: [
+        if (!adding) const _Hero(),
+        Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 560),
-            child: ListView(padding: const EdgeInsets.fromLTRB(20, 16, 20, 32), children: [
-              if (!adding) ...[
-                const SizedBox(height: 12),
-                const Icon(Icons.storefront, size: 52, color: brandPrimary),
-                const SizedBox(height: 8),
-                Text('Welcome to Kadé POS / ERP', textAlign: TextAlign.center, style: text.headlineSmall),
-                const SizedBox(height: 4),
-                const Text('Tell us about your business. No account needed: everything is kept on this phone.', textAlign: TextAlign.center),
-                const SizedBox(height: 16),
-                if (context.read<AppState>().cloudAvailable) ...[
-                  const GoogleRestoreCard(),
-                  const SizedBox(height: 16),
-                ] else
-                  const SizedBox(height: 8),
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(20, adding ? 16 : 20, 20, 32 + MediaQuery.paddingOf(context).bottom),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (!adding && context.read<AppState>().cloudAvailable) ...[
+                const GoogleRestoreCard(),
+                const SizedBox(height: 20),
               ],
               Text('What do you do?', style: text.titleMedium),
               const SizedBox(height: 8),
@@ -160,7 +154,7 @@ class _SetupScreenState extends State<SetupScreen> {
                 const Expanded(child: Text('Add your logo or shop photo. It appears in the app and on every invoice and receipt you send.')),
               ]),
               const SizedBox(height: 14),
-              TextField(controller: name, autofocus: true, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Business name *', prefixIcon: Icon(Icons.storefront))),
+              TextField(controller: name, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Business name *', prefixIcon: Icon(Icons.storefront))),
               const SizedBox(height: 12),
               TextField(controller: owner, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Owner name', prefixIcon: Icon(Icons.person))),
               const SizedBox(height: 12),
@@ -201,12 +195,46 @@ class _SetupScreenState extends State<SetupScreen> {
                 icon: busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.arrow_forward),
                 label: Text(adding ? 'Create business' : 'Start'),
               ),
-            ]),
+              ]),
+            ),
           ),
         ),
-      ),
+      ]),
     );
   }
+}
+
+/// The welcome banner on the first page.
+class _Hero extends StatelessWidget {
+  const _Hero();
+  @override
+  Widget build(BuildContext context) => Container(
+        decoration: const BoxDecoration(gradient: brandGradient, borderRadius: BorderRadius.vertical(bottom: Radius.circular(32))),
+        padding: EdgeInsets.fromLTRB(24, MediaQuery.paddingOf(context).top + 28, 24, 30),
+        child: Column(children: [
+          const KadeMark(size: 72),
+          const SizedBox(height: 16),
+          const Text('Welcome to Kadé', textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 6),
+          Text('Run your shop or your supply business from one app: sales, invoices, stock and accounts.',
+              textAlign: TextAlign.center, style: TextStyle(color: Colors.white.withValues(alpha: 0.78), fontSize: 15, height: 1.35)),
+          const SizedBox(height: 16),
+          Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
+            for (final (icon, label) in const [(Icons.point_of_sale, 'Sell'), (Icons.description, 'Invoices'), (Icons.inventory_2, 'Stock'), (Icons.insights, 'Accounts')])
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(20)),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(icon, size: 15, color: brandSecondary),
+                  const SizedBox(width: 6),
+                  Text(label, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
+                ]),
+              ),
+          ]),
+          const SizedBox(height: 14),
+          Text('No account needed. Your data stays on this phone.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 12.5)),
+        ]),
+      );
 }
 
 
@@ -218,19 +246,42 @@ class _Choice extends StatelessWidget {
   final VoidCallback onTap;
   const _Choice({required this.icon, required this.title, required this.hint, required this.selected, required this.onTap});
   @override
-  Widget build(BuildContext context) => Card(
-        elevation: 0,
-        color: selected ? brandPrimary.withValues(alpha: 0.08) : null,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: selected ? brandPrimary : Colors.grey.shade300, width: selected ? 2 : 1),
+  Widget build(BuildContext context) => AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        margin: const EdgeInsets.only(bottom: 10),
+        decoration: BoxDecoration(
+          color: selected ? const Color(0xFFEFFBF9) : Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: selected ? brandSecondary : const Color(0xFFE1E8EF), width: selected ? 2 : 1),
+          boxShadow: selected ? null : softShadow,
         ),
-        child: ListTile(
-          leading: Icon(icon, color: brandPrimary),
-          title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-          subtitle: Text(hint),
-          trailing: selected ? const Icon(Icons.check_circle, color: brandPrimary) : null,
-          onTap: onTap,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(18),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 14, 12, 14),
+              child: Row(children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(gradient: selected ? tealCardGradient : navyCardGradient, borderRadius: BorderRadius.circular(14)),
+                  child: Icon(icon, color: Colors.white, size: 24),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5, color: brandText)),
+                    const SizedBox(height: 3),
+                    Text(hint, style: const TextStyle(color: Color(0xFF5B6B7E), fontSize: 13, height: 1.3)),
+                  ]),
+                ),
+                const SizedBox(width: 8),
+                Icon(selected ? Icons.check_circle : Icons.circle_outlined, color: selected ? brandSecondary : const Color(0xFFC3CEDA)),
+              ]),
+            ),
+          ),
         ),
       );
 }

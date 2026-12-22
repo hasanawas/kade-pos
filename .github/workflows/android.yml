@@ -52,12 +52,13 @@ jobs:
             echo "keyPassword=$KEY_PW"
           } > android/key.properties
 
-      - run: flutter build apk --release --build-number ${{ github.run_number }} --dart-define=GOOGLE_WEB_CLIENT_ID=${{ vars.GOOGLE_WEB_CLIENT_ID }}
+      # One APK per phone type: about a third of the size of the all-in-one APK, so it downloads and installs faster.
+      - run: flutter build apk --release --split-per-abi --build-number ${{ github.run_number }} --dart-define=GOOGLE_WEB_CLIENT_ID=${{ vars.GOOGLE_WEB_CLIENT_ID }}
       - run: flutter build appbundle --release --build-number ${{ github.run_number }} --dart-define=GOOGLE_WEB_CLIENT_ID=${{ vars.GOOGLE_WEB_CLIENT_ID }}
       - uses: actions/upload-artifact@v4
         with:
           name: kade-pos-apk
-          path: mobile/build/app/outputs/flutter-apk/app-release.apk
+          path: mobile/build/app/outputs/flutter-apk/app-*-release.apk
       - uses: actions/upload-artifact@v4
         with:
           name: kade-pos-play-store-bundle
@@ -70,10 +71,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp build/app/outputs/flutter-apk/app-release.apk kade-pos.apk
+          # kade-pos.apk is for almost every phone made since 2017 (64-bit); kade-pos-older-phones.apk for older 32-bit ones.
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk kade-pos.apk
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk kade-pos-older-phones.apk
           TAG="android-${{ github.run_number }}"
-          gh release create "$TAG" kade-pos.apk \
+          gh release create "$TAG" kade-pos.apk kade-pos-older-phones.apk \
             --repo "${{ github.repository }}" \
             --title "Kadé POS for Android (build ${{ github.run_number }})" \
-            --notes "Download kade-pos.apk on your Android phone and open it to install. Allow 'install unknown apps' if asked." \
+            --notes "Download kade-pos.apk on your Android phone and open it to install. Allow 'install unknown apps' if asked. If it says the app isn't compatible, use kade-pos-older-phones.apk." \
             --latest

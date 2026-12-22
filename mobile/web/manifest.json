@@ -3,7 +3,7 @@
     "short_name": "Kadé POS",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#F5F7FA",
+    "background_color": "#15304B",
     "theme_color": "#15304B",
     "description": "Point of sale and invoices for small businesses. Data stays on your device.",
     "orientation": "portrait-primary",

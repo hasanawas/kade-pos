@@ -44,8 +44,25 @@
 
   <title>Kadé POS</title>
   <link rel="manifest" href="manifest.json">
+  <style>
+    html, body { margin: 0; height: 100%; background: linear-gradient(135deg, #0F2438, #15304B 55%, #1B5E70); }
+    #kade-loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      font-family: system-ui, -apple-system, Roboto, sans-serif; color: #fff; }
+    #kade-loading .mark { width: 88px; height: 88px; border-radius: 25px; background: linear-gradient(135deg, #2DD4BF, #0D9488);
+      display: flex; align-items: center; justify-content: center; font-size: 50px; font-weight: 800; box-shadow: 0 8px 26px rgba(0,0,0,.3); }
+    #kade-loading .name { font-size: 30px; font-weight: 800; margin-top: 18px; }
+    #kade-loading .sub { opacity: .7; margin-top: 4px; }
+    #kade-loading .spin { width: 22px; height: 22px; margin-top: 28px; border: 3px solid rgba(20,184,166,.25); border-top-color: #14B8A6;
+      border-radius: 50%; animation: kspin 0.9s linear infinite; }
+    @keyframes kspin { to { transform: rotate(360deg); } }
+  </style>
 </head>
 <body>
+  <!-- Shown while the app downloads; removed when the app draws its first frame. -->
+  <div id="kade-loading"><div class="mark">K</div><div class="name">Kadé</div><div class="sub">POS and ERP for your business</div><div class="spin"></div></div>
+  <script>
+    window.addEventListener('flutter-first-frame', function () { var e = document.getElementById('kade-loading'); if (e) e.remove(); });
+  </script>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader
