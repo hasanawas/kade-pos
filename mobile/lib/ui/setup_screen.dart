@@ -36,7 +36,7 @@ class BrandAvatar extends StatelessWidget {
         height: size,
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: logo == null ? brandSecondary.withValues(alpha: 0.15) : Colors.white,
+          color: logo == null ? const Color(0xFFDDF5F1) : Colors.white,
           borderRadius: BorderRadius.circular(size * 0.22),
           border: Border.all(color: Colors.black12),
         ),

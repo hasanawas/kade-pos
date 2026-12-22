@@ -35,7 +35,7 @@ class SettingsScreen extends StatelessWidget {
           ListTile(leading: const Icon(Icons.tune), title: const Text('Features'), subtitle: Text('${c.type.label}: switch parts of the app on or off'), onTap: () => open(const FeatureSettings())),
           ListTile(leading: const Icon(Icons.badge), title: const Text('Staff and PIN lock'), subtitle: Text(c.pinLock ? 'PIN needed to open the app' : 'App opens without a PIN'), onTap: () => open(const StaffSettings())),
           ListTile(leading: const Icon(Icons.backup), title: const Text('Backup and restore'), subtitle: Text(c.lastBackupAt.isEmpty ? 'No backup yet: save one to Google Drive or iCloud' : 'Last backup ${DateFormat('d MMM, h:mm a').format(DateTime.parse(c.lastBackupAt).toLocal())}'), onTap: () => open(const BackupSettings())),
-          ListTile(leading: const Icon(Icons.history), title: const Text('Audit log'), subtitle: const Text('Voids, returns, stock changes'), onTap: () => open(const AuditScreen())),
+          ListTile(leading: const Icon(Icons.history), title: const Text('History of changes'), subtitle: const Text('Cancelled bills, returns, stock changes'), onTap: () => open(const AuditScreen())),
         ] else
           const ListTile(leading: Icon(Icons.lock), title: Text('Only the owner can change settings')),
         ListTile(leading: const Icon(Icons.info_outline), title: const Text('About Mudalali'), subtitle: const Text(brandCaption), onTap: () => open(const AboutScreen())),

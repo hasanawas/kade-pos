@@ -197,7 +197,11 @@ final digitsOnly = [FilteringTextInputFormatter.digitsOnly];
 class EmptyState extends StatelessWidget {
   final IconData icon;
   final String text;
-  const EmptyState(this.icon, this.text, {super.key});
+
+  /// An optional button, so an empty page always says what to do next.
+  final String? action;
+  final VoidCallback? onAction;
+  const EmptyState(this.icon, this.text, {super.key, this.action, this.onAction});
   @override
   Widget build(BuildContext context) => Center(
         child: Padding(
@@ -205,7 +209,11 @@ class EmptyState extends StatelessWidget {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Icon(icon, size: 48, color: Colors.grey.shade400),
             const SizedBox(height: 12),
-            Text(text, textAlign: TextAlign.center, style: TextStyle(color: Colors.grey.shade600)),
+            Text(text, textAlign: TextAlign.center, style: TextStyle(color: Colors.grey.shade700, fontSize: 16)),
+            if (action != null) ...[
+              const SizedBox(height: 18),
+              FilledButton.icon(style: FilledButton.styleFrom(minimumSize: const Size(200, 52)), onPressed: onAction, icon: const Icon(Icons.add), label: Text(action!)),
+            ],
           ]),
         ),
       );

@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kade_pos/data/businesses.dart';
 import 'package:kade_pos/data/models.dart';
 import 'package:kade_pos/main.dart';
+import 'package:kade_pos/ui/item_picker.dart';
 import 'package:kade_pos/ui/brand.dart';
 import 'package:kade_pos/ui/invoice_pdf.dart';
 import 'package:kade_pos/ui/invoices_screen.dart';
@@ -44,7 +45,7 @@ Future<void> settle(WidgetTester t, [int rounds = 12]) async {
 Future<void> tapVisible(WidgetTester t, Finder f) async {
   await t.scrollUntilVisible(f, 300, scrollable: find.byType(Scrollable).first);
   await t.ensureVisible(f);
-  await settle(t);
+  await settle(t, 24);
   await t.tap(f);
 }
 
@@ -86,6 +87,16 @@ Future<void> enterPin(WidgetTester t, String pin) async {
 
 void main() {
   setUpAll(loadFonts);
+
+  // There is no camera in tests: the scan page opens and codes are typed.
+  setUp(() {
+    final m = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    const base = 'dev.steenbakker.mobile_scanner/scanner';
+    m.setMockMethodCallHandler(const MethodChannel('$base/method'), (c) async => switch (c.method) { 'state' => 2, 'request' => false, _ => null });
+    for (final e in ['event', 'deviceOrientation']) {
+      m.setMockMethodCallHandler(MethodChannel('$base/$e'), (_) async => null);
+    }
+  });
 
   testWidgets('restaurant: table order, kitchen, pay, receipt', (t) async {
     final app = await boot(t, BusinessType.restaurant, pin: true);
@@ -157,16 +168,20 @@ void main() {
     await t.tap(find.text('New sale'));
     await settle(t);
 
-    await t.tap(find.text('Accounts').last);
+    expect(find.widgetWithText(NavigationDestination, 'Accounts'), findsNothing, reason: 'Scan has its place');
+    await t.tap(find.text('More'));
+    await settle(t);
+    await snap('34-more');
+    await t.tap(find.text('Accounts and reports'));
     await settle(t, 20);
     expect(find.text('Money in and out'), findsOneWidget);
     await snap('08-accounts');
     await t.tap(find.text('Owed'));
     await settle(t, 20);
     await snap('08a-owed');
-    await t.tap(find.text('More'));
+    await t.pageBack();
     await settle(t);
-    await t.tap(find.text('Settings'));
+    await tapVisible(t, find.text('Settings'));
     await settle(t);
     await t.tap(find.text('Features'));
     await settle(t);
@@ -202,18 +217,21 @@ void main() {
     await snap('11a-new-doc');
     await t.tap(find.widgetWithText(ListTile, 'Invoice'));
     await settle(t);
-    await t.enterText(find.widgetWithText(TextField, 'Customer or company name *'), 'Green Leaf Hotel');
-    await t.enterText(find.widgetWithText(TextField, 'Address'), 'No. 12, Main Street, Kandy');
-    await t.tap(find.text('Type a line'));
+    await t.enterText(find.widgetWithText(TextField, 'Customer or shop name *'), 'Green Leaf Hotel');
+    await t.tap(find.text('Type something else'));
     await settle(t);
-    await t.enterText(find.widgetWithText(TextField, 'Description'), 'Plumbing work, 2 bathrooms');
+    await t.enterText(find.widgetWithText(TextField, 'What is it?'), 'Plumbing work, 2 bathrooms');
     await t.enterText(find.widgetWithText(TextField, 'Quantity'), '2');
-    await t.enterText(find.widgetWithText(TextField, 'Unit price'), '7500');
+    await t.enterText(find.widgetWithText(TextField, 'Price each'), '7500');
     await t.tap(find.widgetWithText(FilledButton, 'OK'));
     await settle(t);
+    await snap('11-invoice-edit');
+    await tapVisible(t, find.text('More options'));
+    await settle(t);
+    await t.enterText(find.widgetWithText(TextField, 'Address'), 'No. 12, Main Street, Kandy');
     await t.enterText(find.widgetWithText(TextField, 'VAT / tax %'), '18');
     await settle(t);
-    await snap('11-invoice-edit');
+    await snap('11b-invoice-more');
     await t.tap(find.textContaining('Save  ·'));
     await settle(t, 20);
     expect(find.text('INV-0001'), findsOneWidget);
@@ -263,7 +281,7 @@ void main() {
     // Invoice settings.
     await t.tap(find.text('More'));
     await settle(t);
-    await t.tap(find.text('Settings'));
+    await tapVisible(t, find.text('Settings'));
     await settle(t);
     await t.tap(find.text('Invoices and documents'));
     await settle(t);
@@ -274,6 +292,8 @@ void main() {
     await settle(t);
 
     // Add a second business and switch between them.
+    await t.tap(find.widgetWithText(NavigationDestination, 'Home'));
+    await settle(t);
     await t.tap(find.byTooltip('Switch business'));
     await settle(t);
     await t.tap(find.text('Add a business'));
@@ -296,7 +316,7 @@ void main() {
 
   testWidgets('supplier: dashboard, production, shops, order to invoice', (t) async {
     final app = await boot(t, BusinessType.manufacturer);
-    expect(find.text('Orders to deliver'), findsOneWidget);
+    expect(find.text('2 orders to deliver'), findsOneWidget);
     expect(find.text('Sell'), findsNothing, reason: 'no shop counter unless switched on');
     await snap('20-supplier-home');
     await t.scrollUntilVisible(find.text('Money owed by shops, by age'), 300, scrollable: find.byType(Scrollable).first);
@@ -356,7 +376,7 @@ void main() {
     expect(find.byType(SegmentedButton<Portal>), findsOneWidget);
     expect(find.widgetWithText(NavigationDestination, 'Orders'), findsOneWidget);
     expect(find.widgetWithText(NavigationDestination, 'Sell'), findsNothing);
-    expect(find.text('Orders to deliver'), findsOneWidget);
+    expect(find.text('2 orders to deliver'), findsOneWidget);
     await snap('26-both-supplier');
 
     await t.tap(find.text('My shop'));
@@ -364,8 +384,10 @@ void main() {
     expect(app.portal, Portal.shop);
     expect(find.widgetWithText(NavigationDestination, 'Sell'), findsOneWidget);
     expect(find.widgetWithText(NavigationDestination, 'Orders'), findsNothing);
-    expect(find.text('Orders to deliver'), findsNothing);
+    expect(find.text('2 orders to deliver'), findsNothing);
     await snap('27-both-shop');
+    await tapVisible(t, find.text('Show more'));
+    await settle(t);
     await t.scrollUntilVisible(find.text("Supplier's Mudalali bill"), 200, scrollable: find.byType(Scrollable).first);
     expect(find.text("Supplier's Mudalali bill"), findsOneWidget);
 
@@ -375,7 +397,7 @@ void main() {
     await settle(t, 20);
     expect(app.portal, Portal.supplier);
     expect(find.text('Production and recipes'), findsOneWidget, reason: 'switching keeps you on More');
-    expect(find.text('Orders to deliver'), findsNothing);
+    expect(find.text('2 orders to deliver'), findsNothing);
     await t.tap(find.text('My shop'));
     await settle(t, 20);
     expect(app.portal, Portal.shop);
@@ -384,6 +406,8 @@ void main() {
 
   testWidgets('shop: every bill type, full customer form, WhatsApp reminder', (t) async {
     final app = await boot(t, BusinessType.grocery);
+    await tapVisible(t, find.text('Show more'));
+    await settle(t);
     await tapVisible(t, find.text('All bill types'));
     await settle(t);
     for (final k in ['Invoice', 'Cash receipt', 'Quotation', 'Proforma invoice', 'Delivery note', 'Credit note']) {
@@ -413,6 +437,107 @@ void main() {
     final c = (await t.runAsync(() => app.repo.customers()))!.firstWhere((x) => x.name == 'Hotel Blue Lagoon');
     expect(c.taxNo, 'PV 4455');
     expect(c.payDays, 45);
+  });
+
+  /// Types a barcode on the scan page, as there is no camera in tests.
+  Future<void> typeCode(WidgetTester t, String code) async {
+    await t.tap(find.text('Type number'));
+    await settle(t);
+    await t.enterText(find.byType(TextField).last, code);
+    await t.tap(find.widgetWithText(FilledButton, 'OK'));
+    await settle(t, 20);
+  }
+
+  testWidgets('scan: new item, add stock, sell, order', (t) async {
+    final app = await boot(t, BusinessType.grocery, role: BusinessRole.both);
+    await t.tap(find.text('My shop'));
+    await settle(t, 20);
+
+    // A barcode the shop does not know yet: add the item with the barcode filled in.
+    await t.tap(find.widgetWithText(NavigationDestination, 'Scan'));
+    await settle(t);
+    await snap('35-scan');
+    await typeCode(t, '479000000001');
+    expect(find.text('This item is new'), findsOneWidget);
+    await t.tap(find.text('Add item'));
+    await settle(t, 20);
+    expect(find.widgetWithText(TextField, '479000000001'), findsOneWidget);
+    await t.enterText(find.widgetWithText(TextField, 'Name *'), 'Ginger beer 400ml');
+    await t.enterText(find.widgetWithText(TextField, 'Selling price *'), '180');
+    await t.enterText(find.widgetWithText(TextField, 'Price for shops (wholesale)'), '150');
+    await t.enterText(find.widgetWithText(TextField, 'How many do you have now?'), '10');
+    await settle(t);
+    await snap('36-item-form');
+    await tapVisible(t, find.text('Save'));
+    await settle(t, 20);
+    expect(find.text('Rs 180.00  ·  10 left'), findsOneWidget);
+    await snap('37-scan-choices');
+
+    // More of it came in, then straight back to the camera.
+    await t.tap(find.text('Add stock'));
+    await settle(t);
+    await t.enterText(find.byType(TextField).last, '24');
+    await t.tap(find.widgetWithText(FilledButton, 'OK'));
+    await settle(t, 20);
+    final p = (await t.runAsync(() => app.repo.productByBarcode('479000000001')))!;
+    expect((await t.runAsync(() => app.repo.stockLevels()))![p.id], 34);
+    await typeCode(t, '479000000001');
+    await t.tap(find.text('Sell it'));
+    await settle(t, 20);
+    expect(app.cart.lines.single.name, 'Ginger beer 400ml');
+
+    // On the Sell tab the camera stays open and each scan goes on the bill.
+    await t.tap(find.widgetWithText(NavigationDestination, 'Scan'));
+    await settle(t);
+    await typeCode(t, '479000000001');
+    await typeCode(t, '479000000001');
+    await snap('38-scan-to-bill');
+    await t.tap(find.text('Done'));
+    await settle(t, 20);
+    expect(app.cart.lines.single.qty, 3);
+
+    // As a supplier, a scan can start an order at the shop price.
+    app.setCart(Cart());
+    await settle(t);
+    await snap('39-sell-empty');
+    await t.tap(find.widgetWithText(NavigationDestination, 'More'));
+    await settle(t);
+    await t.tap(find.text('Supplier'));
+    await settle(t, 20);
+    await t.tap(find.widgetWithText(NavigationDestination, 'Scan'));
+    await settle(t);
+    await typeCode(t, '479000000001');
+    await t.tap(find.text('New order'));
+    await settle(t, 20);
+    expect(find.text('150.00 each'), findsOneWidget);
+    await t.tap(find.byTooltip('More'));
+    await settle(t);
+    expect(find.text('Save  ·  Rs 300.00'), findsOneWidget);
+    await t.tap(find.text('Scan').last);
+    await settle(t);
+    await typeCode(t, '479000000001');
+    await t.tap(find.text('Done'));
+    await settle(t);
+    expect(find.text('Save  ·  Rs 450.00'), findsOneWidget);
+    await t.tap(find.text('Choose items'));
+    await settle(t, 20);
+    await t.tap(find.byType(ListTile).at(0));
+    await settle(t);
+    await t.tap(find.byType(ListTile).at(1));
+    await settle(t);
+    await snap('41-choose-items');
+    await t.tap(find.textContaining('Done: 2 items'));
+    await settle(t);
+    await snap('40-order-edit');
+    expect(find.byType(QtyStepper, skipOffstage: false), findsNWidgets(3));
+  });
+
+  testWidgets('items: list and the way to add one', (t) async {
+    await boot(t, BusinessType.manufacturer);
+    await tapVisible(t, find.text('Items'));
+    await settle(t, 20);
+    expect(find.textContaining('left'), findsWidgets);
+    await snap('42-items');
   });
 
   testWidgets('shop: stock alerts warn ahead and can be customized', (t) async {

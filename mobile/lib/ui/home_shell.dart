@@ -5,6 +5,8 @@ import '../data/models.dart';
 import '../state/app_state.dart';
 import 'portal_switch.dart';
 import 'bills_screen.dart';
+import 'common.dart';
+import 'scan_actions.dart';
 import 'businesses_screen.dart';
 import 'expenses_screen.dart';
 import 'invoices_screen.dart';
@@ -32,6 +34,9 @@ class _HomeShellState extends State<HomeShell> {
   Portal? _portal;
   String _label = 'Home';
   final _opened = <String>{};
+
+  /// Scan sits in the middle, after the first two tabs. It opens the camera and is never the current tab.
+  static const _scanAt = 2;
   late final AppLifecycleListener _life;
 
   @override
@@ -47,6 +52,15 @@ class _HomeShellState extends State<HomeShell> {
     super.dispose();
   }
 
+  /// On the Sell tab every scan goes on the bill. Anywhere else, scan an item and choose what to do.
+  void scan(AppState app) {
+    if (_label == 'Sell') {
+      scanToBill(context, app);
+    } else {
+      scanAnything(context, app, openSell: () => setState(() => tab = 1));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
@@ -60,7 +74,8 @@ class _HomeShellState extends State<HomeShell> {
       if (portal == Portal.supplier && f.orders && f.invoices)
         ('Orders', Icons.assignment, const InvoicesScreen(key: ValueKey('orders'), initialKind: InvoiceKind.salesOrder, kindLocked: true)),
       if (f.invoices) ('Invoices', Icons.description, const InvoicesScreen(key: ValueKey('invoices'))) else ('Bills', Icons.receipt_long, const BillsScreen()),
-      if (app.isManager) ('Accounts', Icons.insights, const AccountsScreen()),
+      // Scan takes the middle of the bar, so Accounts moves to Home and More.
+      if (app.isManager && !f.barcode) ('Accounts', Icons.insights, const AccountsScreen()),
       ('More', Icons.menu, const MoreScreen()),
     ];
     if (portal != _portal) {
@@ -80,12 +95,36 @@ class _HomeShellState extends State<HomeShell> {
         for (var i = 0; i < pages.length; i++) (i == tab || _opened.contains(pages[i].$1)) ? pages[i].$3 : const SizedBox.shrink(),
       ]),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: tab,
-        onDestinationSelected: (i) => setState(() => tab = i),
-        destinations: [for (final p in pages) NavigationDestination(icon: Icon(p.$2), label: p.$1)],
+        height: 84,
+        selectedIndex: f.barcode && tab >= _scanAt ? tab + 1 : tab,
+        onDestinationSelected: (i) {
+          if (f.barcode && i == _scanAt) {
+            scan(app);
+          } else {
+            setState(() => tab = f.barcode && i > _scanAt ? i - 1 : i);
+          }
+        },
+        destinations: [
+          for (var i = 0; i < pages.length; i++) ...[
+            if (f.barcode && i == _scanAt) const NavigationDestination(icon: _ScanIcon(), label: 'Scan'),
+            NavigationDestination(icon: Icon(pages[i].$2), label: pages[i].$1),
+          ],
+        ],
       ),
     );
   }
+}
+
+/// The big teal Scan button in the middle of the bottom bar.
+class _ScanIcon extends StatelessWidget {
+  const _ScanIcon();
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 52,
+        height: 42,
+        decoration: BoxDecoration(color: brandSecondary, borderRadius: BorderRadius.circular(17), boxShadow: softShadow),
+        child: const Icon(Icons.qr_code_scanner, color: brandPrimary, size: 27),
+      );
 }
 
 class MoreScreen extends StatelessWidget {
@@ -96,6 +135,14 @@ class MoreScreen extends StatelessWidget {
     final f = app.features;
     final shop = app.portal == Portal.shop;
     void open(Widget w) => Navigator.push(context, MaterialPageRoute(builder: (_) => w));
+    Widget head(String t) => Padding(padding: const EdgeInsets.fromLTRB(16, 18, 16, 4), child: Text(t, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)));
+    Widget row(IconData icon, String title, String hint, Widget page) => ListTile(
+          leading: CircleAvatar(backgroundColor: brandSecondary.withValues(alpha: 0.14), child: Icon(icon, color: brandPrimary)),
+          title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: Text(hint),
+          trailing: const Icon(Icons.chevron_right, color: Colors.black38),
+          onTap: () => open(page),
+        );
     return Scaffold(
       appBar: AppBar(title: Text(app.config!.shopName)),
       body: ListView(children: [
@@ -121,20 +168,24 @@ class MoreScreen extends StatelessWidget {
           ),
         if (app.config!.role == BusinessRole.both)
           const Padding(padding: EdgeInsets.fromLTRB(16, 4, 16, 8), child: PortalSwitch()),
-        const Divider(),
-        if (shop && f.retail) ListTile(leading: const Icon(Icons.receipt_long), title: const Text('Bills and returns'), onTap: () => open(const BillsScreen())),
-        if (app.isManager) ListTile(leading: const Icon(Icons.inventory_2), title: Text(shop ? (app.config!.type.name == 'restaurant' ? 'Menu items' : 'Products') : 'Products and raw materials'), onTap: () => open(const ProductsScreen())),
-        if (app.isManager && f.stock) ListTile(leading: const Icon(Icons.warehouse), title: const Text('Stock'), onTap: () => open(const StockScreen())),
-        if (!shop) ListTile(leading: const Icon(Icons.storefront), title: const Text('Shops and customers'), onTap: () => open(const CustomersScreen())),
-        if (shop && f.credit) ListTile(leading: const Icon(Icons.people), title: const Text('Customers and credit book'), onTap: () => open(const CustomersScreen())),
-        if (app.isManager && f.production && !shop)
-          ListTile(leading: const Icon(Icons.precision_manufacturing), title: const Text('Production and recipes'), onTap: () => open(const ProductionScreen())),
-        if (app.isManager && f.expenses) ListTile(leading: const Icon(Icons.account_balance_wallet), title: const Text('Expenses'), onTap: () => open(const ExpensesScreen())),
-        if (app.isManager && f.suppliers) ListTile(leading: const Icon(Icons.shopping_cart_checkout), title: Text(shop ? 'Purchases (stock bought)' : 'Purchases (materials bought)'), onTap: () => open(const PurchasesScreen())),
-        if (app.isManager && f.suppliers) ListTile(leading: const Icon(Icons.local_shipping), title: const Text('Suppliers'), onTap: () => open(const SuppliersScreen())),
-        if (app.isManager) ListTile(leading: const Icon(Icons.insights), title: const Text('Accounts and reports'), onTap: () => open(const AccountsScreen())),
-        if (f.shifts && shop) ListTile(leading: const Icon(Icons.schedule), title: const Text('Shift and cash'), onTap: () => open(const ShiftScreen())),
-        ListTile(leading: const Icon(Icons.settings), title: const Text('Settings'), onTap: () => open(const SettingsScreen())),
+        head('Every day'),
+        if (app.isManager) row(Icons.inventory_2, shop && app.config!.type == BusinessType.restaurant ? 'Menu items' : 'Items', shop ? 'What you sell, with prices' : 'What you sell and what you make it from', const ProductsScreen()),
+        if (app.isManager && f.stock) row(Icons.warehouse, 'Stock', 'How much is left and what to buy', const StockScreen()),
+        if (shop && f.retail) row(Icons.receipt_long, 'Bills and returns', 'Find an old bill or take goods back', const BillsScreen()),
+        if (!shop) row(Icons.storefront, 'Shops and customers', 'Who you sell to and what they owe', const CustomersScreen()),
+        if (shop && f.credit) row(Icons.people, 'Customers and credit book', 'Who owes you money', const CustomersScreen()),
+        if (app.isManager && f.production && !shop) row(Icons.precision_manufacturing, 'Production and recipes', 'What you made and what it used', const ProductionScreen()),
+        if (f.shifts && shop) row(Icons.schedule, 'Shift and cash', 'Open and close the cash drawer', const ShiftScreen()),
+        if (app.isManager) ...[
+          head('Money'),
+          row(Icons.insights, 'Accounts and reports', 'Your profit, and money in and out', const AccountsScreen()),
+          if (f.suppliers) row(Icons.shopping_cart_checkout, shop ? 'Stock you bought' : 'Materials you bought', 'Bills from suppliers and what you still owe', const PurchasesScreen()),
+          if (f.expenses) row(Icons.account_balance_wallet, 'Expenses', 'Rent, electricity, wages', const ExpensesScreen()),
+          if (f.suppliers) row(Icons.local_shipping, 'Suppliers', 'Who you buy from', const SuppliersScreen()),
+        ],
+        head('Set up'),
+        row(Icons.settings, 'Settings', 'Your details, bill design, backup', const SettingsScreen()),
+        const SizedBox(height: 16),
       ]),
     );
   }

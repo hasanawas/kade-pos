@@ -10,6 +10,9 @@ import '../data/currencies.dart';
 import '../data/models.dart';
 import '../data/repo.dart';
 import '../state/app_state.dart';
+import 'item_picker.dart';
+import 'scan_actions.dart';
+import 'scan_screen.dart';
 import 'common.dart';
 import 'invoice_pdf.dart';
 import 'payment_picker.dart';
@@ -569,7 +572,10 @@ class InvoiceEditor extends StatefulWidget {
   final Invoice? copyOf;
   final List<InvoiceLine>? existingLines;
   final Customer? customer;
-  const InvoiceEditor({super.key, required this.kind, this.existing, this.copyOf, this.existingLines, this.customer});
+
+  /// An item already on the first line, for example one just scanned.
+  final Product? startWith;
+  const InvoiceEditor({super.key, required this.kind, this.existing, this.copyOf, this.existingLines, this.customer, this.startWith});
   @override
   State<InvoiceEditor> createState() => _InvoiceEditorState();
 }
@@ -590,12 +596,24 @@ class _InvoiceEditorState extends State<InvoiceEditor> {
   DateTime? due;
   late List<InvoiceLine> lines = [for (final l in widget.existingLines ?? const <InvoiceLine>[]) l.copy()];
   bool saving = false;
+  bool hasSaved = false;
 
   @override
   void initState() {
     super.initState();
     final cfg = context.read<AppState>().config!;
     customerId = src?.customerId;
+    // "Choose a saved customer" shows only when there is someone to choose.
+    if (widget.kind != InvoiceKind.purchaseOrder) {
+      context.read<AppState>().repo.customers().then((all) {
+        if (all.isNotEmpty && mounted) setState(() => hasSaved = true);
+      });
+    }
+    // Orders come from shops, so they start at the shop price. Choosing a customer sets that customer's own.
+    if (src == null && widget.kind == InvoiceKind.salesOrder && cfg.features.wholesale) tier = 'wholesale';
+    if (widget.startWith != null) {
+      lines.add(_lineFor(widget.startWith!, 1));
+    }
     final pre = widget.customer;
     if (pre == null && customerId != null) {
       context.read<AppState>().repo.customers().then((all) {
@@ -682,41 +700,44 @@ class _InvoiceEditorState extends State<InvoiceEditor> {
     }
   }
 
-  Future<void> addProduct(AppState app) async {
-    final products = (await app.repo.products()).where((p) => !p.isMaterial || widget.kind == InvoiceKind.purchaseOrder).toList();
-    if (!mounted) return;
-    final p = await showModalBottomSheet<Product>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (c) {
-        var q = '';
-        return StatefulBuilder(
-          builder: (c, set) {
-            final shown = products.where((p) => q.isEmpty || p.name.toLowerCase().contains(q.toLowerCase()) || p.barcode == q).toList();
-            return DraggableScrollableSheet(
-              expand: false,
-              initialChildSize: 0.8,
-              builder: (_, sc) => Column(children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: TextField(autofocus: true, decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search items'), onChanged: (v) => set(() => q = v)),
-                ),
-                Expanded(
-                  child: ListView(controller: sc, children: [
-                    for (final p in shown) ListTile(title: Text(p.name), trailing: Text(amount(p.priceFor(tier))), onTap: () => Navigator.pop(c, p)),
-                  ]),
-                ),
-              ]),
-            );
-          },
-        );
-      },
+  int _price(Product p) => widget.kind == InvoiceKind.purchaseOrder ? p.costCents : p.priceFor(tier);
+
+  InvoiceLine _lineFor(Product p, double qty) =>
+      InvoiceLine(productId: p.id, description: p.name, unit: p.unit, qty: qty, unitPriceCents: _price(p), costCents: p.costCents);
+
+  /// Adds an item, or more of it when it is already on the list.
+  void _put(Product p, double qty) => setState(() {
+        final same = lines.where((l) => l.productId == p.id && l.discountCents == 0).firstOrNull;
+        same == null ? lines.add(_lineFor(p, qty)) : same.qty = round3(same.qty + qty);
+      });
+
+  Future<void> chooseItems() async {
+    final picked = await Navigator.push<List<(Product, double)>>(
+      context,
+      MaterialPageRoute(builder: (_) => ItemPicker(price: _price, materials: widget.kind == InvoiceKind.purchaseOrder)),
     );
-    if (p == null) return;
-    final line = InvoiceLine(productId: p.id, description: p.name, unit: p.unit, unitPriceCents: widget.kind == InvoiceKind.purchaseOrder ? p.costCents : p.priceFor(tier), costCents: p.costCents);
-    if (await editLine(line, isNew: true)) setState(() => lines.add(line));
+    if (picked == null || !mounted) return;
+    for (final (p, q) in picked) {
+      _put(p, q);
+    }
   }
+
+  Future<void> scanItems(AppState app) => Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ScanScreen(
+            title: 'Scan items',
+            onCode: (c, code) async {
+              final p = await findOrAddItem(c, app, code);
+              if (p == null || !c.mounted) return null;
+              final n = p.soldByWeight ? await askQty(c, p.unit) : 1.0;
+              if (n == null || n <= 0 || !mounted) return null;
+              _put(p, n);
+              return '${p.name}  ·  ${app.money(_price(p))}';
+            },
+          ),
+        ),
+      );
 
   Future<void> addCustom() async {
     final line = InvoiceLine(description: '', unitPriceCents: 0);
@@ -732,18 +753,18 @@ class _InvoiceEditorState extends State<InvoiceEditor> {
     final r = await showDialog<String>(
       context: context,
       builder: (d) => AlertDialog(
-        title: Text(isNew ? 'Add line' : 'Edit line'),
+        title: Text(isNew ? 'Add something else' : 'Change this item'),
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(controller: desc, autofocus: l.description.isEmpty, maxLines: 3, minLines: 1, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(labelText: 'Description')),
+            TextField(controller: desc, autofocus: l.description.isEmpty, maxLines: 3, minLines: 1, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(labelText: 'What is it?', hintText: 'For example delivery')),
             const SizedBox(height: 12),
             Row(children: [
               Expanded(child: TextField(controller: qty, autofocus: l.description.isNotEmpty, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: 'Quantity${l.unit == 'each' ? '' : ' (${l.unit})'}'))),
               const SizedBox(width: 12),
-              Expanded(child: TextField(controller: price, keyboardType: const TextInputType.numberWithOptions(decimal: true), inputFormatters: moneyInput, decoration: const InputDecoration(labelText: 'Unit price'))),
+              Expanded(child: TextField(controller: price, keyboardType: const TextInputType.numberWithOptions(decimal: true), inputFormatters: moneyInput, decoration: const InputDecoration(labelText: 'Price each'))),
             ]),
             const SizedBox(height: 12),
-            TextField(controller: disc, keyboardType: const TextInputType.numberWithOptions(decimal: true), inputFormatters: moneyInput, decoration: const InputDecoration(labelText: 'Line discount (amount)')),
+            TextField(controller: disc, keyboardType: const TextInputType.numberWithOptions(decimal: true), inputFormatters: moneyInput, decoration: const InputDecoration(labelText: 'Discount on this (optional)')),
           ]),
         ),
         actions: [
@@ -760,7 +781,7 @@ class _InvoiceEditorState extends State<InvoiceEditor> {
     if (r != 'ok') return false;
     final q = double.tryParse(qty.text.trim()) ?? 0;
     if (desc.text.trim().isEmpty || q <= 0) {
-      if (mounted) toast(context, 'Enter a description and a quantity', error: true);
+      if (mounted) toast(context, 'Enter what it is and how many', error: true);
       return false;
     }
     setState(() {
@@ -816,70 +837,106 @@ class _InvoiceEditorState extends State<InvoiceEditor> {
         ),
       ),
       body: ListView(padding: const EdgeInsets.all(12), children: [
-        Row(children: [
-          Text(widget.kind.partyLabel, style: Theme.of(context).textTheme.titleMedium),
-          const Spacer(),
-          TextButton.icon(onPressed: () => chooseCustomer(app), icon: const Icon(Icons.person_search), label: const Text('Saved customers')),
-        ]),
-        TextField(controller: name, textCapitalization: TextCapitalization.words, decoration: InputDecoration(labelText: widget.kind == InvoiceKind.purchaseOrder ? 'Supplier name *' : 'Customer or company name *'), onChanged: (_) => customerId = null),
+        _head(widget.kind == InvoiceKind.purchaseOrder ? 'Who are you buying from?' : 'Who is it for?'),
+        if (hasSaved) ...[
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50), backgroundColor: Colors.white),
+            onPressed: () => chooseCustomer(app),
+            icon: const Icon(Icons.person_search),
+            label: const Text('Choose a saved customer'),
+          ),
+          const SizedBox(height: 10),
+        ],
+        TextField(controller: name, textCapitalization: TextCapitalization.words, decoration: InputDecoration(labelText: widget.kind == InvoiceKind.purchaseOrder ? 'Supplier name *' : 'Customer or shop name *', prefixIcon: const Icon(Icons.person)), onChanged: (_) => customerId = null),
         const SizedBox(height: 10),
-        Row(children: [
-          Expanded(child: TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Phone'))),
-          const SizedBox(width: 10),
-          Expanded(child: TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email'))),
-        ]),
-        const SizedBox(height: 10),
-        TextField(controller: address, maxLines: 2, minLines: 1, decoration: const InputDecoration(labelText: 'Address')),
-        const SizedBox(height: 10),
-        Row(children: [
-          Expanded(child: OutlinedButton.icon(onPressed: () => pickDate(false), icon: const Icon(Icons.event), label: Text('Date ${_df.format(issue)}'))),
-          const SizedBox(width: 10),
-          if (widget.kind.dueLabel != null) ...[
-            const SizedBox(width: 0),
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: () => pickDate(true),
-                icon: const Icon(Icons.event_available),
-                label: Text('${widget.kind.dueLabel} ${due == null ? '-' : _df.format(due!)}', overflow: TextOverflow.ellipsis),
-              ),
-            ),
-          ],
-        ]),
-        const SizedBox(height: 20),
-        Row(children: [
-          Text('Items', style: Theme.of(context).textTheme.titleMedium),
-          const Spacer(),
-          TextButton.icon(onPressed: () => addProduct(app), icon: const Icon(Icons.inventory_2), label: const Text('From items')),
-          TextButton.icon(onPressed: addCustom, icon: const Icon(Icons.edit_note), label: const Text('Type a line')),
-        ]),
-        if (lines.isEmpty)
-          const Padding(padding: EdgeInsets.all(16), child: Text('No lines yet. Add items from your list or type any service or charge.', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey))),
+        TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Phone (to send it to them)', prefixIcon: Icon(Icons.phone))),
+        const SizedBox(height: 22),
+        _head(widget.kind == InvoiceKind.salesOrder ? 'What do they want?' : 'What is on it?'),
         for (final l in lines)
           Card(
-            margin: const EdgeInsets.symmetric(vertical: 3),
-            child: ListTile(
+            margin: const EdgeInsets.symmetric(vertical: 4),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(18),
               onTap: () => editLine(l),
-              title: Text(l.description),
-              subtitle: Text('${qtyText(l.qty, l.unit)} × ${amount(l.unitPriceCents)}${l.discountCents > 0 ? '  · -${amount(l.discountCents)}' : ''}'),
-              trailing: Text(amount(l.totalCents), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 6, 6),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Padding(
+                    padding: const EdgeInsets.only(right: 10),
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Expanded(child: Text(l.description, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
+                      const SizedBox(width: 8),
+                      Text(amount(l.totalCents), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                    ]),
+                  ),
+                  Row(children: [
+                    Expanded(child: Text('${amount(l.unitPriceCents)} each${l.discountCents > 0 ? '  · -${amount(l.discountCents)}' : ''}', style: const TextStyle(color: Colors.black54))),
+                    QtyStepper(qty: l.qty, unit: l.unit, onChanged: (n) => setState(() => n <= 0 ? lines.remove(l) : l.qty = round3(n))),
+                  ]),
+                ]),
+              ),
             ),
           ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 6),
         Row(children: [
-          Expanded(child: TextField(controller: discount, keyboardType: const TextInputType.numberWithOptions(decimal: true), inputFormatters: moneyInput, decoration: const InputDecoration(labelText: 'Discount (amount)'), onChanged: (_) => setState(() {}))),
-          const SizedBox(width: 10),
-          Expanded(child: TextField(controller: tax, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'VAT / tax %'), onChanged: (_) => setState(() {}))),
+          if (app.features.barcode) ...[
+            Expanded(child: _big(Icons.qr_code_scanner, 'Scan', () => scanItems(app), filled: true)),
+            const SizedBox(width: 10),
+          ],
+          Expanded(child: _big(Icons.touch_app, 'Choose items', chooseItems, filled: !app.features.barcode)),
         ]),
-        const SizedBox(height: 10),
-        TextField(controller: notes, maxLines: 3, minLines: 1, decoration: const InputDecoration(labelText: 'Notes printed on the document')),
+        Align(
+          alignment: Alignment.center,
+          child: TextButton.icon(onPressed: addCustom, icon: const Icon(Icons.edit_note), label: const Text('Type something else')),
+        ),
+        const SizedBox(height: 8),
+        if (widget.kind.dueLabel != null) ...[
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50), backgroundColor: Colors.white),
+            onPressed: () => pickDate(true),
+            icon: const Icon(Icons.event_available),
+            label: Text('${widget.kind.dueLabel}: ${due == null ? 'choose a date' : _df.format(due!)}'),
+          ),
+          const SizedBox(height: 10),
+        ],
         if (widget.kind == InvoiceKind.receipt) ...[
           const SizedBox(height: 12),
           const Text('Paid by'),
           const SizedBox(height: 6),
           PaymentPicker(value: paidWith),
         ],
-        const SizedBox(height: 16),
+        // Things most bills do not need stay folded away.
         Card(
+          clipBehavior: Clip.antiAlias,
+          child: ExpansionTile(
+            shape: const Border(),
+            title: const Text('More options', style: TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: const Text('Discount, VAT, address, date, notes'),
+            childrenPadding: const EdgeInsets.fromLTRB(12, 6, 12, 14),
+            children: [
+              Row(children: [
+                Expanded(child: TextField(controller: discount, keyboardType: const TextInputType.numberWithOptions(decimal: true), inputFormatters: moneyInput, decoration: const InputDecoration(labelText: 'Discount (amount)'), onChanged: (_) => setState(() {}))),
+                const SizedBox(width: 10),
+                Expanded(child: TextField(controller: tax, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'VAT / tax %'), onChanged: (_) => setState(() {}))),
+              ]),
+              const SizedBox(height: 10),
+              TextField(controller: address, maxLines: 3, minLines: 1, decoration: const InputDecoration(labelText: 'Address')),
+              const SizedBox(height: 10),
+              TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email')),
+              const SizedBox(height: 10),
+              TextField(controller: notes, maxLines: 3, minLines: 1, decoration: const InputDecoration(labelText: 'Note to print on it')),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                onPressed: () => pickDate(false),
+                icon: const Icon(Icons.event),
+                label: Text('Date: ${_df.format(issue)}'),
+              ),
+            ],
+          ),
+        ),
+        // The Save button shows the total. The steps show only when there is a discount or VAT.
+        if (toCents(discount.text) > 0 || t.tax != 0) Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(children: [
@@ -893,6 +950,20 @@ class _InvoiceEditorState extends State<InvoiceEditor> {
       ]),
     );
   }
+
+  Widget _head(String t) => Padding(padding: const EdgeInsets.fromLTRB(4, 4, 4, 10), child: Text(t, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)));
+
+  Widget _big(IconData icon, String label, VoidCallback onTap, {required bool filled}) => FilledButton.icon(
+        style: FilledButton.styleFrom(
+          minimumSize: const Size.fromHeight(60),
+          backgroundColor: filled ? brandSecondary : Colors.white,
+          foregroundColor: brandPrimary,
+          side: BorderSide(color: filled ? brandSecondary : const Color(0xFFC9D4E0)),
+        ),
+        onPressed: onTap,
+        icon: Icon(icon, size: 26),
+        label: Text(label, style: const TextStyle(fontSize: 16)),
+      );
 
   Widget _sum(String k, String v, {bool bold = false}) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 2),
