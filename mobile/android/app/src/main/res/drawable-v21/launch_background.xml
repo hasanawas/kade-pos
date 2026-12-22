@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Navy launch screen with the Kadé mark; the app's own splash looks the same, so the switch is seamless. -->
+<!-- Navy launch screen with the Mudalali mark; the app's own splash looks the same, so the switch is seamless. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@color/kade_navy" />
     <item>

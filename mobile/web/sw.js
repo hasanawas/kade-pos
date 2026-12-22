@@ -1,4 +1,4 @@
-// The first web version of Kadé POS registered a service worker here (/sw.js).
+// The first web version of Mudalali registered a service worker here (/sw.js).
 // This replacement removes it so browsers load the new app instead of the old cached one.
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => {

@@ -1,5 +1,5 @@
 # Publishes on GitHub Pages on every push to main:
-#   /<repo>/     the Kadé POS app (Flutter, from mobile/), running in the browser
+#   /<repo>/     the Mudalali app (Flutter, from mobile/), running in the browser
 #   /<repo>/v1/  the first web version (React, from the repository root)
 # One-time setup: repository Settings > Pages > Source: GitHub Actions.
 # Optional cloud sync: add repository variables VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY

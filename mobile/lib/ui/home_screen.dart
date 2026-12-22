@@ -53,7 +53,7 @@ class HomeScreen extends StatelessWidget {
       if (f.invoices && cfg.docKinds.contains(InvoiceKind.quotation))
         _Action('Quotation', Icons.request_quote, const Color(0xFF7C3AED), () => open(const InvoiceEditor(kind: InvoiceKind.quotation))),
       if (app.isManager && f.suppliers) _Action(supplier && f.production ? 'Buy materials' : 'Buy stock', Icons.shopping_cart_checkout, const Color(0xFFEA580C), () => open(const PurchaseEditor())),
-      if (shop && app.isManager && f.suppliers) _Action("Supplier's Kadé bill", Icons.file_open, const Color(0xFF0EA5E9), () => importKadeInvoice(context, app)),
+      if (shop && app.isManager && f.suppliers) _Action("Supplier's Mudalali bill", Icons.file_open, const Color(0xFF0EA5E9), () => importKadeInvoice(context, app)),
       if (app.isManager && f.expenses) _Action('Expense', Icons.account_balance_wallet, const Color(0xFFDC2626), () => addExpense(context, app)),
       if (supplier) _Action('Shops', Icons.storefront, brandPrimary, () => open(const CustomersScreen())),
       if (shop && f.credit) _Action('Customers', Icons.people, brandPrimary, () => open(const CustomersScreen())),

@@ -197,9 +197,9 @@ class _Hero extends StatelessWidget {
         decoration: const BoxDecoration(gradient: brandGradient, borderRadius: BorderRadius.vertical(bottom: Radius.circular(32))),
         padding: EdgeInsets.fromLTRB(24, MediaQuery.paddingOf(context).top + 28, 24, 30),
         child: Column(children: [
-          const KadeMark(size: 72),
+          const BrandMark(size: 72),
           const SizedBox(height: 16),
-          const Text('Welcome to Kadé', textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w800)),
+          const Text('Welcome to Mudalali', textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontFamily: 'PlusJakartaSans', fontSize: 28, fontWeight: FontWeight.w800, letterSpacing: -0.8)),
           const SizedBox(height: 6),
           Text('Run your shop or your supply business from one app: sales, invoices, stock and accounts.',
               textAlign: TextAlign.center, style: TextStyle(color: Colors.white.withValues(alpha: 0.78), fontSize: 15, height: 1.35)),
@@ -271,7 +271,7 @@ class _Choice extends StatelessWidget {
       );
 }
 
-/// "Used Kadé before?" Signs in with Google and brings back the businesses saved there.
+/// "Used Mudalali before?" Signs in with Google and brings back the businesses saved there.
 class GoogleRestoreCard extends StatefulWidget {
   const GoogleRestoreCard({super.key});
   @override
@@ -287,7 +287,7 @@ class _GoogleRestoreCardState extends State<GoogleRestoreCard> {
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Text('Used Kadé before, or got a new phone?', style: TextStyle(fontWeight: FontWeight.bold, color: brandPrimary)),
+            const Text('Used Mudalali before, or got a new phone?', style: TextStyle(fontWeight: FontWeight.bold, color: brandPrimary)),
             const SizedBox(height: 4),
             const Text('Sign in with the Google account you used, and your businesses come back with all their data.'),
             const SizedBox(height: 10),

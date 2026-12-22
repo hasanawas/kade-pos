@@ -1039,7 +1039,7 @@ class Repo {
 
   // ---------------- Supplier <-> shop link ----------------
 
-  /// An invoice as a small file that a shop using Kadé can open to record the purchase.
+  /// An invoice as a small file that a shop using Mudalali can open to record the purchase.
   Future<String> invoiceShareFile(Invoice inv) async {
     final cfg = (await config())!;
     final ps = {for (final p in await products()) p.id: p};
@@ -1060,16 +1060,16 @@ class Repo {
     });
   }
 
-  /// Records a supplier's Kadé invoice file as a purchase: stock goes up, costs update, and
+  /// Records a supplier's Mudalali invoice file as a purchase: stock goes up, costs update, and
   /// what is still owed shows under the supplier. Items not on this phone are added.
   Future<Purchase> importSupplierInvoice(String json, {required String staffId, String? shiftId}) async {
     final Map<String, dynamic> d;
     try {
       d = jsonDecode(json) as Map<String, dynamic>;
     } catch (_) {
-      throw PosException('That file is not a Kadé invoice');
+      throw PosException('That file is not a Mudalali invoice');
     }
-    if (d['app'] != 'kade_invoice') throw PosException('That file is not a Kadé invoice');
+    if (d['app'] != 'kade_invoice') throw PosException('That file is not a Mudalali invoice');
     if (d['kind'] != 'invoice' && d['kind'] != 'receipt') throw PosException('Only invoices and cash receipts can be added as purchases');
     final seller = Map<String, dynamic>.from(d['seller'] as Map);
     final sellerName = (seller['name'] as String? ?? '').trim();
@@ -1111,7 +1111,7 @@ class Repo {
       supplier: supplier, supplierName: supplier.name, billRef: number, staffId: staffId, shiftId: shiftId, lines: lines,
       date: DateTime.tryParse((d['issue_date'] ?? '') as String) ?? DateTime.now(),
       discountCents: sub - total, paidCents: paid, method: 'bank', reference: paid > 0 ? 'Paid to supplier before' : '',
-      notes: 'Added from the Kadé invoice file sent by $sellerName',
+      notes: 'Added from the Mudalali invoice file sent by $sellerName',
     );
   }
 
@@ -1204,9 +1204,9 @@ class Repo {
     try {
       data = jsonDecode(json) as Map<String, dynamic>;
     } catch (_) {
-      throw PosException('That file is not a Kadé POS backup');
+      throw PosException('That file is not a Mudalali backup');
     }
-    if (data['app'] != 'kade_pos') throw PosException('That file is not a Kadé POS backup');
+    if (data['app'] != 'kade_pos') throw PosException('That file is not a Mudalali backup');
     await db.transaction((t) async {
       for (final table in AppDb.tables.reversed) {
         await t.delete(table);

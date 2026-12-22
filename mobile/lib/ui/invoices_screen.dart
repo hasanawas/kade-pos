@@ -284,8 +284,8 @@ Future<void> printOrSharePdf(BuildContext context, AppState app, InvoiceDoc d, {
         if (linkable)
           ListTile(
             leading: const Icon(Icons.sync_alt, color: brandPrimary),
-            title: const Text('Send to a shop that uses Kadé'),
-            subtitle: const Text('PDF plus a Kadé file: the shop taps it once to add the stock and what they owe you'),
+            title: const Text('Send to a shop that uses Mudalali'),
+            subtitle: const Text('PDF plus a Mudalali file: the shop taps it once to add the stock and what they owe you'),
             onTap: () => Navigator.pop(c, 'kade'),
           ),
         ListTile(
@@ -338,10 +338,10 @@ Future<void> printOrSharePdf(BuildContext context, AppState app, InvoiceDoc d, {
     case 'kade':
       final json = await app.repo.invoiceShareFile(invoice!);
       await SharePlus.instance.share(ShareParams(
-        files: [await file(), XFile.fromData(utf8.encode(json), name: '$name.kade.json', mimeType: 'application/json')],
-        fileNameOverrides: ['$name.pdf', '$name.kade.json'],
+        files: [await file(), XFile.fromData(utf8.encode(json), name: '$name.mudalali.json', mimeType: 'application/json')],
+        fileNameOverrides: ['$name.pdf', '$name.mudalali.json'],
         subject: '${d.title} ${d.number} from ${app.config!.shopName}',
-        text: '${docMessage(app, d)}\n\nUsing Kadé? Open Purchases, tap "Add a supplier\'s Kadé invoice" and pick the .kade.json file.',
+        text: '${docMessage(app, d)}\n\nUsing Mudalali? Open Purchases, tap "Add a supplier\'s Mudalali invoice" and pick the .mudalali.json file.',
       ));
     default:
       await SharePlus.instance.share(ShareParams(files: [await file()], fileNameOverrides: ['$name.pdf'], subject: '${d.title} ${d.number} from ${app.config!.shopName}', text: docMessage(app, d)));

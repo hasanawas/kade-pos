@@ -393,7 +393,7 @@ Future<Uint8List> accountsPdf(AppState app, Accounts a, String periodLabel) asyn
       row('You owe suppliers', a.toPay),
       row('Stock on hand at cost', a.stockValue),
       pw.Spacer(),
-      pw.Text('Made with Kadé POS on ${df.format(DateTime.now())}. Figures come from the records kept in the app.', style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey600)),
+      pw.Text('Made with Mudalali on ${df.format(DateTime.now())}. Figures come from the records kept in the app.', style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey600)),
     ]),
   ));
   return doc.save();

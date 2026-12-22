@@ -34,7 +34,7 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
     final app = context.watch<AppState>();
     return Scaffold(
       appBar: AppBar(title: Text(widget.supplier == null ? 'Purchases' : 'Purchases from ${widget.supplier!.name}'), actions: [
-        IconButton(tooltip: "Add a supplier's Kadé invoice", icon: const Icon(Icons.file_open), onPressed: () => importInvoice(app)),
+        IconButton(tooltip: "Add a supplier's Mudalali invoice", icon: const Icon(Icons.file_open), onPressed: () => importInvoice(app)),
       ]),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PurchaseEditor(supplier: widget.supplier))),
@@ -87,7 +87,7 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                   padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
                   child: OutlinedButton.icon(
                     icon: const Icon(Icons.sync_alt),
-                    label: const Text("Add a supplier's Kadé invoice"),
+                    label: const Text("Add a supplier's Mudalali invoice"),
                     onPressed: () => importInvoice(app),
                   ),
                 ),
@@ -460,7 +460,7 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
 }
 
 
-/// Picks a Kadé invoice file that a supplier sent (WhatsApp, email…) and adds it as a purchase:
+/// Picks a Mudalali invoice file that a supplier sent (WhatsApp, email…) and adds it as a purchase:
 /// stock goes up and the amount owed to the supplier is recorded.
 Future<void> importKadeInvoice(BuildContext context, AppState app) async {
   final f = await FilePicker.pickFile();
