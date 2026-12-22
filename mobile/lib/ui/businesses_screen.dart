@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -22,13 +23,9 @@ class BusinessesScreen extends StatelessWidget {
     }
 
     Future<void> delete(BusinessEntry b) async {
-      final typed = await askText(context, 'Delete ${b.name}?',
-          hint: 'Type the business name to confirm', message: 'All of its items, bills, invoices and staff will be deleted from this phone. Make a backup first.');
-      if (typed == null) return;
-      if (typed.trim().toLowerCase() != b.name.trim().toLowerCase()) {
-        if (context.mounted) toast(context, 'The name did not match, nothing was deleted', error: true);
-        return;
-      }
+      final named = await showDialog<bool>(context: context, builder: (_) => _DeleteDialog(name: b.name));
+      if (named != true || !context.mounted) return;
+      if (!await confirm(context, 'Are you sure?', '${b.name} and everything in it will be gone from this phone. This cannot be undone.', ok: 'Yes, delete', danger: true)) return;
       final current = b.id == app.business?.id;
       if (current && context.mounted) Navigator.popUntil(context, (r) => r.isFirst);
       await app.deleteBusiness(b);
@@ -66,4 +63,68 @@ class BusinessesScreen extends StatelessWidget {
       ]),
     );
   }
+}
+
+/// First step of deleting: the name must be in the box. Copy name puts it there.
+class _DeleteDialog extends StatefulWidget {
+  final String name;
+  const _DeleteDialog({required this.name});
+  @override
+  State<_DeleteDialog> createState() => _DeleteDialogState();
+}
+
+class _DeleteDialogState extends State<_DeleteDialog> {
+  final _ctl = TextEditingController();
+  bool _copied = false;
+
+  bool get _matches => _ctl.text.trim().toLowerCase() == widget.name.trim().toLowerCase();
+
+  @override
+  void dispose() {
+    _ctl.dispose();
+    super.dispose();
+  }
+
+  void _copy() {
+    // The box is filled even if the browser refuses the clipboard.
+    Clipboard.setData(ClipboardData(text: widget.name)).catchError((_) {});
+    setState(() {
+      _ctl.text = widget.name;
+      _copied = true;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: Text('Delete ${widget.name}?'),
+        scrollable: true,
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('All of its items, bills, invoices and staff will be deleted from this phone. Make a backup first.'),
+          const SizedBox(height: 16),
+          const Text('To delete it, copy or type its name:'),
+          const SizedBox(height: 4),
+          Row(children: [
+            Expanded(child: Text(widget.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16))),
+            TextButton.icon(
+              onPressed: _copy,
+              icon: Icon(_copied ? Icons.check : Icons.copy, size: 18),
+              label: Text(_copied ? 'Copied' : 'Copy name'),
+            ),
+          ]),
+          const SizedBox(height: 4),
+          TextField(
+            controller: _ctl,
+            decoration: const InputDecoration(hintText: 'Business name'),
+            onChanged: (_) => setState(() {}),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
+            onPressed: _matches ? () => Navigator.pop(context, true) : null,
+            child: const Text('Delete'),
+          ),
+        ],
+      );
 }

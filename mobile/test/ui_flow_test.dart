@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kade_pos/data/businesses.dart';
 import 'package:kade_pos/data/models.dart';
 import 'package:kade_pos/main.dart';
+import 'package:kade_pos/ui/businesses_screen.dart';
 import 'package:kade_pos/ui/item_picker.dart';
 import 'package:kade_pos/ui/brand.dart';
 import 'package:kade_pos/ui/invoice_pdf.dart';
@@ -394,6 +395,35 @@ void main() {
     await t.tap(find.text('Perera Hardware'));
     await settle(t, 20);
     expect(app.config!.shopName, 'Perera Hardware');
+
+    // Deleting needs the name, then a second yes.
+    Navigator.of(t.element(find.byType(Scaffold).first)).push(MaterialPageRoute(builder: (_) => const BusinessesScreen(manage: true)));
+    await settle(t);
+    Future<void> askDelete() async {
+      await t.tap(find.descendant(of: find.widgetWithText(ListTile, 'Nimal Salon'), matching: find.byTooltip('Delete')));
+      await settle(t);
+    }
+
+    await askDelete();
+    final del = find.widgetWithText(FilledButton, 'Delete');
+    expect(t.widget<FilledButton>(del).onPressed, isNull);
+    await t.tap(find.text('Copy name'));
+    await settle(t);
+    await snap('15a-delete-name');
+    await t.tap(del);
+    await settle(t);
+    await snap('15b-delete-sure');
+    await t.tap(find.text('Cancel'));
+    await settle(t);
+    expect(app.businesses.length, 2);
+    await askDelete();
+    await t.enterText(find.byType(TextField), 'nimal salon');
+    await settle(t);
+    await t.tap(del);
+    await settle(t);
+    await t.tap(find.text('Yes, delete'));
+    await settle(t, 20);
+    expect(app.businesses.map((b) => b.name), ['Perera Hardware']);
   });
 
   testWidgets('supplier: dashboard, production, shops, order to invoice', (t) async {
