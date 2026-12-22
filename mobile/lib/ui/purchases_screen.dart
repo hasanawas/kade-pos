@@ -27,19 +27,7 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
   String status = 'all'; // all, owing, Paid, Cancelled
   bool thisMonth = false;
 
-  Future<void> importInvoice(AppState app) async {
-    final f = await FilePicker.pickFile();
-    if (f == null) return;
-    try {
-      final p = await app.repo.importSupplierInvoice(utf8.decode(await f.readAsBytes()), staffId: app.staff!.id, shiftId: app.shift?.id);
-      app.changed();
-      if (!mounted) return;
-      toast(context, 'Added ${p.billRef} from ${p.supplierName}: stock updated');
-      Navigator.push(context, MaterialPageRoute(builder: (_) => PurchaseDetail(id: p.id)));
-    } catch (e) {
-      if (mounted) toast(context, e.toString(), error: true);
-    }
-  }
+  Future<void> importInvoice(AppState app) => importKadeInvoice(context, app);
 
   @override
   Widget build(BuildContext context) {
@@ -468,5 +456,22 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
         TextField(controller: notes, decoration: const InputDecoration(labelText: 'Note (optional)')),
       ]),
     );
+  }
+}
+
+
+/// Picks a Kadé invoice file that a supplier sent (WhatsApp, email…) and adds it as a purchase:
+/// stock goes up and the amount owed to the supplier is recorded.
+Future<void> importKadeInvoice(BuildContext context, AppState app) async {
+  final f = await FilePicker.pickFile();
+  if (f == null) return;
+  try {
+    final p = await app.repo.importSupplierInvoice(utf8.decode(await f.readAsBytes()), staffId: app.staff!.id, shiftId: app.shift?.id);
+    app.changed();
+    if (!context.mounted) return;
+    toast(context, 'Added ${p.billRef} from ${p.supplierName}: stock updated');
+    Navigator.push(context, MaterialPageRoute(builder: (_) => PurchaseDetail(id: p.id)));
+  } catch (e) {
+    if (context.mounted) toast(context, e.toString(), error: true);
   }
 }

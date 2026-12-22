@@ -41,7 +41,10 @@ class StatusChip extends StatelessWidget {
 /// All documents: invoices, quotations, receipts and the rest, with search and what is still owed.
 class InvoicesScreen extends StatefulWidget {
   final InvoiceKind? initialKind;
-  const InvoicesScreen({super.key, this.initialKind});
+
+  /// Shows only [initialKind], with its own title and New button (the supplier portal's Orders tab).
+  final bool kindLocked;
+  const InvoicesScreen({super.key, this.initialKind, this.kindLocked = false});
   @override
   State<InvoicesScreen> createState() => _InvoicesScreenState();
 }
@@ -130,9 +133,16 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
     final app = context.watch<AppState>();
     final kinds = app.config!.docKinds;
     if (kind != null && !kinds.contains(kind)) kind = InvoiceKind.invoice;
+    final locked = widget.kindLocked && kind != null;
     return Scaffold(
-      appBar: AppBar(title: const Text('Invoices and documents')),
-      floatingActionButton: FloatingActionButton.extended(onPressed: () => newDoc(app), icon: const Icon(Icons.add), label: const Text('New')),
+      appBar: AppBar(title: Text(locked ? (kind == InvoiceKind.salesOrder ? 'Orders from shops' : kind!.plural) : 'Invoices and documents')),
+      floatingActionButton: locked
+          ? FloatingActionButton.extended(
+              heroTag: 'new-${kind!.name}',
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => InvoiceEditor(kind: kind!))),
+              icon: const Icon(Icons.add),
+              label: Text('New ${kind!.label.toLowerCase()}'))
+          : FloatingActionButton.extended(onPressed: () => newDoc(app), icon: const Icon(Icons.add), label: const Text('New')),
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
@@ -141,7 +151,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
             onChanged: (v) => setState(() => q = v),
           ),
         ),
-        SizedBox(
+        if (!locked) SizedBox(
           height: 48,
           child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6), children: [
             for (final k in [null, ...kinds])

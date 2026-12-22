@@ -150,6 +150,31 @@ class FeatureSettings extends StatelessWidget {
       appBar: AppBar(title: const Text('Features')),
       body: ListView(children: [
         ListTile(
+          title: const Text('What you do'),
+          subtitle: Text(switch (c.role) {
+            BusinessRole.shop => 'Shop portal only',
+            BusinessRole.supplier => 'Supplier portal only',
+            BusinessRole.both => 'Both portals: switch between them at the top of Home',
+          }),
+          trailing: DropdownButton<BusinessRole>(
+            value: c.role,
+            items: [for (final r in BusinessRole.values) DropdownMenuItem(value: r, child: Text(switch (r) { BusinessRole.shop => 'Shop', BusinessRole.supplier => 'Supplier', BusinessRole.both => 'Both' }))],
+            onChanged: (r) => r == null || r == c.role
+                ? null
+                : set(() {
+                    if (r == BusinessRole.supplier && c.type != BusinessType.manufacturer) {
+                      c.type = BusinessType.manufacturer;
+                      c.features = Features.preset(c.type);
+                    } else if (r == BusinessRole.shop && c.type == BusinessType.manufacturer) {
+                      c.type = BusinessType.retail;
+                      c.features = Features.preset(c.type);
+                    }
+                    c.features.applyRole(r);
+                    if (r != BusinessRole.both) c.lastPortal = r == BusinessRole.shop ? Portal.shop : Portal.supplier;
+                  }),
+          ),
+        ),
+        ListTile(
           title: const Text('Business type'),
           subtitle: Text('${c.type.label}. Changing it resets the switches below to suit that business.'),
           trailing: DropdownButton<BusinessType>(
@@ -158,8 +183,11 @@ class FeatureSettings extends StatelessWidget {
             onChanged: (t) => t == null
                 ? null
                 : set(() {
+                    final role = c.role;
                     c.type = t;
                     c.features = Features.preset(t);
+                    // A shop type keeps the supplier side if the business had it.
+                    if (t != BusinessType.manufacturer && role != BusinessRole.shop) c.features.applyRole(BusinessRole.both);
                     if (t == BusinessType.restaurant && c.tableCount == 0) c.tableCount = 10;
                   }),
           ),

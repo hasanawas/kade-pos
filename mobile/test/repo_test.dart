@@ -394,4 +394,18 @@ void main() {
     final n = DateTime.now();
     expect((await r.topProducts(DateTime(n.year, n.month - 3), DateTime(n.year, n.month + 1))).length, 4);
   });
+
+  test('roles: shop, supplier, both', () async {
+    for (final (role, type) in [(BusinessRole.shop, BusinessType.grocery), (BusinessRole.supplier, BusinessType.grocery), (BusinessRole.both, BusinessType.grocery)]) {
+      final r = await freshRepo();
+      await setupShop(r, type: type, shopName: 'X', ownerName: 'Owner', role: role);
+      final c = (await r.config())!;
+      expect(c.role, role);
+      expect(c.type, role == BusinessRole.supplier ? BusinessType.manufacturer : BusinessType.grocery);
+      expect(c.portal, role == BusinessRole.shop ? Portal.shop : Portal.supplier);
+      c.lastPortal = Portal.shop;
+      await r.saveConfig(c);
+      expect((await r.config())!.portal, role == BusinessRole.supplier ? Portal.supplier : Portal.shop, reason: 'only "both" can switch');
+    }
+  });
 }

@@ -4,11 +4,16 @@ import 'models.dart';
 import 'repo.dart';
 
 /// First-run setup: creates the shop, its owner, and (optionally) sample products and sales.
-Future<void> setupShop(Repo repo, {required BusinessType type, required String shopName, String address = '', String phone = '', String email = '', String taxNo = '', String currency = 'Rs', required String ownerName, String? ownerPin, bool demo = false, bool? retailCounter}) async {
+Future<void> setupShop(Repo repo, {required BusinessType type, required String shopName, String address = '', String phone = '', String email = '', String taxNo = '', String currency = 'Rs', required String ownerName, String? ownerPin, bool demo = false, BusinessRole? role}) async {
   await repo.wipe();
+  // A supplier on its own is always the manufacturer type; a shop that also supplies keeps its shop type.
+  if (role == BusinessRole.supplier) type = BusinessType.manufacturer;
+  if (role == BusinessRole.shop && type == BusinessType.manufacturer) type = BusinessType.retail;
+  final features = Features.preset(type);
+  if (role != null) features.applyRole(role);
   await repo.saveConfig(ShopConfig(
     type: type,
-    features: Features.preset(type)..retail = retailCounter ?? Features.preset(type).retail,
+    features: features,
     shopName: shopName,
     address: address,
     phone: phone,
@@ -22,7 +27,7 @@ Future<void> setupShop(Repo repo, {required BusinessType type, required String s
     receiptFooter: type == BusinessType.restaurant ? 'Thank you! Come again.' : 'Thank you, come again!',
   ));
   await repo.saveStaff(name: ownerName, role: Role.owner, pin: ownerPin, active: true, maxDiscountPct: 100);
-  if (demo) await _loadDemo(repo, type);
+  if (demo) await _loadDemo(repo, features.supplierSide ? BusinessType.manufacturer : type);
 }
 
 typedef _Item = (String name, String local, String cat, String unit, bool weight, int cost, int price, double stock);

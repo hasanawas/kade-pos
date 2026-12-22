@@ -536,6 +536,27 @@ extension BusinessTypeX on BusinessType {
   bool get sellsServices => this == BusinessType.restaurant || this == BusinessType.services;
 }
 
+/// What the business does: runs a shop, supplies shops (makes, wholesales or distributes), or both.
+enum BusinessRole { shop, supplier, both }
+
+extension BusinessRoleX on BusinessRole {
+  String get label => switch (this) {
+        BusinessRole.shop => 'I run a shop',
+        BusinessRole.supplier => 'I supply shops',
+        BusinessRole.both => 'I do both',
+      };
+  String get hint => switch (this) {
+        BusinessRole.shop => 'Grocery, restaurant, pharmacy, salon and more. Sell at the counter, buy stock from suppliers.',
+        BusinessRole.supplier => 'Manufacturer, wholesaler or distributor. Take orders from shops, make products, deliver and collect.',
+        BusinessRole.both => 'You supply shops and also sell to the public. Get both portals and switch between them.',
+      };
+  bool get hasShop => this != BusinessRole.supplier;
+  bool get hasSupplier => this != BusinessRole.shop;
+}
+
+/// The two halves of the app. A business that does both can switch between them.
+enum Portal { shop, supplier }
+
 class Features {
   bool barcode, weighed, stock, credit, shifts, discounts, tables, kitchenTickets, menuGrid, localNames, invoices, expenses, suppliers;
 
@@ -550,6 +571,16 @@ class Features {
     this.invoices = true, this.expenses = true, this.suppliers = true,
     this.production = false, this.wholesale = false, this.orders = false, this.retail = true,
   });
+
+  /// Supplying shops means any of production, wholesale prices or orders from shops.
+  bool get supplierSide => production || wholesale || orders;
+  BusinessRole get role => !supplierSide ? BusinessRole.shop : (retail ? BusinessRole.both : BusinessRole.supplier);
+
+  /// Turns the shop counter and the supplier tools on or off to match [r].
+  void applyRole(BusinessRole r) {
+    retail = r.hasShop;
+    production = wholesale = orders = r.hasSupplier;
+  }
 
   factory Features.preset(BusinessType t) => switch (t) {
         BusinessType.grocery => Features(weighed: true, localNames: true),
@@ -588,6 +619,17 @@ class ShopConfig {
   double servicePct, taxPct;
   bool managerApproval, pinLock, hideGuide = false;
   String lastBackupAt;
+
+  /// The portal last open, for a business that both supplies shops and sells to the public.
+  Portal lastPortal = Portal.supplier;
+  BusinessRole get role => features.role;
+
+  /// The portal to show: the last one used when the business does both, otherwise its only one.
+  Portal get portal => switch (role) {
+        BusinessRole.shop => Portal.shop,
+        BusinessRole.supplier => Portal.supplier,
+        BusinessRole.both => lastPortal,
+      };
   int nextBillNo, nextInvoiceNo, nextQuoteNo, dueDays;
   Map<String, String> docPrefixes;
   Map<String, int> docNext;
@@ -645,6 +687,7 @@ class ShopConfig {
     nextQuoteNo = now.nextQuoteNo;
     docNext = Map.of(now.docNext);
     lastBackupAt = now.lastBackupAt;
+    lastPortal = now.lastPortal;
   }
 
   Map<String, Object?> toJson() => {
@@ -653,7 +696,7 @@ class ShopConfig {
         'tableCount': tableCount, 'servicePct': servicePct, 'managerApproval': managerApproval, 'nextBillNo': nextBillNo,
         'ownerName': ownerName, 'email': email, 'taxNo': taxNo, 'invoicePrefix': invoicePrefix, 'quotePrefix': quotePrefix,
         'invoiceTerms': invoiceTerms, 'bankDetails': bankDetails, 'taxPct': taxPct, 'nextInvoiceNo': nextInvoiceNo,
-        'nextQuoteNo': nextQuoteNo, 'dueDays': dueDays, 'pinLock': pinLock, 'hideGuide': hideGuide, 'lastBackupAt': lastBackupAt,
+        'nextQuoteNo': nextQuoteNo, 'dueDays': dueDays, 'pinLock': pinLock, 'hideGuide': hideGuide, 'lastBackupAt': lastBackupAt, 'lastPortal': lastPortal.name,
         'docPrefixes': docPrefixes, 'docNext': docNext, 'enabledDocs': enabledDocs, 'style': style.toJson(), 'docNotes': docNotes,
       };
 
@@ -692,7 +735,9 @@ class ShopConfig {
       enabledDocs: (j['enabledDocs'] as List?)?.cast<String>(),
       style: j['style'] == null ? null : InvoiceStyle.fromJson(j['style'] as Map<String, dynamic>),
       docNotes: ((j['docNotes'] ?? {}) as Map).map((k, v) => MapEntry(k as String, v as String)),
-    )..hideGuide = (j['hideGuide'] ?? false) as bool;
+    )
+      ..hideGuide = (j['hideGuide'] ?? false) as bool
+      ..lastPortal = Portal.values.asNameMap()[j['lastPortal']] ?? Portal.supplier;
   }
 }
 

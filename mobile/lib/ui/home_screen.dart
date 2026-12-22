@@ -13,6 +13,7 @@ import 'customers_screen.dart';
 import 'expenses_screen.dart';
 import 'invoice_settings.dart';
 import 'invoices_screen.dart';
+import 'portal_switch.dart';
 import 'production_screen.dart';
 import 'products_screen.dart';
 import 'purchases_screen.dart';
@@ -36,24 +37,28 @@ class HomeScreen extends StatelessWidget {
     final greeting = hour < 12 ? 'Good morning' : (hour < 17 ? 'Good afternoon' : 'Good evening');
     final name = cfg.ownerName.trim().isNotEmpty ? cfg.ownerName.trim().split(' ').first : (app.staff?.name ?? '');
 
-    final supplier = cfg.type.isSupplier;
+    // The supplier portal and the shop portal each get their own shortcuts and dashboard.
+    final supplier = app.portal == Portal.supplier;
+    final shop = !supplier;
     final actions = <_Action>[
-      if (f.orders && f.invoices) _Action('New order', Icons.assignment, brandSecondary, () => open(const InvoiceEditor(kind: InvoiceKind.salesOrder))),
-      if (f.retail) _Action('New sale', Icons.point_of_sale, f.orders ? const Color(0xFF0EA5E9) : brandSecondary, onSell),
-      if (f.production && app.isManager) _Action('Production', Icons.precision_manufacturing, const Color(0xFF9333EA), () => open(const ProduceScreen())),
+      if (supplier && f.orders && f.invoices) _Action('New order', Icons.assignment, brandSecondary, () => open(const InvoiceEditor(kind: InvoiceKind.salesOrder))),
+      if (shop && f.retail) _Action('New sale', Icons.point_of_sale, brandSecondary, onSell),
+      if (supplier && f.production && app.isManager) _Action('Production', Icons.precision_manufacturing, const Color(0xFF9333EA), () => open(const ProduceScreen())),
       if (f.invoices && cfg.docKinds.contains(InvoiceKind.invoice))
         _Action('Invoice', Icons.description, brandAccent, () => open(const InvoiceEditor(kind: InvoiceKind.invoice))),
-      if (f.invoices && cfg.docKinds.contains(InvoiceKind.receipt))
+      if (shop && f.invoices && cfg.docKinds.contains(InvoiceKind.receipt))
         _Action('Cash receipt', Icons.receipt, const Color(0xFF16A34A), () => open(const InvoiceEditor(kind: InvoiceKind.receipt))),
       if (f.invoices && cfg.docKinds.contains(InvoiceKind.quotation))
         _Action('Quotation', Icons.request_quote, const Color(0xFF7C3AED), () => open(const InvoiceEditor(kind: InvoiceKind.quotation))),
-      if (app.isManager && f.suppliers) _Action(f.production ? 'Buy materials' : 'Buy stock', Icons.shopping_cart_checkout, const Color(0xFFEA580C), () => open(const PurchaseEditor())),
+      if (app.isManager && f.suppliers) _Action(supplier && f.production ? 'Buy materials' : 'Buy stock', Icons.shopping_cart_checkout, const Color(0xFFEA580C), () => open(const PurchaseEditor())),
+      if (shop && app.isManager && f.suppliers) _Action("Supplier's Kadé bill", Icons.file_open, const Color(0xFF0EA5E9), () => importKadeInvoice(context, app)),
       if (app.isManager && f.expenses) _Action('Expense', Icons.account_balance_wallet, const Color(0xFFDC2626), () => addExpense(context, app)),
-      if (f.credit || f.wholesale) _Action(f.wholesale ? 'Shops' : 'Customers', f.wholesale ? Icons.storefront : Icons.people, brandPrimary, () => open(const CustomersScreen())),
-      if (app.isManager) _Action(cfg.type == BusinessType.restaurant ? 'Menu' : 'Items', Icons.inventory_2, brandPrimary, () => open(const ProductsScreen())),
+      if (supplier) _Action('Shops', Icons.storefront, brandPrimary, () => open(const CustomersScreen())),
+      if (shop && f.credit) _Action('Customers', Icons.people, brandPrimary, () => open(const CustomersScreen())),
+      if (app.isManager) _Action(cfg.type == BusinessType.restaurant && shop ? 'Menu' : 'Items', Icons.inventory_2, brandPrimary, () => open(const ProductsScreen())),
       if (app.isManager && f.stock) _Action('Stock', Icons.warehouse, brandPrimary, () => open(const StockScreen())),
-      if (f.retail) _Action('Bills', Icons.receipt_long, brandPrimary, () => open(const BillsScreen())),
-      if (f.production && app.isManager) _Action('Made so far', Icons.history, brandPrimary, () => open(const ProductionScreen())),
+      if (shop && f.retail) _Action('Bills', Icons.receipt_long, brandPrimary, () => open(const BillsScreen())),
+      if (supplier && f.production && app.isManager) _Action('Made so far', Icons.history, brandPrimary, () => open(const ProductionScreen())),
       if (app.isManager) _Action('Accounts', Icons.insights, brandPrimary, () => open(const AccountsScreen())),
       if (app.isManager && f.suppliers) _Action('Purchases', Icons.local_shipping, brandPrimary, () => open(const PurchasesScreen())),
     ];
@@ -71,7 +76,7 @@ class HomeScreen extends StatelessWidget {
             (
               days: await app.repo.dailySales(14),
               top: await app.repo.topProducts(month.$1, month.$2),
-              debtors: supplier || f.wholesale ? await app.repo.topDebtors() : const <(String, int)>[],
+              debtors: supplier || f.credit ? await app.repo.topDebtors() : const <(String, int)>[],
               ageing: supplier ? await app.repo.receivablesAgeing() : const <String, int>{},
               orders: f.orders ? await app.repo.ordersToDeliver() : const <Invoice>[],
               made: f.production ? await app.repo.productionRuns(from: month.$1, to: month.$2) : const <ProductionRun>[],
@@ -103,6 +108,7 @@ class HomeScreen extends StatelessWidget {
                       icon: const Icon(Icons.swap_horiz),
                     ),
                   ]),
+                  if (cfg.role == BusinessRole.both) const Padding(padding: EdgeInsets.only(top: 14), child: PortalSwitch(onDark: true)),
                   const SizedBox(height: 18),
                   Text("Today's sales", style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 13)),
                   const SizedBox(height: 2),

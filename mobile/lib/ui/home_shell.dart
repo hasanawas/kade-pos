@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../data/models.dart';
 import '../state/app_state.dart';
+import 'portal_switch.dart';
 import 'bills_screen.dart';
 import 'businesses_screen.dart';
 import 'expenses_screen.dart';
@@ -28,6 +29,7 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int tab = 0;
+  Portal? _portal;
   late final AppLifecycleListener _life;
 
   @override
@@ -46,16 +48,26 @@ class _HomeShellState extends State<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
+    final f = app.features;
+    final portal = app.portal;
+    // Each portal has its own tabs. The supplier portal works from orders and invoices;
+    // the shop portal from the sale counter.
     final pages = <(String, IconData, Widget)>[
       ('Home', Icons.home, HomeScreen(onSell: () => setState(() => tab = 1))),
-      if (app.features.retail) ('Sell', Icons.point_of_sale, const SellScreen()),
-      if (app.features.invoices) ('Invoices', Icons.description, const InvoicesScreen()) else ('Bills', Icons.receipt_long, const BillsScreen()),
+      if (portal == Portal.shop && f.retail) ('Sell', Icons.point_of_sale, const SellScreen()),
+      if (portal == Portal.supplier && f.orders && f.invoices)
+        ('Orders', Icons.assignment, const InvoicesScreen(key: ValueKey('orders'), initialKind: InvoiceKind.salesOrder, kindLocked: true)),
+      if (f.invoices) ('Invoices', Icons.description, const InvoicesScreen(key: ValueKey('invoices'))) else ('Bills', Icons.receipt_long, const BillsScreen()),
       if (app.isManager) ('Accounts', Icons.insights, const AccountsScreen()),
       ('More', Icons.menu, const MoreScreen()),
     ];
+    if (portal != _portal) {
+      _portal = portal;
+      tab = 0;
+    }
     if (tab >= pages.length) tab = 0;
     return Scaffold(
-      body: IndexedStack(index: tab, children: [for (final p in pages) p.$3]),
+      body: IndexedStack(key: ValueKey(portal), index: tab, children: [for (final p in pages) p.$3]),
       bottomNavigationBar: NavigationBar(
         selectedIndex: tab,
         onDestinationSelected: (i) => setState(() => tab = i),
@@ -71,6 +83,7 @@ class MoreScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final f = app.features;
+    final shop = app.portal == Portal.shop;
     void open(Widget w) => Navigator.push(context, MaterialPageRoute(builder: (_) => w));
     return Scaffold(
       appBar: AppBar(title: Text(app.config!.shopName)),
@@ -95,19 +108,21 @@ class MoreScreen extends StatelessWidget {
               onTap: () => open(const BackupSettings()),
             ),
           ),
+        if (app.config!.role == BusinessRole.both)
+          const Padding(padding: EdgeInsets.fromLTRB(16, 4, 16, 8), child: PortalSwitch()),
         const Divider(),
-        if (f.retail) ListTile(leading: const Icon(Icons.receipt_long), title: const Text('Bills and returns'), onTap: () => open(const BillsScreen())),
-        if (app.isManager) ListTile(leading: const Icon(Icons.inventory_2), title: Text(app.config!.type.name == 'restaurant' ? 'Menu items' : 'Products'), onTap: () => open(const ProductsScreen())),
+        if (shop && f.retail) ListTile(leading: const Icon(Icons.receipt_long), title: const Text('Bills and returns'), onTap: () => open(const BillsScreen())),
+        if (app.isManager) ListTile(leading: const Icon(Icons.inventory_2), title: Text(shop ? (app.config!.type.name == 'restaurant' ? 'Menu items' : 'Products') : 'Products and raw materials'), onTap: () => open(const ProductsScreen())),
         if (app.isManager && f.stock) ListTile(leading: const Icon(Icons.warehouse), title: const Text('Stock'), onTap: () => open(const StockScreen())),
-        if (f.credit || f.wholesale)
-          ListTile(leading: Icon(f.wholesale ? Icons.storefront : Icons.people), title: Text(f.wholesale ? 'Customers and shops' : 'Customers and credit book'), onTap: () => open(const CustomersScreen())),
-        if (app.isManager && f.production)
+        if (!shop) ListTile(leading: const Icon(Icons.storefront), title: const Text('Shops and customers'), onTap: () => open(const CustomersScreen())),
+        if (shop && f.credit) ListTile(leading: const Icon(Icons.people), title: const Text('Customers and credit book'), onTap: () => open(const CustomersScreen())),
+        if (app.isManager && f.production && !shop)
           ListTile(leading: const Icon(Icons.precision_manufacturing), title: const Text('Production and recipes'), onTap: () => open(const ProductionScreen())),
         if (app.isManager && f.expenses) ListTile(leading: const Icon(Icons.account_balance_wallet), title: const Text('Expenses'), onTap: () => open(const ExpensesScreen())),
-        if (app.isManager && f.suppliers) ListTile(leading: const Icon(Icons.shopping_cart_checkout), title: const Text('Purchases (stock bought)'), onTap: () => open(const PurchasesScreen())),
+        if (app.isManager && f.suppliers) ListTile(leading: const Icon(Icons.shopping_cart_checkout), title: Text(shop ? 'Purchases (stock bought)' : 'Purchases (materials bought)'), onTap: () => open(const PurchasesScreen())),
         if (app.isManager && f.suppliers) ListTile(leading: const Icon(Icons.local_shipping), title: const Text('Suppliers'), onTap: () => open(const SuppliersScreen())),
         if (app.isManager) ListTile(leading: const Icon(Icons.insights), title: const Text('Accounts and reports'), onTap: () => open(const AccountsScreen())),
-        if (f.shifts) ListTile(leading: const Icon(Icons.schedule), title: const Text('Shift and cash'), onTap: () => open(const ShiftScreen())),
+        if (f.shifts && shop) ListTile(leading: const Icon(Icons.schedule), title: const Text('Shift and cash'), onTap: () => open(const ShiftScreen())),
         ListTile(leading: const Icon(Icons.settings), title: const Text('Settings'), onTap: () => open(const SettingsScreen())),
       ]),
     );
@@ -118,3 +133,4 @@ bool _backupDue(String last) {
   if (last.isEmpty) return true;
   return DateTime.now().difference(DateTime.parse(last)).inDays >= 7;
 }
+
