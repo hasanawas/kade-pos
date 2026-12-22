@@ -140,13 +140,13 @@ void main() {
     expect(inv.taxCents, ((114000 - 4000) * 0.18).round());
     expect(inv.totalCents, 110000 + 19800);
     expect((await repo.stockLevels())[soap.id], 6);
-    expect(inv.status, 'Overdue');
+    expect(inv.status, 'Late');
 
     await repo.addInvoicePayment(inv.id, method: 'bank', amountCents: 50000, staffId: owner.id);
     expect(() => repo.addInvoicePayment(inv.id, method: 'cash', amountCents: 999999, staffId: owner.id), throwsA(isA<PosException>()));
     var now = (await repo.invoice(inv.id))!;
     expect(now.balanceCents, 129800 - 50000);
-    expect(now.status, 'Overdue');
+    expect(now.status, 'Late');
 
     // Editing puts back the old quantity before taking the new one.
     await repo.saveInvoice(id: inv.id, kind: InvoiceKind.invoice, customerName: 'Hotel', issueDate: DateTime(2026, 12, 1),

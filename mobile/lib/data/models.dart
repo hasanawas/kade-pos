@@ -118,7 +118,7 @@ class Customer {
   final int creditLimitCents;
   final String createdAt;
 
-  /// 'retail' or 'wholesale' (a shop or business that gets wholesale prices).
+  /// 'retail' or 'wholesale' (a shop or business that gets price for shops).
   final String priceTier;
 
   /// Delivery route or area, for suppliers with vans and sales reps.
@@ -153,7 +153,7 @@ class Supplier {
 }
 
 const expenseCategories = [
-  'Stock purchase', 'Rent', 'Electricity', 'Water', 'Gas', 'Salaries', 'Transport', 'Phone and internet',
+  'Goods', 'Rent', 'Electricity', 'Water', 'Gas', 'Salaries', 'Transport', 'Phone and internet',
   'Repairs', 'Packaging', 'Cleaning', 'Bank charges', 'Taxes and fees', 'Other',
 ];
 
@@ -338,7 +338,7 @@ class Invoice {
     if (balanceCents <= 0) return 'Paid';
     final due = dueDate;
     final today = DateTime.now();
-    if (due != null && due.isBefore(DateTime(today.year, today.month, today.day))) return 'Overdue';
+    if (due != null && due.isBefore(DateTime(today.year, today.month, today.day))) return 'Late';
     return paidCents > 0 ? 'Part paid' : 'Unpaid';
   }
 }
@@ -564,7 +564,7 @@ extension BusinessTypeX on BusinessType {
         BusinessType.restaurant => 'Menu buttons, tables and open orders, kitchen tickets',
         BusinessType.retail => 'Pharmacy, hardware, clothing, phone shop and more',
         BusinessType.services => 'Service buttons, appointments paid later, invoices',
-        BusinessType.manufacturer => 'Production, wholesale prices, orders from shops, routes',
+        BusinessType.manufacturer => 'Production, price for shops, orders from shops, routes',
         BusinessType.home => 'Orders with a date, advance payments, bills to send, profit on each thing you make',
       };
   bool get isSupplier => this == BusinessType.manufacturer;
@@ -599,7 +599,7 @@ enum Portal { shop, supplier, home }
 class Features {
   bool barcode, weighed, stock, credit, shifts, discounts, tables, kitchenTickets, menuGrid, localNames, invoices, expenses, suppliers;
 
-  /// Supplier side: recipes and production runs; wholesale prices for shops; orders from shops.
+  /// Supplier side: recipes and production runs; price for shops for shops; orders from shops.
   bool production, wholesale, orders;
 
   /// The shop counter (Sell tab). A supplier switches it on when they also sell to the public.
@@ -611,7 +611,7 @@ class Features {
     this.production = false, this.wholesale = false, this.orders = false, this.retail = true,
   });
 
-  /// Supplying shops means any of production, wholesale prices or orders from shops.
+  /// Supplying shops means any of production, price for shops or orders from shops.
   bool get supplierSide => production || wholesale || orders;
   BusinessRole get role => !supplierSide ? BusinessRole.shop : (retail ? BusinessRole.both : BusinessRole.supplier);
 
@@ -624,7 +624,7 @@ class Features {
 
   factory Features.preset(BusinessType t) => switch (t) {
         BusinessType.grocery => Features(weighed: true, localNames: true),
-        BusinessType.restaurant => Features(barcode: false, stock: false, credit: false, tables: true, kitchenTickets: true, menuGrid: true, localNames: true),
+        BusinessType.restaurant => Features(barcode: false, credit: false, tables: true, kitchenTickets: true, menuGrid: true, localNames: true),
         BusinessType.retail => Features(),
         BusinessType.services => Features(barcode: false, stock: false, menuGrid: true),
         BusinessType.manufacturer => Features(production: true, wholesale: true, orders: true, retail: false),

@@ -18,9 +18,9 @@ class _OpenShiftPanelState extends State<OpenShiftPanel> {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     return ListView(padding: const EdgeInsets.all(20), children: [
-      Text('Open a shift to start selling', style: Theme.of(context).textTheme.titleLarge),
+      Text('Count your cash to start', style: Theme.of(context).textTheme.titleLarge),
       const SizedBox(height: 6),
-      const Text('Count the cash in the drawer and enter it as the opening float.'),
+      const Text('Count the cash in the drawer and type it here.'),
       const SizedBox(height: 16),
       TextField(controller: ctl, autofocus: true, keyboardType: const TextInputType.numberWithOptions(decimal: true), inputFormatters: moneyInput, decoration: InputDecoration(labelText: 'Opening cash', prefixText: '${app.config!.currency} ')),
       const SizedBox(height: 16),
@@ -34,7 +34,7 @@ class _OpenShiftPanelState extends State<OpenShiftPanel> {
             if (context.mounted) toast(context, e.toString(), error: true);
           }
         },
-        child: const Text('Open shift'),
+        child: const Text('Start the day'),
       ),
     ]);
   }
@@ -54,7 +54,7 @@ class _ShiftScreenState extends State<ShiftScreen> {
     final app = context.watch<AppState>();
     final shift = app.shift;
     return Scaffold(
-      appBar: AppBar(title: const Text('Shift and cash')),
+      appBar: AppBar(title: const Text('Cash drawer')),
       body: shift == null
           ? const OpenShiftPanel()
           : FutureBuilder(
@@ -71,12 +71,12 @@ class _ShiftScreenState extends State<ShiftScreen> {
                   Text('Opened ${DateFormat('d MMM HH:mm').format(shift.openedAt)} by ${staff.where((s) => s.id == shift.staffId).firstOrNull?.name ?? ''}'),
                   const SizedBox(height: 8),
                   Row(children: [
-                    Expanded(child: Kpi('Opening float', app.money(shift.openingFloatCents))),
+                    Expanded(child: Kpi('Cash at the start', app.money(shift.openingFloatCents))),
                     Expanded(child: Kpi('Cash expected now', app.money(expected))),
                   ]),
                   const SizedBox(height: 16),
-                  Text('Close the shift', style: Theme.of(context).textTheme.titleMedium),
-                  const Text('Count all the cash in the drawer, including the float.'),
+                  Text('Close the day', style: Theme.of(context).textTheme.titleMedium),
+                  const Text('Count all the cash in the drawer.'),
                   const SizedBox(height: 12),
                   TextField(controller: counted, keyboardType: const TextInputType.numberWithOptions(decimal: true), inputFormatters: moneyInput, decoration: InputDecoration(labelText: 'Cash counted', prefixText: '${app.config!.currency} '), onChanged: (_) => setState(() {})),
                   if (counted.text.isNotEmpty)
@@ -90,12 +90,12 @@ class _ShiftScreenState extends State<ShiftScreen> {
                     onPressed: counted.text.isEmpty
                         ? null
                         : () async {
-                            if (!await confirm(context, 'Close shift?', 'Counted ${app.money(c)}.')) return;
+                            if (!await confirm(context, 'Close the day?', 'Counted ${app.money(c)}.')) return;
                             await app.repo.closeShift(shift, c);
                             counted.clear();
                             await app.refreshShift();
                           },
-                    child: const Text('Close shift'),
+                    child: const Text('Close the day'),
                   ),
                   const SizedBox(height: 24),
                   Text('Recent shifts', style: Theme.of(context).textTheme.titleMedium),

@@ -94,7 +94,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                   ('all', 'All (${products.length})'),
                   if (app.features.stock) ('low', 'Running low'),
                   if (app.features.production) ('goods', 'What I sell'),
-                  if (app.features.production) ('materials', 'Raw materials'),
+                  if (app.features.production) ('materials', 'Materials'),
                   if (show == 'hidden') ('hidden', 'Hidden'),
                 ])
                   Padding(
@@ -139,12 +139,12 @@ class _ProductsScreenState extends State<ProductsScreen> {
                           subtitle: Text([
                             if (p.nameLocal.isNotEmpty) p.nameLocal,
                             if (app.features.stock && p.trackStock) st <= 0 ? 'none left' : '${qtyText(st, p.unit)} left${low ? ', running low' : ''}',
-                            if (p.isMaterial) 'raw material',
+                            if (p.isMaterial) 'material',
                             if (!p.active && !p.isMaterial) 'hidden',
                           ].join(' · '), style: TextStyle(color: low ? Colors.red.shade700 : null)),
                           trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
                             Text(p.isMaterial ? 'cost ${app.money(p.costCents)}' : '${app.money(p.priceCents)}${p.soldByWeight ? ' /kg' : ''}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-                            if (app.features.wholesale && p.wholesaleCents > 0) Text('wholesale ${amount(p.wholesaleCents)}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                            if (app.features.wholesale && p.wholesaleCents > 0) Text('for shops ${amount(p.wholesaleCents)}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
                           ]),
                           onTap: () => edit(p),
                         );
@@ -182,8 +182,9 @@ class _ProductFormState extends State<ProductForm> {
   final opening = TextEditingController();
   late String? cat = widget.product?.categoryId;
   late bool weight = widget.product?.soldByWeight ?? false;
-  // Things made to order at home have no stock to count, unless switched on.
-  late bool track = widget.product?.trackStock ?? context.read<AppState>().config?.type != BusinessType.home;
+  // Food and things made to order are not counted, unless a number is typed or the switch is on.
+  late final madeToOrder = {BusinessType.home, BusinessType.restaurant}.contains(context.read<AppState>().config?.type);
+  late bool track = widget.product?.trackStock ?? !madeToOrder;
   late bool active = widget.product?.active ?? true;
   late bool material = widget.product?.isMaterial ?? false;
   late String unit = widget.product?.unit ?? 'each';
@@ -280,7 +281,7 @@ class _ProductFormState extends State<ProductForm> {
         ],
         gap,
         if (!material) money(price, weight ? 'Selling price per kg *' : 'Selling price *'),
-        if (f.wholesale && !material) ...[gap, money(wholesale, 'Price for shops (wholesale)')],
+        if (f.wholesale && !material) ...[gap, money(wholesale, 'Price for shops')],
         if (material) ...[
           DropdownButtonFormField<String>(
             initialValue: unit,
@@ -291,9 +292,9 @@ class _ProductFormState extends State<ProductForm> {
         ],
         gap,
         money(cost, material ? 'What you pay for one' : 'What it costs you (to see your profit)'),
-        if (f.stock && track && widget.product == null) ...[
+        if (f.stock && (track || madeToOrder) && widget.product == null) ...[
           gap,
-          TextField(controller: opening, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'How many do you have now?')),
+          TextField(controller: opening, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: 'How many do you have now?', helperText: madeToOrder ? 'Leave empty if you make it when it is ordered' : null)),
         ],
         if (f.production && !material && widget.product != null) ...[
           gap,
@@ -311,7 +312,7 @@ class _ProductFormState extends State<ProductForm> {
           child: ExpansionTile(
             shape: const Border(),
             title: const Text('More options', style: TextStyle(fontWeight: FontWeight.w700)),
-            subtitle: Text(f.stock ? 'Group, low-stock warning and more' : 'Group and more'),
+            subtitle: Text(f.stock ? 'Group, low item warning and more' : 'Group and more'),
             childrenPadding: const EdgeInsets.fromLTRB(12, 6, 12, 14),
             children: [
               DropdownButtonFormField<String?>(
@@ -349,7 +350,7 @@ class _ProductFormState extends State<ProductForm> {
       soldByWeight: weight && !material,
       costCents: toCents(cost.text),
       priceCents: toCents(price.text),
-      trackStock: track,
+      trackStock: track || (double.tryParse(opening.text) ?? 0) > 0,
       reorderLevel: double.tryParse(reorder.text) ?? 0,
       active: material ? false : active,
       createdAt: widget.product?.createdAt ?? nowIso(),

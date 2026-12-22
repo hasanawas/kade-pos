@@ -43,8 +43,8 @@ Future<void> settle(WidgetTester t, [int rounds = 12]) async {
 }
 
 /// Scrolls the page until [f] is really on screen, then taps it.
-Future<void> tapVisible(WidgetTester t, Finder f) async {
-  await t.scrollUntilVisible(f, 300, scrollable: find.byType(Scrollable).first);
+Future<void> tapVisible(WidgetTester t, Finder f, {Finder? within}) async {
+  await t.scrollUntilVisible(f, 300, scrollable: within == null ? find.byType(Scrollable).first : find.descendant(of: within, matching: find.byType(Scrollable)).first);
   await t.ensureVisible(f);
   await settle(t, 24);
   await t.tap(f);
@@ -103,6 +103,10 @@ void main() {
     final app = await boot(t, BusinessType.restaurant, pin: true);
     await snap('01-login');
     await enterPin(t, '0000');
+    // A hotel sees its bills and the bottles it counts. Cooked food is not counted.
+    expect(find.text('Items you have'), findsOneWidget);
+    expect(find.text('Ginger beer (bottle)', skipOffstage: false), findsOneWidget);
+    await snap('02a-hotel-home');
     await t.tap(find.text('Sell'));
     await settle(t);
     expect(find.text('Takeaway'), findsWidgets);
@@ -117,7 +121,7 @@ void main() {
     await t.pump();
     await t.tap(find.text('Chicken kottu'));
     await t.pump();
-    await t.tap(find.text('Milk tea'));
+    await tapVisible(t, find.text('Milk tea'), within: find.byType(GridView));
     await settle(t);
     expect(app.cart.lines.length, 2);
     expect(app.cart.tableName, 'Table 3');
@@ -136,8 +140,8 @@ void main() {
   testWidgets('grocery: search, weighed item, cash with change', (t) async {
     // No PIN lock: the app opens straight on Home.
     final app = await boot(t, BusinessType.grocery);
-    expect(find.text('Sales today'), findsOneWidget);
-    for (final b in ['New bill', 'Credit book', 'Items', 'Send bill', 'Profit today', 'Credit to collect']) {
+    expect(find.textContaining('Sales today'), findsOneWidget);
+    for (final b in ['New bill', 'Credit book', 'Items', 'Send bill', 'Profit today', 'Customers owe you']) {
       expect(find.text(b, skipOffstage: false), findsOneWidget, reason: b);
     }
     await snap('00-home');
@@ -255,7 +259,7 @@ void main() {
     expect(find.text('Expenses'), findsNothing);
     await t.enterText(find.byType(TextField).last, '');
     await settle(t);
-    await tapVisible(t, find.text('Accounts'));
+    await tapVisible(t, find.text('Money report'));
     await settle(t, 20);
     expect(find.text('Money in and out'), findsOneWidget);
     await snap('08-accounts');
@@ -304,7 +308,7 @@ void main() {
     await t.tap(find.text('Type something else'));
     await settle(t);
     await t.enterText(find.widgetWithText(TextField, 'What is it?'), 'Plumbing work, 2 bathrooms');
-    await t.enterText(find.widgetWithText(TextField, 'Quantity'), '2');
+    await t.enterText(find.widgetWithText(TextField, 'How many'), '2');
     await t.enterText(find.widgetWithText(TextField, 'Price each'), '7500');
     await t.tap(find.widgetWithText(FilledButton, 'OK'));
     await settle(t);
@@ -366,7 +370,7 @@ void main() {
     await settle(t);
     await tapVisible(t, find.text('Settings'));
     await settle(t);
-    await t.tap(find.text('Invoices and documents').last);
+    await t.tap(find.text('Invoices and other bills').last);
     await settle(t);
     await snap('15-invoice-settings');
     await t.pageBack();
@@ -444,11 +448,11 @@ void main() {
 
     await t.tap(find.text('More'));
     await settle(t);
-    await tapVisible(t, find.text('Production'));
+    await tapVisible(t, find.text('Make products'));
     await settle(t, 20);
     expect(find.textContaining('Cream crackers 190g'), findsWidgets);
     await snap('22-production');
-    await t.tap(find.text('Record production'));
+    await t.tap(find.text('I made some'));
     await settle(t, 20);
     await t.tap(find.byType(DropdownButtonFormField<String>));
     await settle(t);
@@ -510,7 +514,7 @@ void main() {
     await t.tap(find.text('Supplier'));
     await settle(t, 20);
     expect(app.portal, Portal.supplier);
-    expect(find.text('Production', skipOffstage: false), findsOneWidget, reason: 'switching keeps you on More');
+    expect(find.text('Make products', skipOffstage: false), findsOneWidget, reason: 'switching keeps you on More');
     await t.tap(find.text('My shop'));
     await settle(t, 20);
     expect(app.portal, Portal.shop);
@@ -576,7 +580,7 @@ void main() {
     expect(find.widgetWithText(TextField, '479000000001'), findsOneWidget);
     await t.enterText(find.widgetWithText(TextField, 'Name *'), 'Ginger beer 400ml');
     await t.enterText(find.widgetWithText(TextField, 'Selling price *'), '180');
-    await t.enterText(find.widgetWithText(TextField, 'Price for shops (wholesale)'), '150');
+    await t.enterText(find.widgetWithText(TextField, 'Price for shops'), '150');
     await t.enterText(find.widgetWithText(TextField, 'How many do you have now?'), '10');
     await settle(t);
     await snap('36-item-form');
@@ -659,11 +663,11 @@ void main() {
     final app = await boot(t, BusinessType.grocery);
     await t.tap(find.widgetWithText(NavigationDestination, 'More'));
     await settle(t);
-    await tapVisible(t, find.text('Stock levels'));
+    await tapVisible(t, find.text('Items left'));
     await settle(t, 20);
-    expect(find.text('Needs attention'), findsWidgets);
+    expect(find.text('Buy soon'), findsWidgets);
     await snap('30-stock-alerts');
-    await t.tap(find.byTooltip('Stock alert settings'));
+    await t.tap(find.byTooltip('Low item warnings'));
     await settle(t);
     await t.tap(find.text('Days ahead to warn'));
     await settle(t);
@@ -671,14 +675,14 @@ void main() {
     await t.tap(find.text('OK'));
     await settle(t, 20);
     expect(app.config!.planDays, 14);
-    await t.tap(find.text('Low-stock level for new items'));
+    await t.tap(find.text('Warn when this many are left (new items)'));
     await settle(t);
     await t.enterText(find.byType(TextField).last, '25');
     await t.tap(find.text('OK'));
     await settle(t, 20);
     expect(app.config!.lowStockDefault, 25);
     await snap('31-stock-alert-settings');
-    await t.tap(find.text('Set the low-stock level for many items'));
+    await t.tap(find.text('Set the warning for many items'));
     await settle(t, 20);
     await t.tap(find.text('All items'));
     await settle(t);
@@ -687,6 +691,27 @@ void main() {
     await settle(t, 20);
     final ps = (await t.runAsync(() => app.repo.products()))!.where((p) => p.trackStock);
     expect(ps.every((p) => p.reorderLevel == 5), isTrue);
+
+    // Tap an item: more came in, then a fresh count.
+    Navigator.of(t.element(find.text('Low item warnings'))).pop();
+    await settle(t, 20);
+    final chilli = ps.firstWhere((p) => p.name == 'Green chillies');
+    Future<double> left() async => (await t.runAsync(() => app.repo.stockLevels()))![chilli.id]!;
+    Future<void> change(String what, String n) async {
+      await tapVisible(t, find.text('Green chillies'));
+      await settle(t);
+      await t.tap(find.text(what));
+      await settle(t);
+      await t.enterText(find.byType(TextField).last, n);
+      await t.tap(find.text('OK'));
+      await settle(t, 20);
+    }
+
+    final before = await left();
+    await change('More came in', '5');
+    expect(await left(), closeTo(before + 5, 0.001));
+    await change('I counted them', '9');
+    expect(await left(), closeTo(9, 0.001));
   });
 
   testWidgets('first run: pick supplier', (t) async {

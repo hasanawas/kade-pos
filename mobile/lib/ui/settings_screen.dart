@@ -29,13 +29,13 @@ class SettingsScreen extends StatelessWidget {
         if (app.isOwner) ...[
           ListTile(leading: const Icon(Icons.store), title: const Text('Business, receipts and invoices'), subtitle: Text(c.shopName), onTap: () => open(const BusinessSettings())),
           ListTile(leading: const Icon(Icons.swap_horiz), title: const Text('Your businesses'), subtitle: Text('${app.businesses.length} on this phone · add, switch or delete'), onTap: () => open(const BusinessesScreen(manage: true))),
-          ListTile(leading: const Icon(Icons.description), title: const Text('Invoices and documents'), subtitle: const Text('Types, design, numbering, VAT, bank details'), onTap: () => open(const InvoiceSettings())),
+          ListTile(leading: const Icon(Icons.description), title: const Text('Invoices and other bills'), subtitle: const Text('Bill types, design, numbers, VAT, bank details'), onTap: () => open(const InvoiceSettings())),
           if (app.features.stock)
-            ListTile(leading: const Icon(Icons.notifications_active_outlined), title: const Text('Stock alerts'), subtitle: Text(c.planDays > 0 ? 'Low-stock levels · warn ${c.planDays} days ahead' : 'Low-stock levels'), onTap: () => open(const StockAlertSettings())),
+            ListTile(leading: const Icon(Icons.notifications_active_outlined), title: const Text('Low item warnings'), subtitle: Text(c.planDays > 0 ? 'Warns ${c.planDays} days before items finish' : 'Warns when few are left'), onTap: () => open(const StockAlertSettings())),
           ListTile(leading: const Icon(Icons.tune), title: const Text('Features'), subtitle: Text('${c.type.label}: switch parts of the app on or off'), onTap: () => open(const FeatureSettings())),
           ListTile(leading: const Icon(Icons.badge), title: const Text('Staff and PIN lock'), subtitle: Text(c.pinLock ? 'PIN needed to open the app' : 'App opens without a PIN'), onTap: () => open(const StaffSettings())),
-          ListTile(leading: const Icon(Icons.backup), title: const Text('Backup and restore'), subtitle: Text(c.lastBackupAt.isEmpty ? 'No backup yet: save one to Google Drive or iCloud' : 'Last backup ${DateFormat('d MMM, h:mm a').format(DateTime.parse(c.lastBackupAt).toLocal())}'), onTap: () => open(const BackupSettings())),
-          ListTile(leading: const Icon(Icons.history), title: const Text('History of changes'), subtitle: const Text('Cancelled bills, returns, stock changes'), onTap: () => open(const AuditScreen())),
+          ListTile(leading: const Icon(Icons.backup), title: const Text('Backup'), subtitle: Text(c.lastBackupAt.isEmpty ? 'No backup yet: save one to Google Drive or iCloud' : 'Last backup ${DateFormat('d MMM, h:mm a').format(DateTime.parse(c.lastBackupAt).toLocal())}'), onTap: () => open(const BackupSettings())),
+          ListTile(leading: const Icon(Icons.history), title: const Text('History of changes'), subtitle: const Text('Cancelled bills, returns, item changes'), onTap: () => open(const AuditScreen())),
         ] else
           const ListTile(leading: Icon(Icons.lock), title: Text('Only the owner can change settings')),
         ListTile(leading: const Icon(Icons.info_outline), title: const Text('About Mudalali'), subtitle: const Text(brandCaption), onTap: () => open(const AboutScreen())),
@@ -161,7 +161,7 @@ class FeatureSettings extends StatelessWidget {
           subtitle: Text(switch (c.role) {
             BusinessRole.shop => 'Shop pages only',
             BusinessRole.supplier => 'Supplier pages only',
-            BusinessRole.both => 'Shop and supplier: switch between them at the top of Home',
+            BusinessRole.both => 'Shop and supplier: change between them at the top of Home',
             BusinessRole.home => 'Orders, bills and profit for things you make',
           }),
           trailing: DropdownButton<BusinessRole>(
@@ -205,28 +205,28 @@ class FeatureSettings extends StatelessWidget {
         ),
         const Divider(),
         sw('Shop counter', 'Make bills at the counter: type prices, tap items or scan', f.retail, (v) => f.retail = v),
-        sw('Wholesale prices and shops', 'A second price for shops; mark customers as shops; routes', f.wholesale, (v) => f.wholesale = v),
+        sw('Prices for shops', 'A second price for shops, and routes', f.wholesale, (v) => f.wholesale = v),
         sw('Orders', 'Take orders with a date, deliver, then make the invoice', f.orders, (v) => f.orders = v),
-        sw('Production', 'Raw materials, recipes and production runs with real cost', f.production, (v) => f.production = v),
+        sw('Make products', 'What each thing is made of, and what it costs you', f.production, (v) => f.production = v),
         sw('Barcode scanning', 'Scan with the camera or a Bluetooth scanner', f.barcode, (v) => f.barcode = v),
         sw('Menu buttons', 'Tap items on a grid instead of scanning', f.menuGrid, (v) => f.menuGrid = v),
         sw('Sell by weight', 'Rice, vegetables and other loose goods', f.weighed, (v) => f.weighed = v),
-        sw('Stock', 'Track stock, receive goods, low stock list', f.stock, (v) => f.stock = v),
-        sw('Customer credit book', '"Pay later" customers and repayments', f.credit, (v) => f.credit = v),
+        sw('Items left', 'Count your items and warn when few are left', f.stock, (v) => f.stock = v),
+        sw('Credit book', 'Customers who pay later', f.credit, (v) => f.credit = v),
         sw('Discounts', 'Item and bill discounts', f.discounts, (v) => f.discounts = v),
         sw('Tables and open orders', 'For hotels, restaurants and cafés', f.tables, (v) {
           f.tables = v;
           if (v && c.tableCount == 0) c.tableCount = 10;
         }),
-        sw('Kitchen tickets', 'Send new items on an order to the kitchen', f.kitchenTickets, (v) => f.kitchenTickets = v),
-        sw('Shifts and cash-up', 'Open with a float, count cash at the end', f.shifts, (v) => f.shifts = v),
+        sw('Send to kitchen', 'Print or show new orders for the kitchen', f.kitchenTickets, (v) => f.kitchenTickets = v),
+        sw('Cash drawer', 'Count the cash when you open and close', f.shifts, (v) => f.shifts = v),
         sw('Sinhala / Tamil names', 'Second name on items and receipts', f.localNames, (v) => f.localNames = v),
-        sw('Invoices and documents', 'Invoices, quotations, receipts, delivery notes and more', f.invoices, (v) => f.invoices = v),
-        sw('Expenses', 'Rent, bills, salaries; shows profit after expenses', f.expenses, (v) => f.expenses = v),
+        sw('Invoices and other bills', 'Invoices, quotations, receipts, delivery notes and more', f.invoices, (v) => f.invoices = v),
+        sw('Expenses', 'Rent, electricity, salaries', f.expenses, (v) => f.expenses = v),
         sw('Suppliers', 'Supplier list, deliveries and payments', f.suppliers, (v) => f.suppliers = v),
         const Divider(),
         SwitchListTile(
-          title: const Text('Manager PIN for voids, returns and big discounts'),
+          title: const Text('Manager PIN to cancel bills, take returns or give big discounts'),
           subtitle: const Text('Only used when the PIN lock is on (Settings > Staff)'),
           value: c.managerApproval,
           onChanged: (v) => set(() => c.managerApproval = v),
@@ -347,7 +347,7 @@ class BackupSettings extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     return Scaffold(
-      appBar: AppBar(title: const Text('Backup and restore')),
+      appBar: AppBar(title: const Text('Backup')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         if (app.cloudAvailable) ...[const GoogleSyncCard(), const SizedBox(height: 24), Text('Or save a backup file yourself', style: Theme.of(context).textTheme.titleMedium), const SizedBox(height: 8)],
         Text('Everything for ${app.config!.shopName} is stored only on this phone. If the phone is lost, broken or reset, the data is gone.\n\n'
@@ -374,13 +374,13 @@ class BackupSettings extends StatelessWidget {
         OutlinedButton.icon(
           style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
           icon: const Icon(Icons.restore),
-          label: const Text('Restore from a backup file'),
+          label: const Text('Get data back from a backup'),
           onPressed: () async {
             final picked = await FilePicker.pickFile();
             if (picked == null) return;
             final bytes = await picked.readAsBytes();
             if (!context.mounted) return;
-            if (!await confirm(context, 'Replace all data?', 'Everything on this phone will be replaced by the backup.', ok: 'Restore', danger: true)) return;
+            if (!await confirm(context, 'Replace all data?', 'Everything on this phone will be replaced by the backup.', ok: 'Get data back', danger: true)) return;
             try {
               await app.repo.importBackup(utf8.decode(bytes));
               await app.reopen();

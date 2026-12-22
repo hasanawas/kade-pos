@@ -94,6 +94,8 @@ const _restaurant = <_Item>[
   ('Coffee', 'කෝපි', 'Drinks', 'each', false, 40, 150, 0),
   ('Lime juice', 'දෙහි යුෂ', 'Drinks', 'each', false, 50, 200, 0),
   ('Faluda', 'ෆලූඩා', 'Drinks', 'each', false, 120, 350, 0),
+  ('Ginger beer (bottle)', '', 'Drinks', 'each', false, 110, 150, 12),
+  ('Water bottle 500ml', '', 'Drinks', 'each', false, 50, 80, 10),
   ('Watalappan', 'වටලප්පන්', 'Desserts', 'each', false, 80, 250, 0),
   ('Curd & treacle', 'මී කිරි පැණි', 'Desserts', 'each', false, 150, 400, 0),
 ];
@@ -153,8 +155,9 @@ Future<void> _loadDemo(Repo repo, BusinessType type) async {
       soldByWeight: it.$5,
       costCents: it.$6 * 100,
       priceCents: it.$7 * 100,
-      trackStock: !type.sellsServices,
-      reorderLevel: type.sellsServices ? 0 : 10,
+      // Food made in the kitchen is not counted, bottles are.
+      trackStock: !type.sellsServices || it.$8 > 0,
+      reorderLevel: type.sellsServices && it.$8 == 0 ? 0 : 10,
       createdAt: nowIso(),
     );
     products.add(await repo.saveProduct(p, openingStock: it.$8 * 5));

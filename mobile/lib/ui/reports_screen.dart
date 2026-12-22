@@ -48,10 +48,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 physics: const NeverScrollableScrollPhysics(),
                 childAspectRatio: 2.3,
                 children: [
-                  Kpi('Net sales', app.money(r.totalCents)),
+                  Kpi('Sales', app.money(r.totalCents)),
                   Kpi('Bills', '${r.bills}'),
                   Kpi('Average bill', app.money(r.averageCents)),
-                  Kpi('Gross profit', app.money(r.profitCents)),
+                  Kpi('Profit before expenses', app.money(r.profitCents)),
                   Kpi('Discounts', app.money(r.discountCents)),
                   Kpi('Returns', app.money(r.returnsCents)),
                   if (app.features.invoices) ...[
@@ -60,7 +60,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   ],
                   if (app.features.expenses) ...[
                     Kpi('Expenses', app.money(r.expensesCents)),
-                    Kpi('Profit after expenses', app.money(r.netProfitCents), color: r.netProfitCents < 0 ? Colors.red.shade50 : Colors.green.shade50),
+                    Kpi('Profit left after expenses', app.money(r.netProfitCents), color: r.netProfitCents < 0 ? Colors.red.shade50 : Colors.green.shade50),
                   ],
                 ],
               ),

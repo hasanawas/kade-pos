@@ -26,7 +26,7 @@ Color statusColor(String s) => switch (s) {
       'Paid' || 'Fully paid' || 'Accepted' || 'Delivered' || 'Issued' || 'Invoiced' => Colors.green.shade700,
       'Ordered' || 'Open' || 'To deliver' => brandAccent,
       'Part paid' || 'Advance paid' => Colors.blue.shade700,
-      'Overdue' => Colors.red.shade700,
+      'Late' => Colors.red.shade700,
       'Cancelled' => Colors.grey,
       _ => Colors.orange.shade800,
     };
@@ -70,7 +70,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
   String rangeLabel = 'Any date';
 
   List<(String, String)> get statusOptions => switch (kind) {
-        InvoiceKind.invoice => [('all', 'Any status'), ('owing', 'Not paid yet'), ('Overdue', 'Overdue'), ('Part paid', 'Part paid'), ('Paid', 'Paid'), ('Cancelled', 'Cancelled')],
+        InvoiceKind.invoice => [('all', 'Any status'), ('owing', 'Not paid yet'), ('Late', 'Late'), ('Part paid', 'Part paid'), ('Paid', 'Paid'), ('Cancelled', 'Cancelled')],
         InvoiceKind.salesOrder => [('all', 'Any status'), ('To deliver', 'To deliver'), ('Invoiced', 'Invoiced'), ('Cancelled', 'Cancelled')],
         InvoiceKind.quotation || InvoiceKind.proforma => [('all', 'Any status'), ('Open', 'Open'), ('Accepted', 'Accepted'), ('Cancelled', 'Cancelled')],
         _ => [('all', 'Any status'), ('Cancelled', 'Cancelled')],
@@ -127,7 +127,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
     if (kind != null && !kinds.contains(kind)) kind = InvoiceKind.invoice;
     final locked = widget.kindLocked && kind != null;
     return Scaffold(
-      appBar: widget.embedded ? null : AppBar(title: Text(locked ? (kind == InvoiceKind.salesOrder && app.portal == Portal.supplier ? 'Orders from shops' : kind!.plural) : 'Invoices and documents')),
+      appBar: widget.embedded ? null : AppBar(title: Text(locked ? (kind == InvoiceKind.salesOrder && app.portal == Portal.supplier ? 'Orders from shops' : kind!.plural) : 'Invoices and other bills')),
       floatingActionButton: locked
           ? FloatingActionButton.extended(
               heroTag: 'new-${kind!.name}',
@@ -191,14 +191,14 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
               }
               final shownTotal = list.where((i) => !i.cancelled && i.kind.showsPrices).fold<int>(0, (s, i) => s + i.totalCents);
               final owed = list.where((i) => !i.cancelled && i.kind == InvoiceKind.invoice).fold<int>(0, (s, i) => s + i.balanceCents);
-              final overdue = list.where((i) => i.status == 'Overdue').fold<int>(0, (s, i) => s + i.balanceCents);
+              final overdue = list.where((i) => i.status == 'Late').fold<int>(0, (s, i) => s + i.balanceCents);
               return ListView(padding: const EdgeInsets.only(bottom: 88), children: [
                 if (kind == InvoiceKind.invoice && list.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     child: Row(children: [
                       Expanded(child: Kpi('Still to collect', app.money(owed))),
-                      Expanded(child: Kpi('Overdue', app.money(overdue), color: overdue > 0 ? Colors.red.shade50 : null)),
+                      Expanded(child: Kpi('Late', app.money(overdue), color: overdue > 0 ? Colors.red.shade50 : null)),
                     ]),
                   ),
                 if (list.isNotEmpty && (status != 'all' || range != null))
@@ -265,7 +265,7 @@ Future<InvoiceDoc> loadInvoiceDoc(AppState app, Invoice i) async {
     customerPhone: i.customerPhone, customerEmail: i.customerEmail, customerAddress: i.customerAddress, lines: lines,
     subtotalCents: i.subtotalCents, discountCents: i.discountCents, taxCents: i.taxCents, taxPct: i.taxPct,
     totalCents: i.totalCents, paidCents: i.paidCents, notes: i.notes,
-    status: i.cancelled ? 'Cancelled' : (i.status == 'Part paid' || i.status == 'Overdue' ? i.status : ''),
+    status: i.cancelled ? 'Cancelled' : (i.status == 'Part paid' || i.status == 'Late' ? i.status : ''),
     photos: {
       for (final e in (await app.repo.productPhotos()).entries)
         if (lines.any((l) => l.productId == e.key)) e.key: e.value,
@@ -387,7 +387,7 @@ Future<void> printOrSharePdf(BuildContext context, AppState app, InvoiceDoc d, {
         files: [await file(), XFile.fromData(utf8.encode(json), name: '$name.mudalali.json', mimeType: 'application/json')],
         fileNameOverrides: ['$name.pdf', '$name.mudalali.json'],
         subject: '${d.title} ${d.number} from ${app.config!.shopName}',
-        text: '${docMessage(app, d)}\n\nUsing Mudalali? Open Purchases, tap "Add a supplier\'s Mudalali invoice" and pick the .mudalali.json file.',
+        text: '${docMessage(app, d)}\n\nUsing Mudalali? Open Goods you bought, tap "Add a supplier\'s Mudalali invoice" and pick the .mudalali.json file.',
       ));
     default:
       await SharePlus.instance.share(ShareParams(files: [await file()], fileNameOverrides: ['$name.pdf'], subject: '${d.title} ${d.number} from ${app.config!.shopName}', text: docMessage(app, d)));
@@ -603,7 +603,7 @@ class InvoiceDetail extends StatelessWidget {
       case 'proforma':
         Navigator.push(context, MaterialPageRoute(builder: (_) => InvoiceEditor(kind: InvoiceKind.proforma, copyOf: inv, existingLines: lines)));
       case 'cancel':
-        if (!await confirm(context, 'Cancel ${inv.number}?', inv.kind.stockSign != 0 ? 'Stock is put back as it was. The number stays used.' : 'It will be marked cancelled. The number stays used.', ok: 'Cancel it', danger: true)) return;
+        if (!await confirm(context, 'Cancel ${inv.number}?', inv.kind.stockSign != 0 ? 'The items go back to your count. The number stays used.' : 'It will be marked cancelled. The number stays used.', ok: 'Cancel it', danger: true)) return;
         if (!context.mounted) return;
         final ok = await managerApproval(context, 'Cancel ${inv.number}');
         if (ok == null) return;
@@ -864,7 +864,7 @@ class _InvoiceEditorState extends State<InvoiceEditor> {
             TextField(controller: desc, autofocus: l.description.isEmpty, maxLines: 3, minLines: 1, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(labelText: 'What is it?', hintText: 'For example delivery')),
             const SizedBox(height: 12),
             Row(children: [
-              Expanded(child: TextField(controller: qty, autofocus: l.description.isNotEmpty, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: 'Quantity${l.unit == 'each' ? '' : ' (${l.unit})'}'))),
+              Expanded(child: TextField(controller: qty, autofocus: l.description.isNotEmpty, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: 'How many${l.unit == 'each' ? '' : ' (${l.unit})'}'))),
               const SizedBox(width: 12),
               Expanded(child: TextField(controller: price, keyboardType: const TextInputType.numberWithOptions(decimal: true), inputFormatters: moneyInput, decoration: const InputDecoration(labelText: 'Price each'))),
             ]),
