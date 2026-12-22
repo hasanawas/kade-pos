@@ -8,6 +8,8 @@ import 'package:provider/provider.dart';
 import '../data/models.dart';
 import '../data/repo.dart';
 import '../state/app_state.dart';
+import 'scan_actions.dart';
+import 'scan_screen.dart';
 import 'common.dart';
 import 'invoices_screen.dart' show StatusChip;
 import 'payment_picker.dart';
@@ -39,7 +41,7 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PurchaseEditor(supplier: widget.supplier))),
         icon: const Icon(Icons.add_shopping_cart),
-        label: const Text('New purchase'),
+        label: const Text('Buy stock'),
       ),
       body: Column(children: [
         Padding(
@@ -309,6 +311,24 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
     if (await editLine(l, isNew: true)) setState(() => lines.add(l));
   }
 
+  /// Scan each box that came in, and type how many and what it cost.
+  Future<void> scanItems(AppState app) => Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ScanScreen(
+            title: 'Scan what you bought',
+            onCode: (c, code) async {
+              final p = await findOrAddItem(c, app, code);
+              if (p == null || !mounted) return null;
+              final l = PurchaseLine(product: p, description: p.name, unit: p.unit, unitCostCents: p.costCents);
+              if (!await editLine(l, isNew: true) || !mounted) return null;
+              setState(() => lines.add(l));
+              return '${p.name}  ·  ${qtyText(l.qty, l.unit)}';
+            },
+          ),
+        ),
+      );
+
   Future<bool> editLine(PurchaseLine l, {bool isNew = false}) async {
     final desc = TextEditingController(text: l.description);
     final qty = TextEditingController(text: isNew ? '' : qtyText(l.qty, 'each'));
@@ -411,19 +431,39 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
           ),
         ]),
         const SizedBox(height: 16),
+        const Text('What did you buy?', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 10),
         Row(children: [
-          Text('Items', style: Theme.of(context).textTheme.titleMedium),
-          const Spacer(),
-          TextButton.icon(onPressed: () => addProduct(app), icon: const Icon(Icons.inventory_2), label: const Text('From items')),
-          TextButton.icon(
+          if (app.features.barcode) ...[
+            Expanded(
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(60), backgroundColor: brandSecondary, foregroundColor: brandPrimary),
+                onPressed: () => scanItems(app),
+                icon: const Icon(Icons.qr_code_scanner, size: 26),
+                label: const Text('Scan', style: TextStyle(fontSize: 16)),
+              ),
+            ),
+            const SizedBox(width: 10),
+          ],
+          Expanded(
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(60), backgroundColor: Colors.white),
+              onPressed: () => addProduct(app),
+              icon: const Icon(Icons.touch_app, size: 26),
+              label: const Text('Choose item', style: TextStyle(fontSize: 16)),
+            ),
+          ),
+        ]),
+        Center(
+          child: TextButton.icon(
             onPressed: () async {
               final l = PurchaseLine(description: '');
               if (await editLine(l, isNew: true)) setState(() => lines.add(l));
             },
             icon: const Icon(Icons.edit_note),
-            label: const Text('Other'),
+            label: const Text('Type something else'),
           ),
-        ]),
+        ),
         if (lines.isEmpty) const Padding(padding: EdgeInsets.all(16), child: Text('No items yet.', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey))),
         for (final l in lines)
           Card(

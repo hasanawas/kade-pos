@@ -39,6 +39,8 @@ flutter:
   assets:
     - assets/fonts/Roboto-Regular.ttf
     - assets/fonts/Roboto-Bold.ttf
+    # Country flags for the currency list, from flag-icons (MIT).
+    - assets/flags/
   fonts:
     # The MUDALALI block letters and the big brand headings.
     - family: Outfit

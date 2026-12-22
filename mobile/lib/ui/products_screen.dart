@@ -28,10 +28,32 @@ class _ProductsScreenState extends State<ProductsScreen> {
     final app = context.watch<AppState>();
     final menu = app.config!.type == BusinessType.restaurant;
     return Scaffold(
-      appBar: AppBar(title: Text(menu ? 'Menu items' : 'Products'), actions: [
-        IconButton(tooltip: 'Categories', onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CategoriesScreen())), icon: const Icon(Icons.category)),
+      appBar: AppBar(title: Text(menu ? 'Menu items' : 'Items'), actions: [
+        PopupMenuButton<String>(
+          tooltip: 'More choices',
+          onSelected: (v) {
+            if (v == 'groups') {
+              Navigator.push(context, MaterialPageRoute(builder: (_) => const CategoriesScreen()));
+            } else if (v == 'hidden') {
+              setState(() {
+                show = 'hidden';
+                cat = null;
+              });
+            } else {
+              setState(() => sort = v);
+            }
+          },
+          itemBuilder: (_) => [
+            CheckedPopupMenuItem(value: 'name', checked: sort == 'name', child: const Text('A to Z')),
+            CheckedPopupMenuItem(value: 'price', checked: sort == 'price', child: const Text('Highest price first')),
+            if (app.features.stock) CheckedPopupMenuItem(value: 'stock', checked: sort == 'stock', child: const Text('Lowest stock first')),
+            const PopupMenuDivider(),
+            const PopupMenuItem(value: 'groups', child: Text('Groups of items')),
+            const PopupMenuItem(value: 'hidden', child: Text('Show hidden items')),
+          ],
+        ),
       ]),
-      floatingActionButton: FloatingActionButton.extended(onPressed: () => edit(null), icon: const Icon(Icons.add), label: const Text('Add')),
+      floatingActionButton: FloatingActionButton.extended(onPressed: () => edit(null), icon: const Icon(Icons.add), label: const Text('Add item')),
       body: FutureBuilder(
         key: ValueKey(app.rev),
         future: Future.wait([app.repo.products(), app.repo.categories(), app.repo.stockLevels(), app.repo.productPhotos()]),
@@ -62,47 +84,47 @@ class _ProductsScreenState extends State<ProductsScreen> {
           return Column(children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-              child: Row(children: [
-                Expanded(child: TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search name or barcode'), onChanged: (v) => setState(() => q = v))),
-                PopupMenuButton<String>(
-                  tooltip: 'Sort',
-                  icon: const Icon(Icons.sort),
-                  initialValue: sort,
-                  onSelected: (v) => setState(() => sort = v),
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'name', child: Text('Sort by name')),
-                    PopupMenuItem(value: 'price', child: Text('Highest price first')),
-                    PopupMenuItem(value: 'stock', child: Text('Lowest stock first')),
-                  ],
-                ),
-              ]),
+              child: TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search items'), onChanged: (v) => setState(() => q = v)),
             ),
+            // One row of choices: what kind, then the owner's own groups.
             SizedBox(
-              height: 44,
+              height: 52,
               child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 8), children: [
                 for (final o in [
-                  ('all', 'Everything'),
-                  if (app.features.stock) ('low', 'Low stock'),
-                  if (app.features.production) ('goods', 'Products'),
+                  ('all', 'All (${products.length})'),
+                  if (app.features.stock) ('low', 'Running low'),
+                  if (app.features.production) ('goods', 'What I sell'),
                   if (app.features.production) ('materials', 'Raw materials'),
-                  ('hidden', 'Hidden'),
+                  if (show == 'hidden') ('hidden', 'Hidden'),
                 ])
                   Padding(
                     padding: const EdgeInsets.all(4),
-                    child: FilterChip(label: Text(o.$2), selected: show == o.$1, onSelected: (_) => setState(() => show = o.$1)),
+                    child: ChoiceChip(
+                      label: Text(o.$2),
+                      selected: cat == null && show == o.$1,
+                      onSelected: (_) => setState(() {
+                        show = o.$1;
+                        cat = null;
+                      }),
+                    ),
                   ),
-              ]),
-            ),
-            SizedBox(
-              height: 48,
-              child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 8), children: [
-                Padding(padding: const EdgeInsets.all(4), child: ChoiceChip(label: Text('All (${products.length})'), selected: cat == null, onSelected: (_) => setState(() => cat = null))),
-                for (final c in cats) Padding(padding: const EdgeInsets.all(4), child: ChoiceChip(label: Text(c.name), selected: cat == c.id, onSelected: (_) => setState(() => cat = c.id))),
+                for (final c in cats)
+                  Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: ChoiceChip(
+                      label: Text(c.name),
+                      selected: cat == c.id,
+                      onSelected: (_) => setState(() {
+                        cat = c.id;
+                        show = 'all';
+                      }),
+                    ),
+                  ),
               ]),
             ),
             Expanded(
               child: shown.isEmpty
-                  ? const EmptyState(Icons.inventory_2, 'Nothing here yet. Tap Add.')
+                  ? EmptyState(Icons.inventory_2, products.isEmpty ? 'Tap Add item to add the first thing you sell.' : 'Nothing found here.')
                   : ListView.separated(
                       padding: const EdgeInsets.only(bottom: 88),
                       itemCount: shown.length,
@@ -113,16 +135,15 @@ class _ProductsScreenState extends State<ProductsScreen> {
                         final low = app.features.stock && p.trackStock && st <= p.reorderLevel;
                         return ListTile(
                           leading: ProductThumb(photos[p.id], icon: p.isMaterial ? Icons.grain : Icons.inventory_2_outlined),
-                          title: Text(p.name, style: TextStyle(color: p.active ? null : Colors.grey)),
+                          title: Text(p.name, style: TextStyle(fontWeight: FontWeight.w600, color: p.active || p.isMaterial ? null : Colors.grey)),
                           subtitle: Text([
                             if (p.nameLocal.isNotEmpty) p.nameLocal,
-                            if (p.barcode.isNotEmpty) p.barcode,
-                            if (app.features.stock && p.trackStock) 'stock ${qtyText(st, p.unit)}',
+                            if (app.features.stock && p.trackStock) st <= 0 ? 'none left' : '${qtyText(st, p.unit)} left${low ? ', running low' : ''}',
                             if (p.isMaterial) 'raw material',
-                            if (!p.active) 'hidden',
+                            if (!p.active && !p.isMaterial) 'hidden',
                           ].join(' · '), style: TextStyle(color: low ? Colors.red.shade700 : null)),
                           trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
-                            Text(p.isMaterial ? 'cost ${amount(p.costCents)}' : '${amount(p.priceCents)}${p.soldByWeight ? '/kg' : ''}', style: const TextStyle(fontWeight: FontWeight.w600)),
+                            Text(p.isMaterial ? 'cost ${app.money(p.costCents)}' : '${app.money(p.priceCents)}${p.soldByWeight ? ' /kg' : ''}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
                             if (app.features.wholesale && p.wholesaleCents > 0) Text('wholesale ${amount(p.wholesaleCents)}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
                           ]),
                           onTap: () => edit(p),
@@ -143,15 +164,18 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
 class ProductForm extends StatefulWidget {
   final Product? product;
-  const ProductForm({super.key, this.product});
+
+  /// Filled in for a new item, when it was just scanned or searched for.
+  final String barcode, name;
+  const ProductForm({super.key, this.product, this.barcode = '', this.name = ''});
   @override
   State<ProductForm> createState() => _ProductFormState();
 }
 
 class _ProductFormState extends State<ProductForm> {
-  late final name = TextEditingController(text: widget.product?.name);
+  late final name = TextEditingController(text: widget.product?.name ?? widget.name);
   late final local = TextEditingController(text: widget.product?.nameLocal);
-  late final barcode = TextEditingController(text: widget.product?.barcode);
+  late final barcode = TextEditingController(text: widget.product?.barcode ?? widget.barcode);
   late final price = TextEditingController(text: widget.product == null ? '' : fromCents(widget.product!.priceCents));
   late final cost = TextEditingController(text: widget.product == null ? '' : fromCents(widget.product!.costCents));
   late final reorder = TextEditingController(text: numText(widget.product?.reorderLevel ?? context.read<AppState>().config?.lowStockDefault ?? 0));
@@ -180,6 +204,12 @@ class _ProductFormState extends State<ProductForm> {
     final app = context.watch<AppState>();
     final f = app.features;
     const gap = SizedBox(height: 12);
+    Widget money(TextEditingController c, String label) => TextField(
+          controller: c,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: moneyInput,
+          decoration: InputDecoration(labelText: label, prefixText: '${app.config!.currency} '),
+        );
     return Scaffold(
       appBar: AppBar(title: Text(widget.product == null ? 'Add item' : 'Edit item'), actions: [
         if (widget.product != null)
@@ -212,85 +242,92 @@ class _ProductFormState extends State<ProductForm> {
             ]),
           ),
           const SizedBox(width: 14),
-          Expanded(child: TextField(controller: name, autofocus: widget.product == null, decoration: const InputDecoration(labelText: 'Name'))),
+          Expanded(child: TextField(controller: name, autofocus: widget.product == null, decoration: const InputDecoration(labelText: 'Name *'))),
         ]),
-        if (f.production)
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            value: material,
-            onChanged: (v) => setState(() => material = v),
-            title: const Text('Raw material or packing'),
-            subtitle: const Text('Used to make your products. Not sold to customers.'),
+        if (f.production) ...[
+          gap,
+          SegmentedButton<bool>(
+            showSelectedIcon: false,
+            segments: const [ButtonSegment(value: false, label: Text('I sell this')), ButtonSegment(value: true, label: Text('I make things from it'))],
+            selected: {material},
+            onSelectionChanged: (v) => setState(() => material = v.first),
           ),
-        if (f.localNames) ...[gap, TextField(controller: local, decoration: const InputDecoration(labelText: 'Name in Sinhala or Tamil (optional)'))],
+        ],
         if (f.barcode) ...[
           gap,
           TextField(
             controller: barcode,
             decoration: InputDecoration(
-              labelText: 'Barcode (optional)',
-              suffixIcon: IconButton(icon: const Icon(Icons.qr_code_scanner), onPressed: () async {
-                final c = await Navigator.push<String>(context, MaterialPageRoute(builder: (_) => const ScanScreen()));
-                if (c != null) barcode.text = c;
-              }),
+              labelText: 'Barcode (if it has one)',
+              suffixIcon: Padding(
+                padding: const EdgeInsets.all(6),
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(backgroundColor: brandSecondary, foregroundColor: brandPrimary, padding: const EdgeInsets.symmetric(horizontal: 12)),
+                  icon: const Icon(Icons.qr_code_scanner),
+                  label: const Text('Scan'),
+                  onPressed: () async {
+                    final c = await Navigator.push<String>(context, MaterialPageRoute(builder: (_) => const ScanScreen()));
+                    if (c != null) barcode.text = c;
+                  },
+                ),
+              ),
             ),
           ),
         ],
         gap,
-        DropdownButtonFormField<String?>(
-          initialValue: cat,
-          decoration: const InputDecoration(labelText: 'Category'),
-          items: [const DropdownMenuItem(value: null, child: Text('None')), for (final c in cats) DropdownMenuItem(value: c.id, child: Text(c.name))],
-          onChanged: (v) => setState(() => cat = v),
-        ),
-        gap,
-        if (!material) Row(children: [
-          Expanded(child: TextField(controller: price, keyboardType: const TextInputType.numberWithOptions(decimal: true), inputFormatters: moneyInput, decoration: InputDecoration(labelText: weight ? 'Price per kg' : 'Selling price', prefixText: '${app.config!.currency} '))),
-          const SizedBox(width: 12),
-          Expanded(child: TextField(controller: cost, keyboardType: const TextInputType.numberWithOptions(decimal: true), inputFormatters: moneyInput, decoration: InputDecoration(labelText: 'Cost (for profit)', prefixText: '${app.config!.currency} '))),
-        ]),
-        if (material)
+        if (!material) money(price, weight ? 'Selling price per kg *' : 'Selling price *'),
+        if (f.wholesale && !material) ...[gap, money(wholesale, 'Price for shops (wholesale)')],
+        if (material) ...[
           DropdownButtonFormField<String>(
             initialValue: unit,
             decoration: const InputDecoration(labelText: 'Measured in'),
             items: [for (final u in {'each', 'kg', 'g', 'L', 'ml', 'm', 'pack', 'roll', unit}) DropdownMenuItem(value: u, child: Text(u))],
             onChanged: (v) => setState(() => unit = v ?? 'each'),
           ),
-        if (material) gap,
-        if (material)
-          TextField(controller: cost, keyboardType: const TextInputType.numberWithOptions(decimal: true), inputFormatters: moneyInput, decoration: InputDecoration(labelText: 'Cost per unit you buy', prefixText: '${app.config!.currency} ')),
-        if (f.wholesale && !material) ...[
+        ],
+        gap,
+        money(cost, material ? 'What you pay for one' : 'What it costs you (to see your profit)'),
+        if (f.stock && track && widget.product == null) ...[
           gap,
-          TextField(
-            controller: wholesale,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            inputFormatters: moneyInput,
-            decoration: InputDecoration(labelText: 'Wholesale price (for shops)', helperText: 'Used on orders and invoices for shop customers', prefixText: '${app.config!.currency} '),
-          ),
+          TextField(controller: opening, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'How many do you have now?')),
         ],
         if (f.production && !material && widget.product != null) ...[
           gap,
           OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
             icon: const Icon(Icons.science_outlined),
-            label: const Text('Recipe: what one unit is made of'),
+            label: const Text('What is one made of?'),
             onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => RecipeScreen(product: widget.product!))),
           ),
         ],
-        if (f.weighed && !material) SwitchListTile(contentPadding: EdgeInsets.zero, value: weight, onChanged: (v) => setState(() => weight = v), title: const Text('Sold loose by weight')),
-        if (f.stock) ...[
-          SwitchListTile(contentPadding: EdgeInsets.zero, value: track, onChanged: (v) => setState(() => track = v), title: const Text('Track stock for this item')),
-          if (track)
-            Row(children: [
-              Expanded(child: TextField(controller: reorder, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Low stock at'))),
-              if (widget.product == null) ...[
-                const SizedBox(width: 12),
-                Expanded(child: TextField(controller: opening, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Stock now'))),
+        gap,
+        Card(
+          margin: EdgeInsets.zero,
+          clipBehavior: Clip.antiAlias,
+          child: ExpansionTile(
+            shape: const Border(),
+            title: const Text('More options', style: TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: Text(f.stock ? 'Group, low-stock warning and more' : 'Group and more'),
+            childrenPadding: const EdgeInsets.fromLTRB(12, 6, 12, 14),
+            children: [
+              DropdownButtonFormField<String?>(
+                initialValue: cat,
+                decoration: const InputDecoration(labelText: 'Group'),
+                items: [const DropdownMenuItem(value: null, child: Text('None')), for (final c in cats) DropdownMenuItem(value: c.id, child: Text(c.name))],
+                onChanged: (v) => setState(() => cat = v),
+              ),
+              if (f.localNames) ...[gap, TextField(controller: local, decoration: const InputDecoration(labelText: 'Name in Sinhala or Tamil'))],
+              if (f.weighed && !material) SwitchListTile(contentPadding: EdgeInsets.zero, value: weight, onChanged: (v) => setState(() => weight = v), title: const Text('Sold loose by weight')),
+              if (f.stock) ...[
+                SwitchListTile(contentPadding: EdgeInsets.zero, value: track, onChanged: (v) => setState(() => track = v), title: const Text('Count how many are left')),
+                if (track) TextField(controller: reorder, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Warn me when this many are left')),
               ],
-            ]),
-        ],
-        if (!material && app.features.retail) SwitchListTile(contentPadding: EdgeInsets.zero, value: active, onChanged: (v) => setState(() => active = v), title: const Text('Show on the sale screen')),
+              if (!material && f.retail) SwitchListTile(contentPadding: EdgeInsets.zero, value: active, onChanged: (v) => setState(() => active = v), title: const Text('Show on the sale screen')),
+            ],
+          ),
+        ),
         const SizedBox(height: 16),
-        FilledButton(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)), onPressed: () => save(app), child: const Text('Save')),
+        FilledButton(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)), onPressed: () => save(app), child: const Text('Save')),
       ]),
     );
   }
@@ -319,7 +356,7 @@ class _ProductFormState extends State<ProductForm> {
       await app.repo.saveProduct(p, openingStock: double.tryParse(opening.text) ?? 0);
       if (photoChanged) await app.repo.saveProductPhoto(p.id, photo);
       app.changed();
-      if (mounted) Navigator.pop(context);
+      if (mounted) Navigator.pop(context, p);
     } catch (e) {
       if (mounted) toast(context, e.toString(), error: true);
     }
@@ -332,10 +369,10 @@ class CategoriesScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     return Scaffold(
-      appBar: AppBar(title: const Text('Categories')),
+      appBar: AppBar(title: const Text('Groups of items')),
       floatingActionButton: FloatingActionButton(
         onPressed: () async {
-          final n = await askText(context, 'New category', label: 'Name');
+          final n = await askText(context, 'New group', label: 'Name, for example Drinks');
           if (n == null || n.trim().isEmpty) return;
           await app.repo.saveCategory(name: n.trim());
           app.changed();
@@ -350,7 +387,7 @@ class CategoriesScreen extends StatelessWidget {
             ListTile(
               title: Text(c.name),
               onTap: () async {
-                final n = await askText(context, 'Rename category', initial: c.name);
+                final n = await askText(context, 'Rename group', initial: c.name);
                 if (n == null || n.trim().isEmpty) return;
                 await app.repo.saveCategory(id: c.id, name: n.trim(), sort: c.sort, color: c.color);
                 app.changed();
@@ -358,7 +395,7 @@ class CategoriesScreen extends StatelessWidget {
               trailing: IconButton(
                 icon: const Icon(Icons.delete_outline),
                 onPressed: () async {
-                  if (!await confirm(context, 'Delete ${c.name}?', 'Items in it are kept, without a category.', ok: 'Delete', danger: true)) return;
+                  if (!await confirm(context, 'Delete ${c.name}?', 'Items in it are kept, without a group.', ok: 'Delete', danger: true)) return;
                   await app.repo.deleteCategory(c.id);
                   app.changed();
                 },

@@ -67,9 +67,9 @@ class SplashScreen extends StatelessWidget {
           alignment: Alignment.center,
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             const BrandMark(size: 104),
-            const SizedBox(height: 22),
-            const BrandName(size: 28),
-            const SizedBox(height: 8),
+            const SizedBox(height: 16),
+            const BrandName(size: 17),
+            const SizedBox(height: 12),
             Text(brandCaption, style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 15)),
             const SizedBox(height: 28),
             if (error == null)

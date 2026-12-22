@@ -8,6 +8,7 @@ import '../data/models.dart';
 import '../state/app_state.dart';
 import 'brand.dart';
 import 'common.dart';
+import 'currency_field.dart';
 
 IconData roleIcon(BusinessRole r) => switch (r) {
       BusinessRole.shop => Icons.storefront,
@@ -35,7 +36,7 @@ class BrandAvatar extends StatelessWidget {
         height: size,
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: logo == null ? brandSecondary.withValues(alpha: 0.15) : Colors.white,
+          color: logo == null ? const Color(0xFFDDF5F1) : Colors.white,
           borderRadius: BorderRadius.circular(size * 0.22),
           border: Border.all(color: Colors.black12),
         ),
@@ -72,7 +73,7 @@ class _SetupScreenState extends State<SetupScreen> {
   final email = TextEditingController();
   final address = TextEditingController();
   final taxNo = TextEditingController();
-  final currency = TextEditingController(text: 'Rs');
+  String country = 'lk', currency = 'Rs';
   BusinessRole role = BusinessRole.shop;
   Uint8List? logo;
   bool busy = false;
@@ -80,11 +81,12 @@ class _SetupScreenState extends State<SetupScreen> {
   Future<void> create() async {
     final app = context.read<AppState>();
     if (name.text.trim().isEmpty) return toast(context, 'Enter the business name', error: true);
+    if (currency.isEmpty) return toast(context, 'Enter the currency symbol', error: true);
     setState(() => busy = true);
     try {
       await app.createBusiness(
         logo: logo, type: type, name: name.text.trim(), address: address.text.trim(), phone: phone.text.trim(), email: email.text.trim(),
-        taxNo: taxNo.text.trim(), currency: currency.text.trim().isEmpty ? 'Rs' : currency.text.trim(),
+        taxNo: taxNo.text.trim(), currency: currency, country: country,
         ownerName: owner.text.trim().isEmpty ? 'Owner' : owner.text.trim(), demo: false,
         role: role,
       );
@@ -163,11 +165,12 @@ class _SetupScreenState extends State<SetupScreen> {
               const SizedBox(height: 12),
               TextField(controller: address, textCapitalization: TextCapitalization.words, maxLines: 2, minLines: 1, decoration: const InputDecoration(labelText: 'Address', prefixIcon: Icon(Icons.place))),
               const SizedBox(height: 12),
-              Row(children: [
-                Expanded(flex: 3, child: TextField(controller: taxNo, decoration: const InputDecoration(labelText: 'VAT / BR number', prefixIcon: Icon(Icons.badge)))),
-                const SizedBox(width: 12),
-                Expanded(child: TextField(controller: currency, decoration: const InputDecoration(labelText: 'Currency'))),
-              ]),
+              TextField(controller: taxNo, decoration: const InputDecoration(labelText: 'VAT / BR number', prefixIcon: Icon(Icons.badge))),
+              const SizedBox(height: 12),
+              CurrencyField(country: country, symbol: currency, onChanged: (c, s) {
+                country = c;
+                currency = s;
+              }),
               const SizedBox(height: 24),
               const Padding(
                 padding: EdgeInsets.only(left: 4),
@@ -197,9 +200,9 @@ class _Hero extends StatelessWidget {
         decoration: const BoxDecoration(gradient: brandGradient, borderRadius: BorderRadius.vertical(bottom: Radius.circular(32))),
         padding: EdgeInsets.fromLTRB(24, MediaQuery.paddingOf(context).top + 28, 24, 30),
         child: Column(children: [
-          const BrandMark(size: 76),
-          const SizedBox(height: 14),
-          const BrandName(size: 24),
+          const BrandMark(size: 84),
+          const SizedBox(height: 12),
+          const BrandName(),
           const SizedBox(height: 16),
           const Text(brandCaption, textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontFamily: 'Outfit', fontSize: 29, fontWeight: FontWeight.w700, height: 1.1)),
           const SizedBox(height: 8),

@@ -1,7 +1,9 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kade_pos/data/businesses.dart';
+import 'package:kade_pos/data/currencies.dart';
 import 'package:kade_pos/data/db.dart';
 import 'package:kade_pos/data/models.dart';
 import 'package:kade_pos/data/repo.dart';
@@ -407,6 +409,32 @@ void main() {
       await r.saveConfig(c);
       expect((await r.config())!.portal, role == BusinessRole.supplier ? Portal.supplier : Portal.shop, reason: 'only "both" can switch');
     }
+  });
+
+  test('currency: every country has a flag, older businesses keep their symbol', () {
+    expect(countries.first.id, 'lk');
+    expect(countries.map((c) => c.id).toSet().length, countries.length);
+    for (final c in countries) {
+      expect(File('assets/flags/${c.id}.png').existsSync(), isTrue, reason: c.name);
+    }
+    ShopConfig load(Map<String, dynamic> j) => ShopConfig.fromJson({'features': <String, dynamic>{}, 'style': <String, dynamic>{}, ...j});
+    expect(load({}).country, 'lk');
+    expect(load({'currency': 'Rs'}).country, 'lk');
+    final typed = load({'currency': 'kr'});
+    expect((typed.country, typed.currency), ('', 'kr'));
+    final india = load(jsonDecode(jsonEncode(load({'currency': '₹', 'country': 'in'}).toJson())) as Map<String, dynamic>);
+    expect((india.country, india.currency), ('in', '₹'));
+  });
+
+  test('WhatsApp numbers use the country of the business', () {
+    expect(waNumber('077 123 4567', 'lk'), '94771234567');
+    expect(waNumber('77 123 4567', 'lk'), '94771234567');
+    expect(waNumber('+94 77 123 4567', 'lk'), '94771234567');
+    expect(waNumber('0094771234567', 'lk'), '94771234567');
+    expect(waNumber('91234 56789', 'in'), '919123456789');
+    expect(waNumber('+94 77 123 4567', 'in'), '94771234567');
+    expect(waNumber('9123 4567', 'sg'), '6591234567');
+    expect(waNumber('0771234567', ''), '0771234567');
   });
 
   test('customer details and reminder text', () async {

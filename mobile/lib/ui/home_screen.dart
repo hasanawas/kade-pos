@@ -41,29 +41,24 @@ class HomeScreen extends StatelessWidget {
     // The supplier portal and the shop portal each get their own shortcuts and dashboard.
     final supplier = app.portal == Portal.supplier;
     final shop = !supplier;
+    // Most used first: the first six show on Home, the rest open with "Show more".
     final actions = <_Action>[
       if (supplier && f.orders && f.invoices) _Action('New order', Icons.assignment, brandSecondary, () => open(const InvoiceEditor(kind: InvoiceKind.salesOrder))),
       if (shop && f.retail) _Action('New sale', Icons.point_of_sale, brandSecondary, onSell),
-      if (supplier && f.production && app.isManager) _Action('Production', Icons.precision_manufacturing, const Color(0xFF9333EA), () => open(const ProduceScreen())),
       if (f.invoices && cfg.docKinds.contains(InvoiceKind.invoice))
-        _Action('Invoice', Icons.description, brandAccent, () => open(const InvoiceEditor(kind: InvoiceKind.invoice))),
-      if (f.invoices) _Action('All bill types', Icons.note_add, const Color(0xFF0D9488), () => startNewDoc(context, app)),
-      if (shop && f.invoices && cfg.docKinds.contains(InvoiceKind.receipt))
-        _Action('Cash receipt', Icons.receipt, const Color(0xFF16A34A), () => open(const InvoiceEditor(kind: InvoiceKind.receipt))),
-      if (f.invoices && cfg.docKinds.contains(InvoiceKind.quotation))
-        _Action('Quotation', Icons.request_quote, const Color(0xFF7C3AED), () => open(const InvoiceEditor(kind: InvoiceKind.quotation))),
-      if (app.isManager && f.suppliers) _Action(supplier && f.production ? 'Buy materials' : 'Buy stock', Icons.shopping_cart_checkout, const Color(0xFFEA580C), () => open(const PurchaseEditor())),
-      if (shop && app.isManager && f.suppliers) _Action("Supplier's Mudalali bill", Icons.file_open, const Color(0xFF0EA5E9), () => importKadeInvoice(context, app)),
-      if (app.isManager && f.expenses) _Action('Expense', Icons.account_balance_wallet, const Color(0xFFDC2626), () => addExpense(context, app)),
+        _Action('New invoice', Icons.description, brandAccent, () => open(const InvoiceEditor(kind: InvoiceKind.invoice))),
+      if (app.isManager) _Action(cfg.type == BusinessType.restaurant && shop ? 'Menu' : 'Items', Icons.inventory_2, const Color(0xFF0D9488), () => open(const ProductsScreen())),
       if (supplier) _Action('Shops', Icons.storefront, brandPrimary, () => open(const CustomersScreen())),
       if (shop && f.credit) _Action('Customers', Icons.people, brandPrimary, () => open(const CustomersScreen())),
-      if (app.isManager) _Action(cfg.type == BusinessType.restaurant && shop ? 'Menu' : 'Items', Icons.inventory_2, brandPrimary, () => open(const ProductsScreen())),
-      if (app.isManager && f.stock) _Action('Stock', Icons.warehouse, brandPrimary, () => open(const StockScreen())),
-      if (shop && f.retail) _Action('Bills', Icons.receipt_long, brandPrimary, () => open(const BillsScreen())),
-      if (supplier && f.production && app.isManager) _Action('Made so far', Icons.history, brandPrimary, () => open(const ProductionScreen())),
+      if (supplier && f.production && app.isManager) _Action('Make products', Icons.precision_manufacturing, const Color(0xFF9333EA), () => open(const ProduceScreen())),
+      if (app.isManager && f.suppliers) _Action(supplier && f.production ? 'Buy materials' : 'Buy stock', Icons.shopping_cart_checkout, const Color(0xFFEA580C), () => open(const PurchaseEditor())),
+      if (app.isManager && f.expenses) _Action('Add expense', Icons.account_balance_wallet, const Color(0xFFDC2626), () => addExpense(context, app)),
       if (app.isManager) _Action('Accounts', Icons.insights, brandPrimary, () => open(const AccountsScreen())),
+      if (app.isManager && f.stock) _Action('Stock', Icons.warehouse, brandPrimary, () => open(const StockScreen())),
+      if (shop && f.retail) _Action('Old bills', Icons.receipt_long, brandPrimary, () => open(const BillsScreen())),
       if (app.isManager) _Action("Today's summary", Icons.summarize, const Color(0xFF7C3AED), () => shareDaySummary(context, app)),
-      if (app.isManager && f.suppliers) _Action('Purchases', Icons.local_shipping, brandPrimary, () => open(const PurchasesScreen())),
+      if (f.invoices) _Action('All bill types', Icons.note_add, const Color(0xFF0D9488), () => startNewDoc(context, app)),
+      if (shop && app.isManager && f.suppliers) _Action("Supplier's Mudalali bill", Icons.file_open, const Color(0xFF0EA5E9), () => importKadeInvoice(context, app)),
     ];
 
     final today = Period.today.range;
@@ -89,6 +84,8 @@ class HomeScreen extends StatelessWidget {
         builder: (context, snap) {
           // Keep the last numbers on screen while new ones load, so Home never blinks empty.
           final d = _keepLast(app.business?.id, snap.data);
+          final fresh = d != null && d.$3.sales + d.$3.docs == 0;
+          final guide = SliverToBoxAdapter(child: d != null && app.isOwner && !cfg.hideGuide ? _Guide(counts: d.$3, onSell: onSell) : null);
           return CustomScrollView(slivers: [
             SliverToBoxAdapter(
               child: Container(
@@ -132,7 +129,23 @@ class HomeScreen extends StatelessWidget {
                 ]),
               ),
             ),
-            if (d != null && app.isManager && supplier)
+            // A new business sees the steps to start, not a page of zeros.
+            if (fresh) guide,
+            const SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(18, 18, 16, 6),
+                child: Text('What would you like to do?', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: brandText)),
+              ),
+            ),
+            SliverToBoxAdapter(child: _Actions(actions)),
+            if (d != null && supplier && d.$4.orders.isNotEmpty && app.isManager)
+              _todo(Icons.assignment, '${d.$4.orders.length} ${d.$4.orders.length == 1 ? 'order' : 'orders'} to deliver', 'Tap to see them', const Color(0xFFDFF6F2), const Color(0xFF0B6F65),
+                  () => open(const InvoicesScreen(initialKind: InvoiceKind.salesOrder))),
+            if (d != null && f.stock && d.$3.lowStock > 0 && app.isManager)
+              _todo(Icons.inventory_2, '${d.$3.lowStock} ${d.$3.lowStock == 1 ? 'item is' : 'items are'} running low', 'Tap to see what to buy', const Color(0xFFFFE3B0), const Color(0xFFB45309),
+                  () => open(const StockScreen())),
+            if (!fresh) guide,
+            if (d != null && !fresh && app.isManager && supplier)
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(10, 14, 10, 0),
                 sliver: SliverGrid.count(
@@ -149,7 +162,7 @@ class HomeScreen extends StatelessWidget {
                   ],
                 ),
               ),
-            if (d != null && app.isManager && !supplier)
+            if (d != null && !fresh && app.isManager && !supplier)
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(10, 14, 10, 0),
                 sliver: SliverGrid.count(
@@ -166,7 +179,7 @@ class HomeScreen extends StatelessWidget {
                   ],
                 ),
               ),
-            if (d != null && app.isManager)
+            if (d != null && !fresh && app.isManager)
               SliverToBoxAdapter(
                 child: Panel(
                   gradient: navyCardGradient,
@@ -176,37 +189,7 @@ class HomeScreen extends StatelessWidget {
                   child: SalesArea(d.$4.days, money: app.money),
                 ),
               ),
-            if (d != null && f.stock && d.$3.lowStock > 0 && app.isManager)
-              SliverToBoxAdapter(
-                child: Card(
-                  margin: const EdgeInsets.fromLTRB(14, 10, 14, 0),
-                  color: const Color(0xFFFFF7E8),
-                  elevation: 0,
-                  child: ListTile(
-                    leading: const CircleAvatar(backgroundColor: Color(0xFFFFE3B0), child: Icon(Icons.inventory_2, color: Color(0xFFB45309))),
-                    title: Text('${d.$3.lowStock} ${d.$3.lowStock == 1 ? 'item is' : 'items are'} running low'),
-                    subtitle: const Text('Tap to see what to buy'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => open(const StockScreen()),
-                  ),
-                ),
-              ),
-            if (d != null && app.isOwner && !cfg.hideGuide) SliverToBoxAdapter(child: _Guide(counts: d.$3, onSell: onSell)),
-            const SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(18, 18, 16, 6),
-                child: Text('What would you like to do?', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: brandText)),
-              ),
-            ),
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
-              sliver: SliverGrid.count(
-                crossAxisCount: 3,
-                childAspectRatio: 1.0,
-                children: [for (final a in actions) _ActionTile(a)],
-              ),
-            ),
-            if (d != null && app.isManager) ...[
+            if (d != null && !fresh && app.isManager) ...[
               if (supplier)
                 SliverToBoxAdapter(
                   child: ChartCard(
@@ -231,6 +214,22 @@ class HomeScreen extends StatelessWidget {
       ),
     );
   }
+
+  /// Something waiting for the owner, in one tappable line.
+  Widget _todo(IconData icon, String title, String hint, Color back, Color ink, VoidCallback onTap) => SliverToBoxAdapter(
+        child: Card(
+          margin: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+          color: Color.alphaBlend(back.withValues(alpha: 0.35), Colors.white),
+          elevation: 0,
+          child: ListTile(
+            leading: CircleAvatar(backgroundColor: back, child: Icon(icon, color: ink)),
+            title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: Text(hint),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: onTap,
+          ),
+        ),
+      );
 }
 
 class _Action {
@@ -239,6 +238,37 @@ class _Action {
   final Color color;
   final VoidCallback onTap;
   _Action(this.label, this.icon, this.color, this.onTap);
+}
+
+/// Six big buttons, and the rest behind "Show more".
+class _Actions extends StatefulWidget {
+  final List<_Action> actions;
+  const _Actions(this.actions);
+  @override
+  State<_Actions> createState() => _ActionsState();
+}
+
+class _ActionsState extends State<_Actions> {
+  bool all = false;
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(10, 4, 10, 4),
+        child: Column(children: [
+          GridView.count(
+            crossAxisCount: 3,
+            shrinkWrap: true,
+            padding: EdgeInsets.zero,
+            physics: const NeverScrollableScrollPhysics(),
+            children: [for (final a in all ? widget.actions : widget.actions.take(6)) _ActionTile(a)],
+          ),
+          if (widget.actions.length > 6)
+            TextButton.icon(
+              onPressed: () => setState(() => all = !all),
+              icon: Icon(all ? Icons.expand_less : Icons.expand_more),
+              label: Text(all ? 'Show less' : 'Show more'),
+            ),
+        ]),
+      );
 }
 
 class _ActionTile extends StatelessWidget {
@@ -261,7 +291,7 @@ class _ActionTile extends StatelessWidget {
             child: Icon(a.icon, color: a.color, size: 24),
           ),
           const SizedBox(height: 8),
-          Text(a.label, textAlign: TextAlign.center, maxLines: 2, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: brandText)),
+          Text(a.label, textAlign: TextAlign.center, maxLines: 2, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: brandText)),
         ]),
       );
 }

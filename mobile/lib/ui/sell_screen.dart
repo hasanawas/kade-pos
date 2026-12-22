@@ -10,7 +10,8 @@ import 'common.dart';
 import 'photos.dart';
 import 'pay_screen.dart';
 import 'receipt.dart';
-import 'scan_screen.dart';
+import 'products_screen.dart';
+import 'scan_actions.dart';
 import 'shift_screen.dart';
 
 class SellScreen extends StatefulWidget {
@@ -46,22 +47,8 @@ class _SellScreenState extends State<SellScreen> {
 
   Cart get cart => context.read<AppState>().cart;
 
-  void add(Product p, [double? qty]) async {
-    final app = context.read<AppState>();
-    if (p.soldByWeight && qty == null) {
-      final q = await weighDialog(context, p, app);
-      if (q == null) return;
-      qty = q;
-    }
-    final q = qty ?? 1;
-    final existing = cart.lines.where((l) => l.productId == p.id && !l.soldByWeight && l.discountCents == 0 && l.note.isEmpty).firstOrNull;
-    if (existing != null && !p.soldByWeight) {
-      existing.qty += q;
-    } else {
-      cart.lines.add(CartLine(key: newId(), productId: p.id, name: p.name, nameLocal: p.nameLocal, unit: p.unit, soldByWeight: p.soldByWeight, qty: q, unitPriceCents: p.priceCents, costCents: p.costCents));
-    }
-    search.clear();
-    app.cartChanged();
+  Future<void> add(Product p) async {
+    if (await addToCart(context, context.read<AppState>(), p)) search.clear();
   }
 
   Future<void> lookup(String code) async {
@@ -81,10 +68,9 @@ class _SellScreenState extends State<SellScreen> {
     return products.where((p) => p.name.toLowerCase().contains(s) || p.nameLocal.contains(q.trim()) || (p.barcode.isNotEmpty && p.barcode.startsWith(s))).take(30).toList();
   }
 
-  Future<void> scan() async {
-    final code = await Navigator.push<String>(context, MaterialPageRoute(builder: (_) => const ScanScreen()));
-    if (code != null) await lookup(code);
-  }
+  Future<void> scan() => scanToBill(context, context.read<AppState>());
+
+  Future<void> addItem() => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProductForm()));
 
   @override
   Widget build(BuildContext context) {
@@ -169,7 +155,8 @@ class _SellScreenState extends State<SellScreen> {
 
   Widget _grid(AppState app) {
     final shown = products.where((p) => cat == null || p.categoryId == cat).toList();
-    if (shown.isEmpty) return const EmptyState(Icons.inventory_2, 'No items yet. Add them in More › Products.');
+    if (products.isEmpty) return _noItems(app);
+    if (shown.isEmpty) return const EmptyState(Icons.inventory_2, 'Nothing in this group yet.');
     final inCart = {for (final l in app.cart.lines) l.productId: (app.cart.lines.where((x) => x.productId == l.productId).fold(0.0, (s, x) => s + x.qty))};
     return GridView.builder(
       padding: const EdgeInsets.all(8),
@@ -210,12 +197,42 @@ class _SellScreenState extends State<SellScreen> {
   }
 
   Widget _cartList(AppState app) {
-    final c = app.cart;
-    if (c.isEmpty) {
-      return EmptyState(app.features.barcode ? Icons.qr_code_scanner : Icons.shopping_basket, app.features.barcode ? 'Scan an item or search to start a bill' : 'Search for an item to start a bill');
-    }
-    return CartLinesView(onChanged: () => app.cartChanged());
+    if (!app.cart.isEmpty) return CartLinesView(onChanged: () => app.cartChanged());
+    final scanner = app.features.barcode;
+    if (products.isEmpty) return _noItems(app);
+    // An empty bill shows the ways to start one: scan, or tap an item.
+    return ListView(padding: const EdgeInsets.only(bottom: 12), children: [
+      if (scanner)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+          child: FilledButton.icon(
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(64), backgroundColor: brandSecondary, foregroundColor: brandPrimary),
+            onPressed: scan,
+            icon: const Icon(Icons.qr_code_scanner, size: 28),
+            label: const Text('Scan items', style: TextStyle(fontSize: 18)),
+          ),
+        ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+        child: Text(scanner ? 'Or tap an item to sell it' : 'Tap an item to sell it', style: const TextStyle(fontWeight: FontWeight.w700)),
+      ),
+      for (final p in products.take(60))
+        ListTile(
+          leading: ProductThumb(photos[p.id]),
+          title: Text(p.name),
+          subtitle: Text('${app.money(p.priceCents)}${p.soldByWeight ? ' per ${p.unit}' : ''}'),
+          trailing: const Icon(Icons.add_circle_outline, size: 28),
+          onTap: () => add(p),
+        ),
+    ]);
   }
+
+  Widget _noItems(AppState app) => EmptyState(
+        Icons.inventory_2,
+        app.isManager ? 'Add what you sell first. Then you can sell it from here.' : 'No items yet. Ask the owner to add them.',
+        action: app.isManager ? 'Add your first item' : null,
+        onAction: addItem,
+      );
 
   Widget _bottomBar(AppState app, {required bool showCartButton}) {
     final c = app.cart;
@@ -280,7 +297,7 @@ class _SellScreenState extends State<SellScreen> {
           alignment: Alignment.centerLeft,
           child: ActionChip(
             avatar: const Icon(Icons.person, size: 18),
-            label: Text(name ?? 'Walk-in', overflow: TextOverflow.ellipsis),
+            label: Text(name ?? 'Add customer', overflow: TextOverflow.ellipsis),
             onPressed: () async {
               final picked = await pickCustomer(context, app, snap.data ?? []);
               if (picked == null) return;
@@ -383,6 +400,25 @@ class _SellScreenState extends State<SellScreen> {
     app.setCart(picked);
     app.changed();
   }
+}
+
+/// Puts an item on the current bill, asking for the weight if it is sold loose. Returns false if cancelled.
+Future<bool> addToCart(BuildContext context, AppState app, Product p) async {
+  var q = 1.0;
+  if (p.soldByWeight) {
+    final w = await weighDialog(context, p, app);
+    if (w == null) return false;
+    q = w;
+  }
+  final cart = app.cart;
+  final same = cart.lines.where((l) => l.productId == p.id && !l.soldByWeight && l.discountCents == 0 && l.note.isEmpty).firstOrNull;
+  if (same != null && !p.soldByWeight) {
+    same.qty += q;
+  } else {
+    cart.lines.add(CartLine(key: newId(), productId: p.id, name: p.name, nameLocal: p.nameLocal, unit: p.unit, soldByWeight: p.soldByWeight, qty: q, unitPriceCents: p.priceCents, costCents: p.costCents));
+  }
+  app.cartChanged();
+  return true;
 }
 
 /// The lines of the current bill, with tap-to-edit.

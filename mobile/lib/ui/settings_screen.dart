@@ -11,6 +11,7 @@ import '../state/app_state.dart';
 import 'brand.dart';
 import 'businesses_screen.dart';
 import 'common.dart';
+import 'currency_field.dart';
 import 'stock_screen.dart';
 import 'invoice_settings.dart';
 
@@ -34,7 +35,7 @@ class SettingsScreen extends StatelessWidget {
           ListTile(leading: const Icon(Icons.tune), title: const Text('Features'), subtitle: Text('${c.type.label}: switch parts of the app on or off'), onTap: () => open(const FeatureSettings())),
           ListTile(leading: const Icon(Icons.badge), title: const Text('Staff and PIN lock'), subtitle: Text(c.pinLock ? 'PIN needed to open the app' : 'App opens without a PIN'), onTap: () => open(const StaffSettings())),
           ListTile(leading: const Icon(Icons.backup), title: const Text('Backup and restore'), subtitle: Text(c.lastBackupAt.isEmpty ? 'No backup yet: save one to Google Drive or iCloud' : 'Last backup ${DateFormat('d MMM, h:mm a').format(DateTime.parse(c.lastBackupAt).toLocal())}'), onTap: () => open(const BackupSettings())),
-          ListTile(leading: const Icon(Icons.history), title: const Text('Audit log'), subtitle: const Text('Voids, returns, stock changes'), onTap: () => open(const AuditScreen())),
+          ListTile(leading: const Icon(Icons.history), title: const Text('History of changes'), subtitle: const Text('Cancelled bills, returns, stock changes'), onTap: () => open(const AuditScreen())),
         ] else
           const ListTile(leading: Icon(Icons.lock), title: Text('Only the owner can change settings')),
         ListTile(leading: const Icon(Icons.info_outline), title: const Text('About Mudalali'), subtitle: const Text(brandCaption), onTap: () => open(const AboutScreen())),
@@ -60,7 +61,6 @@ class _BusinessSettingsState extends State<BusinessSettings> {
     'taxNo': TextEditingController(text: c.taxNo),
     'receiptHeader': TextEditingController(text: c.receiptHeader),
     'receiptFooter': TextEditingController(text: c.receiptFooter),
-    'currency': TextEditingController(text: c.currency),
     'billPrefix': TextEditingController(text: c.billPrefix),
     'servicePct': TextEditingController(text: c.servicePct == 0 ? '' : '${c.servicePct}'),
     'tableCount': TextEditingController(text: '${c.tableCount}'),
@@ -89,14 +89,17 @@ class _BusinessSettingsState extends State<BusinessSettings> {
           Expanded(child: f('email', 'Email', kb: TextInputType.emailAddress)),
         ]),
         f('taxNo', 'VAT / BR number'),
+        CurrencyField(country: c.country, symbol: c.currency, onChanged: (country, symbol) => c
+          ..country = country
+          ..currency = symbol),
+        const Padding(
+          padding: EdgeInsets.fromLTRB(4, 6, 4, 8),
+          child: Text('This changes the sign on every price and bill. It does not convert the amounts.', style: TextStyle(color: Colors.grey, fontSize: 13)),
+        ),
         head('Receipts'),
         f('receiptHeader', 'Extra line at the top of receipts'),
         f('receiptFooter', 'Message at the bottom of receipts'),
-        Row(children: [
-          Expanded(child: f('currency', 'Currency symbol')),
-          const SizedBox(width: 12),
-          Expanded(child: f('billPrefix', 'Bill number letter')),
-        ]),
+        f('billPrefix', 'Bill number letter'),
         if (c.features.tables)
           Row(children: [
             Expanded(child: f('tableCount', 'Number of tables', kb: TextInputType.number)),
@@ -108,6 +111,7 @@ class _BusinessSettingsState extends State<BusinessSettings> {
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
           onPressed: () async {
             if (ctl['shopName']!.text.trim().isEmpty) return toast(context, 'Enter the business name', error: true);
+            if (c.currency.isEmpty) return toast(context, 'Enter the currency symbol', error: true);
             c
               ..ownerName = ctl['ownerName']!.text.trim()
               ..email = ctl['email']!.text.trim()
@@ -117,7 +121,6 @@ class _BusinessSettingsState extends State<BusinessSettings> {
               ..phone = ctl['phone']!.text.trim()
               ..receiptHeader = ctl['receiptHeader']!.text.trim()
               ..receiptFooter = ctl['receiptFooter']!.text.trim()
-              ..currency = ctl['currency']!.text.trim().isEmpty ? 'Rs' : ctl['currency']!.text.trim()
               ..billPrefix = ctl['billPrefix']!.text.trim().isEmpty ? 'A' : ctl['billPrefix']!.text.trim().toUpperCase()
               ..tableCount = int.tryParse(ctl['tableCount']!.text) ?? c.tableCount
               ..servicePct = double.tryParse(ctl['servicePct']!.text) ?? 0;

@@ -99,12 +99,12 @@ class AppState extends ChangeNotifier {
   Future<void> createBusiness({
     Uint8List? logo,
     required BusinessType type, required String name, String address = '', String phone = '', String email = '',
-    String taxNo = '', String currency = 'Rs', required String ownerName, String? ownerPin, bool demo = false, BusinessRole? role,
+    String taxNo = '', String currency = 'Rs', String country = 'lk', required String ownerName, String? ownerPin, bool demo = false, BusinessRole? role,
   }) async {
     final b = await registry.add(name, type);
     final db = await registry.openDb(b);
     await setupShop(Repo(db), type: type, shopName: name, address: address, phone: phone, email: email, taxNo: taxNo,
-        currency: currency, ownerName: ownerName, ownerPin: ownerPin, demo: demo, role: role);
+        currency: currency, country: country, ownerName: ownerName, ownerPin: ownerPin, demo: demo, role: role);
     if (logo != null) await Repo(db).saveLogo(logo);
     await db.close();
     await openBusiness(b);

@@ -621,6 +621,9 @@ class ShopConfig {
   BusinessType type;
   Features features;
   String shopName, address, phone, receiptHeader, receiptFooter, currency, billPrefix;
+
+  /// The country picked for the currency (an id in currencies.dart), or '' when the symbol was typed by hand.
+  String country;
   String ownerName, email, taxNo, invoicePrefix, quotePrefix, invoiceTerms, bankDetails;
   int tableCount;
   double servicePct, taxPct;
@@ -651,7 +654,7 @@ class ShopConfig {
 
   ShopConfig({
     required this.type, required this.features, required this.shopName, this.address = '', this.phone = '',
-    this.receiptHeader = '', this.receiptFooter = 'Thank you, come again!', this.currency = 'Rs', this.billPrefix = 'A',
+    this.receiptHeader = '', this.receiptFooter = 'Thank you, come again!', this.currency = 'Rs', this.country = 'lk', this.billPrefix = 'A',
     this.tableCount = 0, this.servicePct = 0, this.managerApproval = true, this.nextBillNo = 1,
     this.ownerName = '', this.email = '', this.taxNo = '', this.invoicePrefix = 'INV-', this.quotePrefix = 'QT-',
     this.invoiceTerms = 'Payment due within 14 days.', this.bankDetails = '', this.taxPct = 0,
@@ -704,7 +707,7 @@ class ShopConfig {
 
   Map<String, Object?> toJson() => {
         'type': type.name, 'features': features.toJson(), 'shopName': shopName, 'address': address, 'phone': phone,
-        'receiptHeader': receiptHeader, 'receiptFooter': receiptFooter, 'currency': currency, 'billPrefix': billPrefix,
+        'receiptHeader': receiptHeader, 'receiptFooter': receiptFooter, 'currency': currency, 'country': country, 'billPrefix': billPrefix,
         'tableCount': tableCount, 'servicePct': servicePct, 'managerApproval': managerApproval, 'nextBillNo': nextBillNo,
         'ownerName': ownerName, 'email': email, 'taxNo': taxNo, 'invoicePrefix': invoicePrefix, 'quotePrefix': quotePrefix,
         'invoiceTerms': invoiceTerms, 'bankDetails': bankDetails, 'taxPct': taxPct, 'nextInvoiceNo': nextInvoiceNo,
@@ -724,6 +727,8 @@ class ShopConfig {
       receiptHeader: (j['receiptHeader'] ?? '') as String,
       receiptFooter: (j['receiptFooter'] ?? '') as String,
       currency: (j['currency'] ?? 'Rs') as String,
+      // Businesses made before the currency list: Rs meant Sri Lanka, anything else was typed by hand.
+      country: (j['country'] ?? ((j['currency'] ?? 'Rs') == 'Rs' ? 'lk' : '')) as String,
       billPrefix: (j['billPrefix'] ?? 'A') as String,
       tableCount: (j['tableCount'] ?? 0) as int,
       servicePct: ((j['servicePct'] ?? 0) as num).toDouble(),
