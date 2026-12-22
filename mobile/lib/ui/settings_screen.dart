@@ -8,6 +8,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../data/models.dart';
 import '../state/app_state.dart';
+import 'brand.dart';
 import 'businesses_screen.dart';
 import 'common.dart';
 import 'stock_screen.dart';
@@ -36,7 +37,7 @@ class SettingsScreen extends StatelessWidget {
           ListTile(leading: const Icon(Icons.history), title: const Text('Audit log'), subtitle: const Text('Voids, returns, stock changes'), onTap: () => open(const AuditScreen())),
         ] else
           const ListTile(leading: Icon(Icons.lock), title: Text('Only the owner can change settings')),
-        ListTile(leading: const Icon(Icons.info_outline), title: const Text('About'), subtitle: const Text('Mudalali 1.0 · all data stays on this phone')),
+        ListTile(leading: const Icon(Icons.info_outline), title: const Text('About Mudalali'), subtitle: const Text(brandCaption), onTap: () => open(const AboutScreen())),
       ]),
     );
   }

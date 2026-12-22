@@ -6,8 +6,8 @@ import 'package:provider/provider.dart';
 
 import '../data/models.dart';
 import '../state/app_state.dart';
+import 'brand.dart';
 import 'common.dart';
-import 'theme.dart';
 
 IconData roleIcon(BusinessRole r) => switch (r) {
       BusinessRole.shop => Icons.storefront,
@@ -197,27 +197,25 @@ class _Hero extends StatelessWidget {
         decoration: const BoxDecoration(gradient: brandGradient, borderRadius: BorderRadius.vertical(bottom: Radius.circular(32))),
         padding: EdgeInsets.fromLTRB(24, MediaQuery.paddingOf(context).top + 28, 24, 30),
         child: Column(children: [
-          const BrandMark(size: 72),
-          const SizedBox(height: 16),
-          const Text('Welcome to Mudalali', textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontFamily: 'PlusJakartaSans', fontSize: 28, fontWeight: FontWeight.w800, letterSpacing: -0.8)),
-          const SizedBox(height: 6),
-          Text('Run your shop or your supply business from one app: sales, invoices, stock and accounts.',
-              textAlign: TextAlign.center, style: TextStyle(color: Colors.white.withValues(alpha: 0.78), fontSize: 15, height: 1.35)),
-          const SizedBox(height: 16),
-          Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
-            for (final (icon, label) in const [(Icons.point_of_sale, 'Sell'), (Icons.description, 'Invoices'), (Icons.inventory_2, 'Stock'), (Icons.insights, 'Accounts')])
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(20)),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(icon, size: 15, color: brandSecondary),
-                  const SizedBox(width: 6),
-                  Text(label, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
-                ]),
-              ),
-          ]),
+          const BrandMark(size: 76),
           const SizedBox(height: 14),
-          Text('No account needed. Your data stays on this phone.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 12.5)),
+          const BrandName(size: 24),
+          const SizedBox(height: 16),
+          const Text(brandCaption, textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontFamily: 'Outfit', fontSize: 29, fontWeight: FontWeight.w700, height: 1.1)),
+          const SizedBox(height: 8),
+          Text(brandPromise, textAlign: TextAlign.center, style: TextStyle(color: Colors.white.withValues(alpha: 0.82), fontSize: 15, height: 1.35)),
+          const SizedBox(height: 18),
+          for (final (icon, title, _) in brandBenefits)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 5),
+              child: Row(children: [
+                Icon(icon, size: 20, color: const Color(0xFF5EEAD4)),
+                const SizedBox(width: 12),
+                Expanded(child: Text(title, style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600))),
+              ]),
+            ),
+          const SizedBox(height: 14),
+          Text('Works without internet. No account needed.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 13)),
         ]),
       );
 }

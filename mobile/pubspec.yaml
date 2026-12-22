@@ -1,5 +1,5 @@
 name: kade_pos
-description: "A new Flutter project."
+description: "Mudalali: bills, stock and accounts for shops and suppliers."
 publish_to: 'none'
 version: 0.1.0+1
 
@@ -40,8 +40,8 @@ flutter:
     - assets/fonts/Roboto-Regular.ttf
     - assets/fonts/Roboto-Bold.ttf
   fonts:
-    # The Mudalali name on the splash and welcome pages.
-    - family: PlusJakartaSans
+    # The MUDALALI block letters and the big brand headings.
+    - family: Outfit
       fonts:
-        - asset: assets/fonts/PlusJakartaSans-ExtraBold.ttf
-          weight: 800
+        - asset: assets/fonts/Outfit-Bold.ttf
+          weight: 700

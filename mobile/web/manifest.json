@@ -5,7 +5,7 @@
     "display": "standalone",
     "background_color": "#15304B",
     "theme_color": "#15304B",
-    "description": "Point of sale and invoices for small businesses. Data stays on your device.",
+    "description": "Bill it. Track it. Grow it. Send bills on WhatsApp, track your stock and see who owes you money.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

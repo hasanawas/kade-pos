@@ -10,6 +10,7 @@ import 'ui/common.dart';
 import 'ui/home_shell.dart';
 import 'ui/login_screen.dart';
 import 'ui/setup_screen.dart';
+import 'ui/brand.dart';
 import 'ui/theme.dart';
 
 Future<void> main() async {
@@ -66,6 +67,10 @@ class SplashScreen extends StatelessWidget {
           alignment: Alignment.center,
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             const BrandMark(size: 104),
+            const SizedBox(height: 22),
+            const BrandName(size: 28),
+            const SizedBox(height: 8),
+            Text(brandCaption, style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 15)),
             const SizedBox(height: 28),
             if (error == null)
               const SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: brandSecondary))
