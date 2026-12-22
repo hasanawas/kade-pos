@@ -180,7 +180,7 @@ class HomeScreen extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(18, MediaQuery.paddingOf(context).top + 14, 8, 18),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          BrandAvatar(logo: app.logo, type: cfg.type, size: 42),
+          BrandAvatar(logo: app.logo, config: cfg, size: 42),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -345,7 +345,7 @@ class _Guide extends StatelessWidget {
       app.portal == Portal.shop
           ? ('Make your first bill', 'Choose items and tap Paid cash', counts.sales + counts.docs > 0, onSell)
           : ('Add your first order', 'Who it is for, what they want and when', counts.sales + counts.docs > 0, onSell),
-      ('Add what you sell', 'Names and prices, so a bill takes a few taps', counts.products > 0, () => open(hasStarterList(cfg.type) ? const StarterList() : const ProductsScreen())),
+      ('Add what you sell', 'Names and prices, so a bill takes a few taps', counts.products > 0, () => open(hasStarterList(cfg) ? const StarterList() : const ProductsScreen())),
       ('Add your logo, phone and address', 'For a detailed bill or receipt', app.logo != null || cfg.phone.isNotEmpty, () => open(const BusinessSettings())),
       if (app.features.invoices)
         ('Add bank details for invoices', 'So customers know where to pay', cfg.bankDetails.trim().isNotEmpty, () => open(const InvoiceSettings())),

@@ -5,6 +5,7 @@ import 'ui.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../data/industries.dart';
 import '../data/models.dart';
 import '../state/app_state.dart';
 import 'brand.dart';
@@ -32,7 +33,7 @@ class SettingsScreen extends StatelessWidget {
           ListTile(leading: const Icon(Icons.description), title: const Text('Invoices and other bills'), subtitle: const Text('Bill types, design, numbers, VAT, bank details'), onTap: () => open(const InvoiceSettings())),
           if (app.features.stock)
             ListTile(leading: const Icon(Icons.notifications_active_outlined), title: const Text('Low item warnings'), subtitle: Text(c.planDays > 0 ? 'Warns ${c.planDays} days before items finish' : 'Warns when few are left'), onTap: () => open(const StockAlertSettings())),
-          ListTile(leading: const Icon(Icons.tune), title: const Text('Features'), subtitle: Text('${c.type.label}: switch parts of the app on or off'), onTap: () => open(const FeatureSettings())),
+          ListTile(leading: const Icon(Icons.tune), title: const Text('Features'), subtitle: Text('${tr(c.line.label)}: switch parts of the app on or off'), onTap: () => open(const FeatureSettings())),
           ListTile(leading: const Icon(Icons.badge), title: const Text('Staff and PIN lock'), subtitle: Text(c.pinLock ? 'PIN needed to open the app' : 'App opens without a PIN'), onTap: () => open(const StaffSettings())),
           ListTile(leading: const Icon(Icons.backup), title: const Text('Backup'), subtitle: Text(c.lastBackupAt.isEmpty ? 'No backup yet: save one to Google Drive or iCloud' : 'Last backup ${uiDate('d MMM, h:mm a').format(DateTime.parse(c.lastBackupAt).toLocal())}'), onTap: () => open(const BackupSettings())),
           ListTile(leading: const Icon(Icons.history), title: const Text('History of changes'), subtitle: const Text('Cancelled bills, returns, item changes'), onTap: () => open(const AuditScreen())),
@@ -188,19 +189,20 @@ class FeatureSettings extends StatelessWidget {
         ),
         ListTile(
           title: const Text('Business type'),
-          subtitle: Text('${c.type.label}. Changing it resets the switches below to suit that business.'),
-          trailing: DropdownButton<BusinessType>(
-            value: c.type,
-            items: [for (final t in {...mainTypes, c.type}) DropdownMenuItem(value: t, child: Text(t.label))],
-            onChanged: (t) => t == null
+          subtitle: const Text('Changing it resets the switches below to suit that business.'),
+          trailing: DropdownButton<Industry>(
+            value: c.line,
+            items: [for (final i in {...industriesFor(c.role), c.line}) DropdownMenuItem(value: i, child: Text(i.label))],
+            onChanged: (i) => i == null || i == c.line
                 ? null
                 : set(() {
-                    final role = c.role;
-                    c.type = t;
-                    c.features = Features.preset(t);
-                    // A shop type keeps the supplier side if the business had it.
-                    if (t != BusinessType.manufacturer && t != BusinessType.home && role.hasSupplier) c.features.applyRole(BusinessRole.both);
-                    if (t == BusinessType.restaurant && c.tableCount == 0) c.tableCount = 10;
+                    // Someone working from home who picks a shop becomes a shop. Everyone else keeps what they do.
+                    final role = i.type == BusinessType.home ? BusinessRole.home : (c.role == BusinessRole.home ? BusinessRole.shop : c.role);
+                    c.type = i.type;
+                    c.industry = i.id;
+                    c.features = Features.preset(i.type)..applyRole(role);
+                    if (!i.makes) c.features.production = false;
+                    if (i.type == BusinessType.restaurant && c.tableCount == 0) c.tableCount = 10;
                   }),
           ),
         ),

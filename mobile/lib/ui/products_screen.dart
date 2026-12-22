@@ -50,7 +50,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
             CheckedPopupMenuItem(value: 'price', checked: sort == 'price', child: const Text('Highest price first')),
             if (app.features.stock) CheckedPopupMenuItem(value: 'stock', checked: sort == 'stock', child: const Text('Lowest stock first')),
             const PopupMenuDivider(),
-            if (hasStarterList(app.config!.type)) const PopupMenuItem(value: 'list', child: Text('Add from the ready list')),
+            if (hasStarterList(app.config!)) const PopupMenuItem(value: 'list', child: Text('Add from the ready list')),
             const PopupMenuItem(value: 'groups', child: Text('Groups of items')),
             const PopupMenuItem(value: 'hidden', child: Text('Show hidden items')),
           ],
@@ -127,7 +127,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
             ),
             Expanded(
               child: shown.isEmpty
-                  ? products.isEmpty && hasStarterList(app.config!.type)
+                  ? products.isEmpty && hasStarterList(app.config!)
                       ? EmptyState(Icons.checklist, 'Start from a ready list: type your prices and save.', action: 'Open the list', onAction: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StarterList())))
                       : EmptyState(Icons.inventory_2, products.isEmpty ? 'Tap Add item to add the first thing you sell.' : 'Nothing found here.')
                   : ListView.separated(

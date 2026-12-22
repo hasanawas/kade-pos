@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../data/repo.dart';
+import '../data/industries.dart';
 import '../data/models.dart';
 import '../state/app_state.dart';
 import 'common.dart';
@@ -97,7 +98,7 @@ const _lists = <BusinessType, List<(String, List<_Line>)>>{
   ],
 };
 
-bool hasStarterList(BusinessType t) => _lists.containsKey(t);
+bool hasStarterList(ShopConfig c) => c.line.readyList && _lists.containsKey(c.type);
 
 /// A ready list of common things. The owner types a price next to what they sell and saves them all at once.
 class StarterList extends StatefulWidget {

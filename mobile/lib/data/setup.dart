@@ -1,10 +1,11 @@
 import 'dart:math';
 
+import 'industries.dart';
 import 'models.dart';
 import 'repo.dart';
 
 /// First-run setup: creates the shop, its owner, and (optionally) sample products and sales.
-Future<void> setupShop(Repo repo, {required BusinessType type, required String shopName, String address = '', String phone = '', String email = '', String taxNo = '', String currency = 'Rs', String country = 'lk', required String ownerName, String? ownerPin, bool demo = false, BusinessRole? role, bool barcodes = true}) async {
+Future<void> setupShop(Repo repo, {required BusinessType type, required String shopName, String address = '', String phone = '', String email = '', String taxNo = '', String currency = 'Rs', String country = 'lk', required String ownerName, String? ownerPin, bool demo = false, BusinessRole? role, bool barcodes = true, Industry? industry}) async {
   await repo.wipe();
   // A supplier on its own is always the manufacturer type; a shop that also supplies keeps its shop type.
   if (role == BusinessRole.supplier) type = BusinessType.manufacturer;
@@ -13,8 +14,10 @@ Future<void> setupShop(Repo repo, {required BusinessType type, required String s
   final features = Features.preset(type);
   if (role != null) features.applyRole(role);
   if (!barcodes) features.barcode = false;
+  if (industry != null && !industry.makes) features.production = false;
   await repo.saveConfig(ShopConfig(
     type: type,
+    industry: industry?.id ?? '',
     features: features,
     shopName: shopName,
     address: address,
