@@ -197,9 +197,9 @@ class _Hero extends StatelessWidget {
         decoration: const BoxDecoration(gradient: brandGradient, borderRadius: BorderRadius.vertical(bottom: Radius.circular(32))),
         padding: EdgeInsets.fromLTRB(24, MediaQuery.paddingOf(context).top + 28, 24, 30),
         child: Column(children: [
-          const BrandMark(size: 76),
-          const SizedBox(height: 14),
-          const BrandName(size: 24),
+          const BrandMark(size: 84),
+          const SizedBox(height: 12),
+          const BrandName(),
           const SizedBox(height: 16),
           const Text(brandCaption, textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontFamily: 'Outfit', fontSize: 29, fontWeight: FontWeight.w700, height: 1.1)),
           const SizedBox(height: 8),

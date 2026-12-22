@@ -20,16 +20,16 @@ const brandBenefits = [
   (Icons.insights, 'See your real profit', 'Sales, costs and expenses added up for you.'),
 ];
 
-/// MUDALALI in spaced block letters. Always written this way beside or under the logo.
+/// MUDALALI in spaced block letters, as a small label under the logo so the caption leads.
 class BrandName extends StatelessWidget {
   final double size;
   final Color color;
-  const BrandName({super.key, this.size = 28, this.color = Colors.white});
+  const BrandName({super.key, this.size = 14, this.color = const Color(0xDDFFFFFF)});
   @override
   Widget build(BuildContext context) => Padding(
         // Balances the space after the last letter, so the name sits in the centre.
-        padding: EdgeInsets.only(left: size * 0.14),
-        child: Text('MUDALALI', style: TextStyle(fontFamily: 'Outfit', fontWeight: FontWeight.w700, fontSize: size, height: 1.1, letterSpacing: size * 0.14, color: color)),
+        padding: EdgeInsets.only(left: size * 0.2),
+        child: Text('MUDALALI', style: TextStyle(fontFamily: 'Outfit', fontWeight: FontWeight.w700, fontSize: size, height: 1.1, letterSpacing: size * 0.2, color: color)),
       );
 }
 
@@ -113,9 +113,9 @@ class AboutScreen extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(20, 26, 20, 26),
           child: Column(children: [
             const BrandMark(size: 84),
-            const SizedBox(height: 16),
-            const BrandName(size: 26),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
+            const BrandName(),
+            const SizedBox(height: 14),
             const Text(brandCaption, textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600)),
           ]),
         ),
