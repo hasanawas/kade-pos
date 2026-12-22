@@ -41,6 +41,8 @@ flutter:
     - assets/fonts/Roboto-Bold.ttf
     # Country flags for the currency list, from flag-icons (MIT).
     - assets/flags/
+    # Pictures for the things people sell: Fluent Emoji by Microsoft (MIT).
+    - assets/pictures/
   fonts:
     # The MUDALALI block letters and the big brand headings.
     - family: Outfit

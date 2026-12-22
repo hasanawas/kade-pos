@@ -17,6 +17,7 @@ import 'products_screen.dart';
 import 'scan_actions.dart';
 import 'shift_screen.dart';
 import 'starter_list.dart';
+import '../data/pictures.dart';
 
 class SellScreen extends StatefulWidget {
   const SellScreen({super.key});
@@ -323,7 +324,7 @@ class _SellScreenState extends State<SellScreen> {
       itemCount: r.length,
       separatorBuilder: (_, _) => const Divider(height: 1),
       itemBuilder: (_, i) => ListTile(
-        leading: photos[r[i].id] == null ? null : ProductThumb(photos[r[i].id], size: 40),
+        leading: ProductThumb(photos[r[i].id], name: r[i].name, size: 40),
         title: Text(r[i].name),
         subtitle: r[i].nameLocal.isEmpty ? null : Text(r[i].nameLocal),
         trailing: Text('${app.money(r[i].priceCents)}${perUnit(r[i].unit)}'),
@@ -354,11 +355,11 @@ class _SellScreenState extends State<SellScreen> {
             child: Padding(
               padding: const EdgeInsets.all(10),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                if (photos[p.id] == null)
+                if (photos[p.id] == null && pictureFor(p.name) == null)
                   Text(p.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600))
                 else
                   Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    ProductThumb(photos[p.id], size: 38),
+                    ProductThumb(photos[p.id], name: p.name, size: 38),
                     const SizedBox(width: 8),
                     Expanded(child: Text(p.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13))),
                   ]),

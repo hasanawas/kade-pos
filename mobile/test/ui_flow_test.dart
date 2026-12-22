@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kade_pos/data/businesses.dart';
+import 'package:kade_pos/data/industries.dart';
 import 'package:kade_pos/data/models.dart';
 import 'package:kade_pos/data/repo.dart';
 import 'package:kade_pos/main.dart';
@@ -12,6 +13,7 @@ import 'package:kade_pos/ui/businesses_screen.dart';
 import 'package:kade_pos/ui/expenses_screen.dart';
 import 'package:kade_pos/ui/item_picker.dart';
 import 'package:kade_pos/ui/products_screen.dart';
+import 'package:kade_pos/ui/starter_list.dart';
 import 'package:kade_pos/ui/l10n.dart';
 import 'package:kade_pos/ui/settings_screen.dart';
 import 'package:kade_pos/ui/stats_screen.dart';
@@ -959,10 +961,10 @@ void main() {
       await t.tap(find.text('Choose from a ready list'));
       await settle(t);
       for (final i in items) {
-        final row = find.ancestor(of: find.text(i), matching: find.byType(Row)).first;
+        final row = find.ancestor(of: find.text(i), matching: find.byType(Row)).at(1);
         await t.ensureVisible(row);
-        await t.enterText(find.descendant(of: row, matching: find.byType(TextField)).last, '100');
-        if (i == 'Water bottle' || type == BusinessType.grocery) await t.enterText(find.descendant(of: row, matching: find.byType(TextField)).first, '24');
+        await t.enterText(find.descendant(of: row, matching: find.byType(TextField)).first, '100');
+        if (i == 'Water bottle' || type == BusinessType.grocery) await t.enterText(find.descendant(of: row, matching: find.byType(TextField)).last, '24');
         await t.pump();
       }
       await snap('96-list-$k');
@@ -1194,6 +1196,74 @@ void main() {
     await settle(t, 20);
     expect(find.text('NHP10-6543210', skipOffstage: false), findsOneWidget);
     await snap('55-car-invoice');
+  });
+
+  testWidgets('pictures: the ready list has pictures and every row can be changed', (t) async {
+    final app = await boot(t, null);
+    await pickKind(t, 'Shop owner', 'Bakery');
+    await t.enterText(find.byType(TextField).first, 'Perera Bakery');
+    await tapVisible(t, find.text('Start'));
+    await settle(t, 30);
+    Navigator.push(t.element(find.byType(Scaffold).first), MaterialPageRoute<void>(builder: (_) => const StarterList()));
+    await settle(t, 30);
+    await snap('60-ready-list');
+    // Change a name; the price typed before stays with it.
+    await t.enterText(find.widgetWithText(TextField, 'Price').first, '180');
+    await settle(t);
+    await t.tap(find.text('Bread loaf'));
+    await settle(t, 20);
+    await snap('61-change-item');
+    await t.enterText(find.widgetWithText(TextField, 'Bread loaf'), 'Big loaf');
+    await t.tap(find.widgetWithText(FilledButton, 'Save'));
+    await settle(t, 20);
+    expect(find.text('Bread loaf'), findsNothing);
+    // Pick another picture for it.
+    await t.tap(find.byTooltip('Change the picture').first);
+    await settle(t, 20);
+    await snap('62-picture-from');
+    await t.tap(find.text('Choose a picture'));
+    await settle(t, 30);
+    await snap('63-pictures');
+    await t.enterText(find.byType(TextField).last, 'croissant');
+    await settle(t, 20);
+    await t.tap(find.byKey(const ValueKey('picture-1f950')));
+    await settle(t, 30);
+    expect(app.config!.ownReadyList.first.$2.first.photo, isNotEmpty);
+    // Add one of your own, and take one off.
+    await tapVisible(t, find.text('Add your own').first);
+    await settle(t, 20);
+    await t.enterText(find.widgetWithText(TextField, 'Name *'), 'Garlic bread');
+    await settle(t);
+    await t.tap(find.widgetWithText(FilledButton, 'Add'));
+    await settle(t, 20);
+    expect(find.text('Garlic bread'), findsOneWidget);
+    final gone = app.config!.ownReadyList.first.$2[1].name;
+    await tapVisible(t, find.text(gone));
+    await settle(t, 20);
+    await t.tap(find.text('Take it off the list'));
+    await settle(t, 20);
+    expect(find.text(gone), findsNothing);
+    await t.tap(find.text('Save 1'));
+    await settle(t, 30);
+    final p = (await t.runAsync(() => app.repo.products()))!.single;
+    expect((p.name, p.priceCents), ('Big loaf', 18000));
+    final ph = (await t.runAsync(() => app.repo.productPhoto(p.id)))!;
+    expect(ph, isNotEmpty);
+    // A picture from the app prints on an invoice.
+    final inv = (await t.runAsync(() => app.repo.saveInvoice(kind: InvoiceKind.invoice, customerName: 'Nimal', issueDate: DateTime.now(), lines: [InvoiceLine(productId: p.id, description: p.name, unitPriceCents: 18000)], staffId: app.staff!.id)))!;
+    final pdf = (await t.runAsync(() async => invoicePdf(app.config!, await loadInvoiceDoc(app, inv))))!;
+    if (shots) File('test/screenshots/picture-invoice.pdf').writeAsBytesSync(pdf);
+    Navigator.push(t.element(find.byType(Scaffold).first), MaterialPageRoute<void>(builder: (_) => const StarterList()));
+    await settle(t, 30);
+    expect(find.textContaining('Already added'), findsOneWidget);
+    await snap('64-list-after');
+    await t.tap(find.byTooltip('More choices'));
+    await settle(t, 20);
+    await t.tap(find.text('Put the first list back'));
+    await settle(t, 20);
+    await t.tap(find.text('Put it back'));
+    await settle(t, 20);
+    expect(find.text('Bread loaf'), findsOneWidget);
   });
 
   testWidgets('costs: rent and electricity are ready to fill in and come off the profit', (t) async {

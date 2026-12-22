@@ -18,8 +18,12 @@ class Detail {
   const Detail(this.label, {this.hint = '', this.date = false, this.onName = false, this.many = false});
 }
 
-/// One line in an industry's ready list.
-typedef ReadyItem = ({String name, String local, String unit, bool counted, bool material});
+/// One line in an industry's ready list. The photo is the owner's own, in base64, or '' for the usual picture.
+typedef ReadyItem = ({String name, String local, String unit, bool counted, bool material, String photo});
+
+extension ReadyItemChange on ReadyItem {
+  ReadyItem change({required String photo}) => (name: name, local: local, unit: unit, counted: counted, material: material, photo: photo);
+}
 
 /// One line of business the owner can pick when setting up. It decides the kind of business ([type]) the app
 /// sets itself up for, and everything that is special to it: units, product and bill details, and a ready list.
@@ -71,7 +75,7 @@ class Industry {
       }
       final material = line.startsWith('~'), ordered = line.startsWith('-');
       final p = (material || ordered ? line.substring(1) : line).split('|');
-      final item = (name: p[0], local: p.length > 1 ? p[1] : '', unit: p.length > 2 ? p[2] : 'each', counted: !ordered, material: material);
+      final item = (name: p[0], local: p.length > 1 ? p[1] : '', unit: p.length > 2 ? p[2] : 'each', counted: !ordered, material: material, photo: '');
       material ? buy.add(item) : out.last.$2.add(item);
     }
     return [...out, if (materials && buy.isNotEmpty) (materialsGroup, buy)];
@@ -92,6 +96,27 @@ extension ShopIndustry on ShopConfig {
   /// The costs to fill in each month: the owner's own list, or the usual ones for this industry.
   List<String> get costNames => monthlyCosts ?? usualCosts(line);
 
+  /// The ready list as the owner changed it, or the industry's own. Materials are always in it, last.
+  List<(String, List<ReadyItem>)> get ownReadyList => readyList == null
+      ? line.readyList(materials: true)
+      : [
+          for (final g in readyList!)
+            (
+              g['group'] as String,
+              [
+                for (final i in (g['items'] as List).cast<Map<String, dynamic>>())
+                  (name: i['name'] as String, local: (i['local'] ?? '') as String, unit: (i['unit'] ?? 'each') as String, counted: (i['counted'] ?? true) as bool, material: (i['material'] ?? false) as bool, photo: (i['photo'] ?? '') as String),
+              ],
+            ),
+        ];
+  set ownReadyList(List<(String, List<ReadyItem>)> l) => readyList = [
+        for (final (g, items) in l)
+          {
+            'group': g,
+            'items': [for (final i in items) <String, dynamic>{'name': i.name, 'local': i.local, 'unit': i.unit, 'counted': i.counted, 'material': i.material, if (i.photo.isNotEmpty) 'photo': i.photo}],
+          },
+      ];
+
   /// The industry picked. Businesses from before there was a choice get the one nearest to their type.
   Industry get line =>
       industries.where((i) => i.id == industry && i.type == type).firstOrNull ??
@@ -108,6 +133,7 @@ extension ShopIndustry on ShopConfig {
   void useIndustry(Industry i, BusinessRole role) {
     final scan = features.barcode;
     type = i.type;
+    if (industry != i.id) readyList = null;
     industry = i.id;
     final f = Features.preset(i.type)..applyRole(i.type == BusinessType.home ? BusinessRole.home : role);
     features = Features.fromJson({...f.toJson(), 'barcode': scan, for (final k in i.on) k: true, for (final k in i.off) k: false}, i.type);

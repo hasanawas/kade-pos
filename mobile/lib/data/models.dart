@@ -708,6 +708,9 @@ class ShopConfig {
   /// The costs this business has every month, such as rent. Null until the owner changes the usual ones.
   List<String>? monthlyCosts;
 
+  /// The ready list of things to sell once the owner has changed it; null for the industry's own.
+  List<Map<String, dynamic>>? readyList;
+
   /// Customers pay the last bill when the next one is brought, unless something else is set for them.
   bool billToBill;
 
@@ -724,7 +727,7 @@ class ShopConfig {
     this.ownerName = '', this.email = '', this.taxNo = '', this.invoicePrefix = 'INV-', this.quotePrefix = 'QT-',
     this.invoiceTerms = 'Payment due within 14 days.', this.bankDetails = '', this.taxPct = 0,
     this.nextInvoiceNo = 1, this.nextQuoteNo = 1, this.dueDays = 14, this.pinLock = false, this.lastBackupAt = '',
-    Map<String, String>? docPrefixes, Map<String, int>? docNext, List<String>? enabledDocs, InvoiceStyle? style, Map<String, String>? docNotes, this.billDesign = 'modern', this.itemsName = '', this.industry = '', this.monthlyCosts, this.billToBill = false,
+    Map<String, String>? docPrefixes, Map<String, int>? docNext, List<String>? enabledDocs, InvoiceStyle? style, Map<String, String>? docNotes, this.billDesign = 'modern', this.itemsName = '', this.industry = '', this.monthlyCosts, this.readyList, this.billToBill = false,
   })  : docPrefixes = docPrefixes ?? {},
         docNext = docNext ?? {},
         enabledDocs = enabledDocs ?? ['invoice', 'quotation', 'receipt', 'delivery', 'creditNote'],
@@ -772,7 +775,7 @@ class ShopConfig {
 
   Map<String, Object?> toJson() => {
         'type': type.name, 'features': features.toJson(), 'shopName': shopName, 'address': address, 'phone': phone,
-        'receiptHeader': receiptHeader, 'receiptFooter': receiptFooter, 'currency': currency, 'country': country, 'billPrefix': billPrefix, 'billDesign': billDesign, 'itemsName': itemsName, 'industry': industry, 'monthlyCosts': monthlyCosts, 'billToBill': billToBill,
+        'receiptHeader': receiptHeader, 'receiptFooter': receiptFooter, 'currency': currency, 'country': country, 'billPrefix': billPrefix, 'billDesign': billDesign, 'itemsName': itemsName, 'industry': industry, 'monthlyCosts': monthlyCosts, if (readyList != null) 'readyList': readyList, 'billToBill': billToBill,
         'tableCount': tableCount, 'servicePct': servicePct, 'managerApproval': managerApproval, 'nextBillNo': nextBillNo,
         'ownerName': ownerName, 'email': email, 'taxNo': taxNo, 'invoicePrefix': invoicePrefix, 'quotePrefix': quotePrefix,
         'invoiceTerms': invoiceTerms, 'bankDetails': bankDetails, 'taxPct': taxPct, 'nextInvoiceNo': nextInvoiceNo,
@@ -800,6 +803,7 @@ class ShopConfig {
       itemsName: (j['itemsName'] ?? '') as String,
       industry: (j['industry'] ?? '') as String,
       monthlyCosts: (j['monthlyCosts'] as List?)?.cast<String>(),
+      readyList: (j['readyList'] as List?)?.cast<Map<String, dynamic>>(),
       billToBill: (j['billToBill'] ?? false) as bool,
       tableCount: (j['tableCount'] ?? 0) as int,
       servicePct: ((j['servicePct'] ?? 0) as num).toDouble(),
