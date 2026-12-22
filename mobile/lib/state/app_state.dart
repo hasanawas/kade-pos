@@ -99,12 +99,12 @@ class AppState extends ChangeNotifier {
   Future<void> createBusiness({
     Uint8List? logo,
     required BusinessType type, required String name, String address = '', String phone = '', String email = '',
-    String taxNo = '', String currency = 'Rs', required String ownerName, String? ownerPin, bool demo = false,
+    String taxNo = '', String currency = 'Rs', required String ownerName, String? ownerPin, bool demo = false, BusinessRole? role,
   }) async {
     final b = await registry.add(name, type);
     final db = await registry.openDb(b);
     await setupShop(Repo(db), type: type, shopName: name, address: address, phone: phone, email: email, taxNo: taxNo,
-        currency: currency, ownerName: ownerName, ownerPin: ownerPin, demo: demo);
+        currency: currency, ownerName: ownerName, ownerPin: ownerPin, demo: demo, role: role);
     if (logo != null) await Repo(db).saveLogo(logo);
     await db.close();
     await openBusiness(b);
@@ -258,6 +258,15 @@ class AppState extends ChangeNotifier {
   void cartChanged() => notifyListeners();
 
   Features get features => config!.features;
+  Portal get portal => config!.portal;
+
+  /// Opens the other portal, for a business that both supplies shops and runs a shop.
+  Future<void> switchPortal(Portal p) async {
+    final c = (await repo.config())!;
+    if (c.lastPortal == p) return;
+    c.lastPortal = p;
+    await saveConfig(c);
+  }
   bool get isManager => staff?.atLeast(Role.manager) ?? false;
   bool get isOwner => staff?.atLeast(Role.owner) ?? false;
   String money(int cents) => formatMoney(cents, config?.currency ?? 'Rs');

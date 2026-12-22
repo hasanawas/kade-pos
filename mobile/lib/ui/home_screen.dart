@@ -6,12 +6,15 @@ import '../data/models.dart';
 import '../state/app_state.dart';
 import 'accounts_screen.dart';
 import 'bills_screen.dart';
+import 'charts.dart';
 import 'businesses_screen.dart';
 import 'common.dart';
 import 'customers_screen.dart';
 import 'expenses_screen.dart';
 import 'invoice_settings.dart';
 import 'invoices_screen.dart';
+import 'portal_switch.dart';
+import 'production_screen.dart';
 import 'products_screen.dart';
 import 'purchases_screen.dart';
 import 'settings_screen.dart';
@@ -34,20 +37,28 @@ class HomeScreen extends StatelessWidget {
     final greeting = hour < 12 ? 'Good morning' : (hour < 17 ? 'Good afternoon' : 'Good evening');
     final name = cfg.ownerName.trim().isNotEmpty ? cfg.ownerName.trim().split(' ').first : (app.staff?.name ?? '');
 
+    // The supplier portal and the shop portal each get their own shortcuts and dashboard.
+    final supplier = app.portal == Portal.supplier;
+    final shop = !supplier;
     final actions = <_Action>[
-      _Action('New sale', Icons.point_of_sale, brandSecondary, onSell),
+      if (supplier && f.orders && f.invoices) _Action('New order', Icons.assignment, brandSecondary, () => open(const InvoiceEditor(kind: InvoiceKind.salesOrder))),
+      if (shop && f.retail) _Action('New sale', Icons.point_of_sale, brandSecondary, onSell),
+      if (supplier && f.production && app.isManager) _Action('Production', Icons.precision_manufacturing, const Color(0xFF9333EA), () => open(const ProduceScreen())),
       if (f.invoices && cfg.docKinds.contains(InvoiceKind.invoice))
         _Action('Invoice', Icons.description, brandAccent, () => open(const InvoiceEditor(kind: InvoiceKind.invoice))),
-      if (f.invoices && cfg.docKinds.contains(InvoiceKind.receipt))
+      if (shop && f.invoices && cfg.docKinds.contains(InvoiceKind.receipt))
         _Action('Cash receipt', Icons.receipt, const Color(0xFF16A34A), () => open(const InvoiceEditor(kind: InvoiceKind.receipt))),
       if (f.invoices && cfg.docKinds.contains(InvoiceKind.quotation))
         _Action('Quotation', Icons.request_quote, const Color(0xFF7C3AED), () => open(const InvoiceEditor(kind: InvoiceKind.quotation))),
-      if (app.isManager && f.suppliers) _Action('Buy stock', Icons.shopping_cart_checkout, const Color(0xFFEA580C), () => open(const PurchaseEditor())),
+      if (app.isManager && f.suppliers) _Action(supplier && f.production ? 'Buy materials' : 'Buy stock', Icons.shopping_cart_checkout, const Color(0xFFEA580C), () => open(const PurchaseEditor())),
+      if (shop && app.isManager && f.suppliers) _Action("Supplier's Kadé bill", Icons.file_open, const Color(0xFF0EA5E9), () => importKadeInvoice(context, app)),
       if (app.isManager && f.expenses) _Action('Expense', Icons.account_balance_wallet, const Color(0xFFDC2626), () => addExpense(context, app)),
-      if (f.credit) _Action('Customers', Icons.people, brandPrimary, () => open(const CustomersScreen())),
-      if (app.isManager) _Action(cfg.type == BusinessType.restaurant ? 'Menu' : 'Items', Icons.inventory_2, brandPrimary, () => open(const ProductsScreen())),
+      if (supplier) _Action('Shops', Icons.storefront, brandPrimary, () => open(const CustomersScreen())),
+      if (shop && f.credit) _Action('Customers', Icons.people, brandPrimary, () => open(const CustomersScreen())),
+      if (app.isManager) _Action(cfg.type == BusinessType.restaurant && shop ? 'Menu' : 'Items', Icons.inventory_2, brandPrimary, () => open(const ProductsScreen())),
       if (app.isManager && f.stock) _Action('Stock', Icons.warehouse, brandPrimary, () => open(const StockScreen())),
-      _Action('Bills', Icons.receipt_long, brandPrimary, () => open(const BillsScreen())),
+      if (shop && f.retail) _Action('Bills', Icons.receipt_long, brandPrimary, () => open(const BillsScreen())),
+      if (supplier && f.production && app.isManager) _Action('Made so far', Icons.history, brandPrimary, () => open(const ProductionScreen())),
       if (app.isManager) _Action('Accounts', Icons.insights, brandPrimary, () => open(const AccountsScreen())),
       if (app.isManager && f.suppliers) _Action('Purchases', Icons.local_shipping, brandPrimary, () => open(const PurchasesScreen())),
     ];
@@ -62,6 +73,14 @@ class HomeScreen extends StatelessWidget {
             await app.repo.accounts(today.$1, today.$2),
             await app.repo.accounts(month.$1, month.$2),
             await app.repo.dashboardCounts(),
+            (
+              days: await app.repo.dailySales(14),
+              top: await app.repo.topProducts(month.$1, month.$2),
+              debtors: supplier || f.credit ? await app.repo.topDebtors() : const <(String, int)>[],
+              ageing: supplier ? await app.repo.receivablesAgeing() : const <String, int>{},
+              orders: f.orders ? await app.repo.ordersToDeliver() : const <Invoice>[],
+              made: f.production ? await app.repo.productionRuns(from: month.$1, to: month.$2) : const <ProductionRun>[],
+            ),
           );
         }(),
         builder: (context, snap) {
@@ -89,6 +108,7 @@ class HomeScreen extends StatelessWidget {
                       icon: const Icon(Icons.swap_horiz),
                     ),
                   ]),
+                  if (cfg.role == BusinessRole.both) const Padding(padding: EdgeInsets.only(top: 14), child: PortalSwitch(onDark: true)),
                   const SizedBox(height: 18),
                   Text("Today's sales", style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 13)),
                   const SizedBox(height: 2),
@@ -103,7 +123,24 @@ class HomeScreen extends StatelessWidget {
                 ]),
               ),
             ),
-            if (d != null && app.isManager)
+            if (d != null && app.isManager && supplier)
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(8, 10, 8, 0),
+                sliver: SliverGrid.count(
+                  crossAxisCount: 2,
+                  childAspectRatio: 2.3,
+                  children: [
+                    _Stat('Orders to deliver', '${d.$4.orders.length} · ${app.money(d.$4.orders.fold(0, (s, o) => s + o.totalCents))}', Icons.assignment, brandAccent,
+                        () => open(const InvoicesScreen(initialKind: InvoiceKind.salesOrder))),
+                    _Stat('Shops owe you', app.money(d.$2.toCollect), Icons.call_received, const Color(0xFFEA580C), () => open(const InvoicesScreen())),
+                    _Stat('Profit this month', app.money(d.$2.netProfit), Icons.trending_up,
+                        d.$2.netProfit >= 0 ? const Color(0xFF16A34A) : Colors.red.shade700, () => open(const AccountsScreen())),
+                    _Stat('Made this month', '${d.$4.made.length} runs · ${app.money(d.$4.made.fold(0, (s, r) => s + r.materialCostCents + r.extraCostCents))}',
+                        Icons.precision_manufacturing, const Color(0xFF9333EA), f.production ? () => open(const ProductionScreen()) : null),
+                  ],
+                ),
+              ),
+            if (d != null && app.isManager && !supplier)
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(8, 10, 8, 0),
                 sliver: SliverGrid.count(
@@ -142,13 +179,36 @@ class HomeScreen extends StatelessWidget {
               ),
             ),
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(8, 4, 8, 24),
+              padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
               sliver: SliverGrid.count(
                 crossAxisCount: 3,
                 childAspectRatio: 1.05,
                 children: [for (final a in actions) _ActionTile(a)],
               ),
             ),
+            if (d != null && app.isManager) ...[
+              SliverToBoxAdapter(
+                child: ChartCard('Sales, last 14 days', DailyBars(d.$4.days, money: app.money), onMore: () => open(const AccountsScreen())),
+              ),
+              if (supplier)
+                SliverToBoxAdapter(
+                  child: ChartCard(
+                    'Money owed by shops, by age',
+                    LabelBars(d.$4.ageing.entries.map((e) => (e.key, e.value)).toList(), money: app.money,
+                        colors: const [Color(0xFF16A34A), Color(0xFFF59E0B), Color(0xFFEA580C), Color(0xFFDC2626)], empty: 'Nobody owes you money'),
+                    onMore: () => open(const InvoicesScreen()),
+                  ),
+                ),
+              if (d.$4.debtors.isNotEmpty)
+                SliverToBoxAdapter(
+                  child: ChartCard(supplier ? 'Shops that owe the most' : 'Customers who owe the most', LabelBars(d.$4.debtors, money: app.money,
+                      colors: const [Color(0xFFEA580C)]), onMore: () => open(const CustomersScreen())),
+                ),
+              SliverToBoxAdapter(
+                child: ChartCard('Best sellers this month', LabelBars(d.$4.top, money: app.money, empty: 'No sales this month yet')),
+              ),
+            ],
+            const SliverToBoxAdapter(child: SizedBox(height: 24)),
           ]);
         },
       ),

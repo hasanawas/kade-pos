@@ -8,11 +8,18 @@ import '../data/models.dart';
 import '../state/app_state.dart';
 import 'common.dart';
 
+IconData roleIcon(BusinessRole r) => switch (r) {
+      BusinessRole.shop => Icons.storefront,
+      BusinessRole.supplier => Icons.local_shipping,
+      BusinessRole.both => Icons.compare_arrows,
+    };
+
 IconData businessIcon(BusinessType t) => switch (t) {
       BusinessType.grocery => Icons.local_grocery_store,
       BusinessType.restaurant => Icons.restaurant,
       BusinessType.retail => Icons.store,
       BusinessType.services => Icons.content_cut,
+      BusinessType.manufacturer => Icons.factory,
     };
 
 /// The business logo in a rounded square, or the business-type icon if there is no logo.
@@ -66,6 +73,7 @@ class _SetupScreenState extends State<SetupScreen> {
   final taxNo = TextEditingController();
   final currency = TextEditingController(text: 'Rs');
   bool demo = false;
+  BusinessRole role = BusinessRole.shop;
   Uint8List? logo;
   bool busy = false;
 
@@ -78,6 +86,7 @@ class _SetupScreenState extends State<SetupScreen> {
         logo: logo, type: type, name: name.text.trim(), address: address.text.trim(), phone: phone.text.trim(), email: email.text.trim(),
         taxNo: taxNo.text.trim(), currency: currency.text.trim().isEmpty ? 'Rs' : currency.text.trim(),
         ownerName: owner.text.trim().isEmpty ? 'Owner' : owner.text.trim(), demo: demo,
+        role: role,
       );
     } catch (e) {
       if (mounted) {
@@ -118,6 +127,11 @@ class _SetupScreenState extends State<SetupScreen> {
                 ] else
                   const SizedBox(height: 8),
               ],
+              Text('What do you do?', style: text.titleMedium),
+              const SizedBox(height: 8),
+              for (final r in BusinessRole.values)
+                _Choice(icon: roleIcon(r), title: r.label, hint: r.hint, selected: role == r, onTap: () => setState(() => role = r)),
+              const SizedBox(height: 20),
               Text('Business details', style: text.titleMedium),
               const SizedBox(height: 10),
               Row(children: [
@@ -140,7 +154,7 @@ class _SetupScreenState extends State<SetupScreen> {
                             Text('Logo', style: TextStyle(fontSize: 12, color: brandSecondary)),
                           ]),
                         )
-                      : BrandAvatar(logo: logo, type: type, size: 72),
+                      : BrandAvatar(logo: logo, type: role == BusinessRole.supplier ? BusinessType.manufacturer : type, size: 72),
                 ),
                 const SizedBox(width: 14),
                 const Expanded(child: Text('Add your logo or shop photo. It appears in the app and on every invoice and receipt you send.')),
@@ -162,24 +176,12 @@ class _SetupScreenState extends State<SetupScreen> {
                 Expanded(child: TextField(controller: currency, decoration: const InputDecoration(labelText: 'Currency'))),
               ]),
               const SizedBox(height: 24),
-              Text('What kind of business is it?', style: text.titleMedium),
-              const SizedBox(height: 8),
-              for (final t in BusinessType.values)
-                Card(
-                  elevation: 0,
-                  color: type == t ? brandPrimary.withValues(alpha: 0.08) : null,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    side: BorderSide(color: type == t ? brandPrimary : Colors.grey.shade300, width: type == t ? 2 : 1),
-                  ),
-                  child: ListTile(
-                    leading: Icon(businessIcon(t), color: brandPrimary),
-                    title: Text(t.label, style: const TextStyle(fontWeight: FontWeight.w600)),
-                    subtitle: Text(t.hint),
-                    trailing: type == t ? const Icon(Icons.check_circle, color: brandPrimary) : null,
-                    onTap: () => setState(() => type = t),
-                  ),
-                ),
+              if (role.hasShop) ...[
+                Text(role == BusinessRole.both ? 'What kind of shop do you run?' : 'What kind of shop is it?', style: text.titleMedium),
+                const SizedBox(height: 8),
+                for (final t in BusinessType.values)
+                  if (!t.isSupplier) _Choice(icon: businessIcon(t), title: t.label, hint: t.hint, selected: type == t, onTap: () => setState(() => type = t)),
+              ],
               const Padding(
                 padding: EdgeInsets.only(top: 4, left: 4),
                 child: Text('Every feature can be switched on or off later in Settings.', style: TextStyle(color: Colors.grey)),
@@ -207,6 +209,31 @@ class _SetupScreenState extends State<SetupScreen> {
   }
 }
 
+
+/// One selectable card in a list of choices.
+class _Choice extends StatelessWidget {
+  final IconData icon;
+  final String title, hint;
+  final bool selected;
+  final VoidCallback onTap;
+  const _Choice({required this.icon, required this.title, required this.hint, required this.selected, required this.onTap});
+  @override
+  Widget build(BuildContext context) => Card(
+        elevation: 0,
+        color: selected ? brandPrimary.withValues(alpha: 0.08) : null,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: selected ? brandPrimary : Colors.grey.shade300, width: selected ? 2 : 1),
+        ),
+        child: ListTile(
+          leading: Icon(icon, color: brandPrimary),
+          title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: Text(hint),
+          trailing: selected ? const Icon(Icons.check_circle, color: brandPrimary) : null,
+          onTap: onTap,
+        ),
+      );
+}
 
 /// "Used Kadé before?" Signs in with Google and brings back the businesses saved there.
 class GoogleRestoreCard extends StatefulWidget {

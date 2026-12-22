@@ -4,11 +4,16 @@ import 'models.dart';
 import 'repo.dart';
 
 /// First-run setup: creates the shop, its owner, and (optionally) sample products and sales.
-Future<void> setupShop(Repo repo, {required BusinessType type, required String shopName, String address = '', String phone = '', String email = '', String taxNo = '', String currency = 'Rs', required String ownerName, String? ownerPin, bool demo = false}) async {
+Future<void> setupShop(Repo repo, {required BusinessType type, required String shopName, String address = '', String phone = '', String email = '', String taxNo = '', String currency = 'Rs', required String ownerName, String? ownerPin, bool demo = false, BusinessRole? role}) async {
   await repo.wipe();
+  // A supplier on its own is always the manufacturer type; a shop that also supplies keeps its shop type.
+  if (role == BusinessRole.supplier) type = BusinessType.manufacturer;
+  if (role == BusinessRole.shop && type == BusinessType.manufacturer) type = BusinessType.retail;
+  final features = Features.preset(type);
+  if (role != null) features.applyRole(role);
   await repo.saveConfig(ShopConfig(
     type: type,
-    features: Features.preset(type),
+    features: features,
     shopName: shopName,
     address: address,
     phone: phone,
@@ -22,7 +27,7 @@ Future<void> setupShop(Repo repo, {required BusinessType type, required String s
     receiptFooter: type == BusinessType.restaurant ? 'Thank you! Come again.' : 'Thank you, come again!',
   ));
   await repo.saveStaff(name: ownerName, role: Role.owner, pin: ownerPin, active: true, maxDiscountPct: 100);
-  if (demo) await _loadDemo(repo, type);
+  if (demo) await _loadDemo(repo, features.supplierSide ? BusinessType.manufacturer : type);
 }
 
 typedef _Item = (String name, String local, String cat, String unit, bool weight, int cost, int price, double stock);
@@ -122,11 +127,13 @@ const _services = <_Item>[
 ];
 
 Future<void> _loadDemo(Repo repo, BusinessType type) async {
+  if (type == BusinessType.manufacturer) return _loadSupplierDemo(repo);
   final items = switch (type) {
     BusinessType.grocery => _grocery,
     BusinessType.restaurant => _restaurant,
     BusinessType.retail => _retail,
     BusinessType.services => _services,
+    BusinessType.manufacturer => const <_Item>[],
   };
   final cats = <String, String>{};
   final products = <Product>[];
@@ -214,4 +221,94 @@ String _ean(int n) {
     sum += int.parse(base[i]) * (i.isOdd ? 3 : 1);
   }
   return '$base${(10 - sum % 10) % 10}';
+}
+
+
+/// A small biscuit and snack factory that sells to shops on three routes.
+Future<void> _loadSupplierDemo(Repo repo) async {
+  final now = DateTime.now();
+  DateTime ago(int d) => DateTime(now.year, now.month, now.day - d);
+  await repo.saveStaff(name: 'Kamal (sales rep)', role: Role.cashier, pin: '0000', active: true, maxDiscountPct: 5);
+  await repo.saveStaff(name: 'Shanthi (manager)', role: Role.manager, pin: '1111', active: true, maxDiscountPct: 20);
+  final owner = (await repo.staff()).firstWhere((s) => s.role == Role.owner);
+  final cats = <String, String>{};
+  Future<String> cat(String n) async => cats[n] ??= (await repo.saveCategory(name: n, color: cats.length)).id;
+
+  Future<Product> item(String name, String c, String unit, double cost, int wholesale, int retail, double stock,
+      {bool material = false, double reorder = 0}) async {
+    final p = Product(
+      id: newId(), name: name, categoryId: await cat(c), unit: unit, costCents: (cost * 100).round(), priceCents: retail * 100,
+      wholesaleCents: wholesale * 100, isMaterial: material, reorderLevel: reorder, createdAt: nowIso(),
+      barcode: material ? '' : _ean(900 + cats.length * 10 + name.length),
+    );
+    return repo.saveProduct(p, openingStock: stock);
+  }
+
+  final flour = await item('Wheat flour', 'Raw materials', 'kg', 230, 0, 0, 500, material: true, reorder: 150);
+  final sugar = await item('Sugar', 'Raw materials', 'kg', 290, 0, 0, 200, material: true, reorder: 60);
+  final marg = await item('Margarine', 'Raw materials', 'kg', 950, 0, 0, 80, material: true, reorder: 40);
+  final oil = await item('Coconut oil', 'Raw materials', 'L', 850, 0, 0, 22, material: true, reorder: 25);
+  final wrap = await item('Printed wrapper', 'Packing', 'each', 4, 0, 0, 5000, material: true, reorder: 1000);
+  final carton = await item('Carton (48 packs)', 'Packing', 'each', 120, 0, 0, 200, material: true, reorder: 40);
+
+  final crackers = await item('Cream crackers 190g', 'Biscuits', 'each', 0, 145, 180, 0, reorder: 200);
+  final cookies = await item('Coconut cookies 200g', 'Biscuits', 'each', 0, 210, 260, 0, reorder: 150);
+  final puffs = await item('Chocolate puffs 100g', 'Snacks', 'each', 0, 120, 150, 0, reorder: 150);
+  final murukku = await item('Spicy murukku 100g', 'Snacks', 'each', 0, 95, 120, 0, reorder: 100);
+
+  await repo.saveRecipe(crackers.id, {flour.id: 0.13, marg.id: 0.03, sugar.id: 0.01, wrap.id: 1, carton.id: 0.021});
+  await repo.saveRecipe(cookies.id, {flour.id: 0.10, sugar.id: 0.05, oil.id: 0.02, wrap.id: 1, carton.id: 0.021});
+  await repo.saveRecipe(puffs.id, {flour.id: 0.06, sugar.id: 0.02, marg.id: 0.015, wrap.id: 1});
+  await repo.saveRecipe(murukku.id, {flour.id: 0.07, oil.id: 0.02, wrap.id: 1});
+  for (final r in [(crackers, 900.0, 900000), (cookies, 600.0, 720000), (puffs, 700.0, 490000), (murukku, 500.0, 350000)]) {
+    await repo.produce(r.$1, r.$2, extraCostCents: r.$3, note: 'Labour and gas', staffId: owner.id);
+  }
+  final made = {for (final p in await repo.products()) p.id: p};
+
+  // Raw material bought on credit.
+  await repo.savePurchase(
+    supplierName: 'Prima Flour Mills', billRef: 'PF-55102', date: ago(12), staffId: owner.id, paidCents: 5000000, method: 'cheque',
+    reference: 'Cheque 100245 · Commercial Bank', lines: [PurchaseLine(product: made[flour.id], description: 'Wheat flour', qty: 400, unit: 'kg', unitCostCents: 23000)],
+  );
+
+  final shops = <Customer>[];
+  for (final c in [
+    ('Lanka Mini Mart', '0112 345 678', 'Colombo'), ('Perera & Sons', '0114 556 677', 'Colombo'), ('Kandy Super', '0812 223 344', 'Kandy'),
+    ('Sunil Stores', '0777 889 900', 'Kandy'), ('Galle Fresh Mart', '0912 233 445', 'Galle'),
+  ]) {
+    shops.add(await repo.saveCustomer(name: c.$1, phone: c.$2, address: '${c.$3} route', priceTier: 'wholesale', route: c.$3, creditLimitCents: 25000000));
+  }
+  await repo.saveCustomer(name: 'Walk-in buyer', priceTier: 'retail');
+
+  List<InvoiceLine> order(int a, int b, int c, int d) => [
+        for (final (p, q) in [(made[crackers.id]!, a), (made[cookies.id]!, b), (made[puffs.id]!, c), (made[murukku.id]!, d)])
+          if (q > 0) InvoiceLine(productId: p.id, description: p.name, qty: q.toDouble(), unit: p.unit, unitPriceCents: p.wholesaleCents, costCents: p.costCents),
+      ];
+  Future<Invoice> bill(Customer s, int daysAgo, List<InvoiceLine> l, {int paidPct = 0, String method = 'bank', String note = ''}) async {
+    final inv = await repo.saveInvoice(
+      kind: InvoiceKind.invoice, customerId: s.id, customerName: s.name, customerPhone: s.phone, customerAddress: s.address,
+      issueDate: ago(daysAgo), dueDate: ago(daysAgo - 30), lines: l, staffId: owner.id,
+    );
+    if (paidPct > 0) {
+      await repo.addInvoicePayment(inv.id, method: method, amountCents: (inv.totalCents * paidPct / 100).round(), note: note, staffId: owner.id);
+    }
+    return inv;
+  }
+
+  await bill(shops[4], 75, order(48, 24, 0, 48));
+  await bill(shops[3], 50, order(96, 48, 48, 0), paidPct: 50, method: 'cash');
+  await bill(shops[0], 34, order(144, 96, 96, 48), paidPct: 100, method: 'cheque', note: 'Cheque 552190 · BOC');
+  await bill(shops[1], 20, order(96, 48, 96, 48), paidPct: 100);
+  await bill(shops[2], 12, order(192, 96, 96, 96), paidPct: 40, method: 'cheque', note: 'Cheque 008812 · Sampath');
+  await bill(shops[0], 6, order(144, 96, 48, 48));
+  await bill(shops[3], 2, order(96, 48, 48, 48), paidPct: 100, method: 'cash');
+
+  for (final o in [(shops[2], order(96, 48, 48, 48)), (shops[4], order(48, 48, 0, 96))]) {
+    await repo.saveInvoice(kind: InvoiceKind.salesOrder, customerId: o.$1.id, customerName: o.$1.name, customerPhone: o.$1.phone,
+        customerAddress: o.$1.address, issueDate: ago(1), dueDate: ago(-2), lines: o.$2, staffId: owner.id);
+  }
+  for (final e in [('Electricity', 'CEB factory bill', 18500), ('Salaries', 'Weekly wages', 42000), ('Transport', 'Lorry diesel, Kandy route', 9800)]) {
+    await repo.addExpense(category: e.$1, description: e.$2, amountCents: e.$3 * 100, method: 'cash', staffId: owner.id,
+        at: DateTime(now.year, now.month, now.day - 2, 10).toUtc().toIso8601String());
+  }
 }

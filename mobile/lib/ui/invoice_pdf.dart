@@ -21,11 +21,14 @@ class InvoiceDoc {
   final double taxPct;
   final String notes, status, taxLabel;
   final List<({String label, int cents, DateTime at})> payments;
+
+  /// Product photos by product id, shown next to the items.
+  final Map<String, Uint8List> photos;
   InvoiceDoc({
     required this.kind, required this.number, this.titleOverride, required this.date, this.dueDate, required this.customerName,
     this.customerPhone = '', this.customerEmail = '', this.customerAddress = '', required this.lines,
     required this.subtotalCents, this.discountCents = 0, this.taxCents = 0, this.taxPct = 0, required this.totalCents,
-    this.paidCents = 0, this.notes = '', this.status = '', this.payments = const [], this.taxLabel = '',
+    this.paidCents = 0, this.notes = '', this.status = '', this.payments = const [], this.taxLabel = '', this.photos = const {},
   });
   String get title => titleOverride ?? kind.label;
   int get balanceCents => totalCents - paidCents;
@@ -54,6 +57,18 @@ PdfPageFormat _paper(String p) => switch (p) {
       'letter' => PdfPageFormat.letter,
       _ => PdfPageFormat.a4,
     };
+
+/// The item's text, with its photo in front when there is one.
+Object _describe(InvoiceDoc d, int i, bool photos, double size, double fs) {
+  final l = d.lines[i];
+  final img = photos ? d.photos[l.productId] : null;
+  if (img == null || img.isEmpty) return _clean(l.description);
+  return pw.Row(children: [
+    pw.ClipRRect(horizontalRadius: 3, verticalRadius: 3, child: pw.Image(pw.MemoryImage(img), width: size, height: size, fit: pw.BoxFit.cover)),
+    pw.SizedBox(width: 6),
+    pw.Expanded(child: pw.Text(_clean(l.description), style: pw.TextStyle(fontSize: fs))),
+  ]);
+}
 
 Future<Uint8List> invoicePdf(ShopConfig cfg, InvoiceDoc d, {Uint8List? logo}) async {
   final st = cfg.style;
@@ -137,7 +152,7 @@ Future<Uint8List> invoicePdf(ShopConfig cfg, InvoiceDoc d, {Uint8List? logo}) as
     for (var i = 0; i < d.lines.length; i++)
       [
         if (st.showItemNo) '${i + 1}',
-        _clean(d.lines[i].description),
+        _describe(d, i, st.showPhotos, small ? 18.0 : 24.0, fs),
         qtyText(d.lines[i].qty, d.lines[i].unit),
         if (prices) m(d.lines[i].unitPriceCents),
         if (prices && st.showDiscount) d.lines[i].discountCents == 0 ? '' : m(d.lines[i].discountCents),
@@ -231,7 +246,7 @@ Future<Uint8List> invoicePdf(ShopConfig cfg, InvoiceDoc d, {Uint8List? logo}) as
             : pw.BoxDecoration(color: modern ? teal : brand),
         headerAlignments: aligns,
         cellStyle: pw.TextStyle(fontSize: fs),
-        cellHeight: small ? 18 : 22,
+        cellHeight: small ? 20 : 26,
         columnWidths: widths,
         cellAlignments: aligns,
         oddRowDecoration: simple ? null : const pw.BoxDecoration(color: PdfColors.grey100),

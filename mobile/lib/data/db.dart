@@ -3,7 +3,7 @@ import 'package:sqflite/sqflite.dart';
 
 /// The whole shop lives in one SQLite file on the phone. No server is needed.
 class AppDb {
-  static const version = 3;
+  static const version = 4;
 
   /// Opens (and creates on first run) the database. Tests pass an in-memory factory.
   static Future<Database> open({DatabaseFactory? factory, String? path}) async {
@@ -16,7 +16,7 @@ class AppDb {
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
         onCreate: (db, _) async {
           final batch = db.batch();
-          for (final s in [...schema, ...customerColumns, ...schemaV2, ...schemaV3]) {
+          for (final s in [...schema, ...customerColumns, ...schemaV2, ...schemaV3, ...schemaV4]) {
             batch.execute(s);
           }
           await batch.commit(noResult: true);
@@ -32,6 +32,11 @@ class AppDb {
               await db.execute(s);
             }
           }
+          if (from < 4) {
+            for (final s in schemaV4) {
+              await db.execute(s);
+            }
+          }
         },
       ),
     );
@@ -42,7 +47,22 @@ class AppDb {
     'settings', 'staff', 'categories', 'products', 'customers', 'suppliers', 'shifts',
     'sales', 'sale_items', 'payments', 'stock_movements', 'customer_ledger', 'open_orders', 'audit_log',
     'expenses', 'invoices', 'invoice_items', 'invoice_payments',
-    'purchases', 'purchase_items', 'purchase_payments', 'cheques',
+    'purchases', 'purchase_items', 'purchase_payments', 'cheques', 'recipe_items', 'production_runs', 'product_photos',
+  ];
+
+  /// Added in version 4: manufacturers and suppliers (wholesale prices, raw materials, recipes, production).
+  static const schemaV4 = [
+    'ALTER TABLE products ADD COLUMN wholesale_cents INTEGER NOT NULL DEFAULT 0',
+    'ALTER TABLE products ADD COLUMN is_material INTEGER NOT NULL DEFAULT 0',
+    "ALTER TABLE customers ADD COLUMN price_tier TEXT NOT NULL DEFAULT 'retail'",
+    "ALTER TABLE customers ADD COLUMN route TEXT NOT NULL DEFAULT ''",
+    '''CREATE TABLE recipe_items (
+      product_id TEXT NOT NULL, material_id TEXT NOT NULL, qty REAL NOT NULL, PRIMARY KEY (product_id, material_id))''',
+    '''CREATE TABLE production_runs (
+      id TEXT PRIMARY KEY, number TEXT NOT NULL, product_id TEXT NOT NULL, qty REAL NOT NULL,
+      material_cost_cents INTEGER NOT NULL, extra_cost_cents INTEGER NOT NULL DEFAULT 0, unit_cost_cents INTEGER NOT NULL,
+      note TEXT NOT NULL DEFAULT '', staff_id TEXT NOT NULL, created_at TEXT NOT NULL)''',
+    'CREATE TABLE product_photos (product_id TEXT PRIMARY KEY, data TEXT NOT NULL)',
   ];
 
   /// Added in version 3: purchases from suppliers and the cheque register.

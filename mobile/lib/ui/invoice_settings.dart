@@ -189,6 +189,7 @@ class _InvoiceSettingsState extends State<InvoiceSettings> {
         sw('Bank details', st.showBank, (v) => st.showBank = v),
         sw('Terms', st.showTerms, (v) => st.showTerms = v),
         sw('Signature line', st.showSignature, (v) => st.showSignature = v),
+        sw('Product photos', st.showPhotos, (v) => st.showPhotos = v, 'A small picture next to each item that has a photo'),
         sw('Payment QR code', st.showQr, (v) => st.showQr = v, 'A QR code with the amount and your bank details'),
         field(footer, 'Thank-you line at the bottom'),
 

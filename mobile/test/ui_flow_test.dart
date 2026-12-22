@@ -43,7 +43,7 @@ Future<void> snap(String name) async {
   await expectLater(find.byType(KadePosApp), matchesGoldenFile('screenshots/$name.png'));
 }
 
-Future<AppState> boot(WidgetTester t, BusinessType? type, {bool pin = false}) async {
+Future<AppState> boot(WidgetTester t, BusinessType? type, {bool pin = false, BusinessRole? role}) async {
   t.view.physicalSize = const Size(1080, 2280);
   t.view.devicePixelRatio = 2.6;
   late AppState app;
@@ -55,8 +55,8 @@ Future<AppState> boot(WidgetTester t, BusinessType? type, {bool pin = false}) as
     await app.load();
     if (type != null) {
       await app.createBusiness(
-        type: type, name: type == BusinessType.restaurant ? 'Hotel Nuwara' : 'Lanka Mini Mart', address: 'Galle Road, Colombo 03',
-        phone: '011 234 5678', ownerName: 'Owner', ownerPin: pin ? '1234' : null, demo: true,
+        type: type, name: switch (type) { BusinessType.restaurant => 'Hotel Nuwara', BusinessType.manufacturer => 'Ceylon Snacks', _ => 'Lanka Mini Mart' }, address: 'Galle Road, Colombo 03',
+        phone: '011 234 5678', ownerName: 'Owner', ownerPin: pin ? '1234' : null, demo: true, role: role,
       );
     }
   });
@@ -266,6 +266,7 @@ void main() {
     await t.tap(find.text('Add a business'));
     await settle(t);
     await t.enterText(find.widgetWithText(TextField, 'Business name *'), 'Nimal Salon');
+    await t.scrollUntilVisible(find.text('Salon, repairs or services'), 300, scrollable: find.byType(Scrollable).first);
     await t.tap(find.text('Salon, repairs or services'));
     await t.pump();
     await settle(t, 20);
@@ -283,5 +284,109 @@ void main() {
     await t.tap(find.text('Perera Hardware'));
     await settle(t, 20);
     expect(app.config!.shopName, 'Perera Hardware');
+  });
+
+  testWidgets('supplier: dashboard, production, shops, order to invoice', (t) async {
+    final app = await boot(t, BusinessType.manufacturer);
+    expect(find.text('Orders to deliver'), findsOneWidget);
+    expect(find.text('Sell'), findsNothing, reason: 'no shop counter unless switched on');
+    await snap('20-supplier-home');
+    await t.scrollUntilVisible(find.text('Money owed by shops, by age'), 300, scrollable: find.byType(Scrollable).first);
+    await settle(t);
+    await snap('21-supplier-charts');
+
+    await t.tap(find.text('More'));
+    await settle(t);
+    await t.tap(find.text('Production and recipes'));
+    await settle(t, 20);
+    expect(find.textContaining('Cream crackers 190g'), findsWidgets);
+    await snap('22-production');
+    await t.tap(find.text('Record production'));
+    await settle(t, 20);
+    await t.tap(find.byType(DropdownButtonFormField<String>));
+    await settle(t);
+    await t.tap(find.text('Coconut cookies 200g').last);
+    await settle(t, 20);
+    await t.enterText(find.widgetWithText(TextField, 'How many'), '1200');
+    await settle(t);
+    expect(find.text('Materials this uses'), findsOneWidget);
+    expect(find.textContaining('not enough'), findsWidgets, reason: 'only 22 L of coconut oil left');
+    await snap('23-produce');
+    await t.pageBack();
+    await settle(t);
+    await t.pageBack();
+    await settle(t);
+
+    await t.tap(find.text('Shops and customers'));
+    await settle(t, 20);
+    await t.dragUntilVisible(find.widgetWithText(FilterChip, 'Kandy'), find.text('Owes money'), const Offset(-150, 0));
+    await settle(t);
+    await t.tap(find.widgetWithText(FilterChip, 'Kandy'));
+    await settle(t);
+    expect(find.text('Kandy Super'), findsOneWidget);
+    expect(find.text('Lanka Mini Mart'), findsNothing);
+    await snap('24-shops');
+    await t.pageBack();
+    await settle(t);
+
+    await t.tap(find.widgetWithText(NavigationDestination, 'Orders'));
+    await settle(t, 20);
+    expect(find.text('Orders from shops'), findsOneWidget);
+    await t.tap(find.text('Kandy Super'));
+    await settle(t, 20);
+    await snap('25-order');
+    await t.tap(find.text('Delivered: make invoice'));
+    await settle(t, 20);
+    expect(find.text('INV-0008'), findsOneWidget);
+    expect((await t.runAsync(() => app.repo.ordersToDeliver()))!.length, 1);
+  });
+
+  testWidgets('both: supplier portal and shop portal, switch between them', (t) async {
+    final app = await boot(t, BusinessType.grocery, role: BusinessRole.both);
+    expect(app.config!.role, BusinessRole.both);
+    expect(find.byType(SegmentedButton<Portal>), findsOneWidget);
+    expect(find.widgetWithText(NavigationDestination, 'Orders'), findsOneWidget);
+    expect(find.widgetWithText(NavigationDestination, 'Sell'), findsNothing);
+    expect(find.text('Orders to deliver'), findsOneWidget);
+    await snap('26-both-supplier');
+
+    await t.tap(find.text('My shop'));
+    await settle(t, 20);
+    expect(app.portal, Portal.shop);
+    expect(find.widgetWithText(NavigationDestination, 'Sell'), findsOneWidget);
+    expect(find.widgetWithText(NavigationDestination, 'Orders'), findsNothing);
+    expect(find.text('Orders to deliver'), findsNothing);
+    await snap('27-both-shop');
+    await t.scrollUntilVisible(find.text("Supplier's Kadé bill"), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.text("Supplier's Kadé bill"), findsOneWidget);
+
+    await t.tap(find.widgetWithText(NavigationDestination, 'More'));
+    await settle(t);
+    await t.tap(find.text('Supplier'));
+    await settle(t, 20);
+    expect(app.portal, Portal.supplier);
+    expect(find.text('Orders to deliver'), findsOneWidget, reason: 'switching opens Home of the other portal');
+    await t.tap(find.widgetWithText(NavigationDestination, 'More'));
+    await settle(t);
+    expect(find.text('Production and recipes'), findsOneWidget);
+  });
+
+  testWidgets('first run: pick supplier', (t) async {
+    final app = await boot(t, null);
+    expect(find.text('What do you do?'), findsOneWidget);
+    await snap('02-setup-role');
+    await t.tap(find.text('I supply shops'));
+    await settle(t);
+    expect(find.text('What kind of shop is it?'), findsNothing);
+    await t.enterText(find.widgetWithText(TextField, 'Business name *'), 'Lanka Spices');
+    await t.scrollUntilVisible(find.text('Start'), 300, scrollable: find.byType(Scrollable).first);
+    await t.ensureVisible(find.text('Start'));
+    await settle(t);
+    await t.tap(find.text('Start'));
+    await settle(t, 30);
+    expect(app.config!.role, BusinessRole.supplier);
+    expect(app.config!.type, BusinessType.manufacturer);
+    expect(find.widgetWithText(NavigationDestination, 'Orders'), findsOneWidget);
+    expect(find.byType(SegmentedButton<Portal>), findsNothing);
   });
 }

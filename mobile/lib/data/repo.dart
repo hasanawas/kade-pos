@@ -172,9 +172,9 @@ class Repo {
   Future<List<Customer>> customers() async =>
       (await db.query('customers', where: 'deleted = 0', orderBy: 'name COLLATE NOCASE')).map(Customer.fromMap).toList();
 
-  Future<Customer> saveCustomer({String? id, required String name, String phone = '', String email = '', String address = '', int creditLimitCents = 0}) async {
+  Future<Customer> saveCustomer({String? id, required String name, String phone = '', String email = '', String address = '', int creditLimitCents = 0, String priceTier = 'retail', String route = ''}) async {
     final existing = id == null ? null : (await db.query('customers', where: 'id = ?', whereArgs: [id])).firstOrNull;
-    final c = Customer(id: id ?? newId(), name: name, phone: phone, email: email, address: address, creditLimitCents: creditLimitCents, createdAt: (existing?['created_at'] as String?) ?? nowIso());
+    final c = Customer(id: id ?? newId(), name: name, phone: phone, email: email, address: address, creditLimitCents: creditLimitCents, createdAt: (existing?['created_at'] as String?) ?? nowIso(), priceTier: priceTier, route: route);
     await db.insert('customers', {...c.toMap(), 'deleted': 0}, conflictAlgorithm: ConflictAlgorithm.replace);
     return c;
   }
@@ -641,8 +641,10 @@ class Repo {
 
   /// Makes an invoice from an accepted quotation.
   Future<Invoice> convertQuotation(Invoice q, String staffId, int dueDays) async {
-    if (q.kind != InvoiceKind.quotation && q.kind != InvoiceKind.proforma) throw PosException('Only a quotation or proforma can be turned into an invoice');
-    if (q.convertedTo != null) throw PosException('This quotation already has an invoice');
+    if (q.kind != InvoiceKind.quotation && q.kind != InvoiceKind.proforma && q.kind != InvoiceKind.salesOrder) {
+      throw PosException('Only a quotation, proforma or order can be turned into an invoice');
+    }
+    if (q.convertedTo != null) throw PosException('This already has an invoice');
     final today = DateTime.now();
     final inv = await saveInvoice(
       kind: InvoiceKind.invoice, customerId: q.customerId, customerName: q.customerName, customerPhone: q.customerPhone,
@@ -923,6 +925,232 @@ class Repo {
       .toInt();
 
   static String _dayKey(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  // ---------------- Production (manufacturers) ----------------
+
+  /// What one unit of [productId] is made of: material id -> quantity.
+  Future<Map<String, double>> recipe(String productId) async => {
+        for (final r in await db.query('recipe_items', where: 'product_id = ?', whereArgs: [productId]))
+          r['material_id'] as String: (r['qty'] as num).toDouble(),
+      };
+
+  Future<void> saveRecipe(String productId, Map<String, double> items) => db.transaction((t) async {
+        await t.delete('recipe_items', where: 'product_id = ?', whereArgs: [productId]);
+        for (final e in items.entries) {
+          if (e.key == productId) throw PosException('A product cannot be made from itself');
+          if (e.value > 0) await t.insert('recipe_items', {'product_id': productId, 'material_id': e.key, 'qty': e.value});
+        }
+      });
+
+  /// Products that have a recipe, so they can be produced.
+  Future<Set<String>> productsWithRecipe() async =>
+      {for (final r in await db.rawQuery('SELECT DISTINCT product_id FROM recipe_items')) r['product_id'] as String};
+
+  /// Makes [qty] of [product]: materials leave stock, finished goods arrive, and the
+  /// product's cost becomes the real cost of this run (materials + [extraCostCents] for labour, power, packing).
+  Future<ProductionRun> produce(Product product, double qty, {int extraCostCents = 0, String note = '', required String staffId}) async {
+    if (qty <= 0) throw PosException('Enter how many were made');
+    final items = await recipe(product.id);
+    if (items.isEmpty) throw PosException('Add the recipe for ${product.name} first');
+    final mats = {for (final p in await products()) p.id: p};
+    var materialCost = 0;
+    for (final e in items.entries) {
+      materialCost += ((mats[e.key]?.costCents ?? 0) * e.value * qty).round();
+    }
+    final unitCost = ((materialCost + extraCostCents) / qty).round();
+    final id = newId();
+    await db.transaction((t) async {
+      final cfg = (await _configIn(t))!;
+      final n = cfg.docNext['production'] ?? 1;
+      cfg.docNext['production'] = n + 1;
+      await saveConfig(cfg, t);
+      final number = 'PR-${n.toString().padLeft(4, '0')}';
+      for (final e in items.entries) {
+        final m = mats[e.key];
+        if (m != null && m.trackStock) await _move(t, m.id, -e.value * qty, 'production', id, '$number ${product.name}');
+      }
+      if (product.trackStock) await _move(t, product.id, qty, 'produced', id, number);
+      await t.update('products', {'cost_cents': unitCost, 'updated_at': nowIso()}, where: 'id = ?', whereArgs: [product.id]);
+      await t.insert('production_runs', {
+        'id': id, 'number': number, 'product_id': product.id, 'qty': round3(qty), 'material_cost_cents': materialCost,
+        'extra_cost_cents': extraCostCents, 'unit_cost_cents': unitCost, 'note': note, 'staff_id': staffId, 'created_at': nowIso(),
+      });
+      await _audit(t, staffId, null, 'production', '$number ${product.name} x ${round3(qty)}');
+    });
+    return (await productionRuns()).firstWhere((r) => r.id == id);
+  }
+
+  Future<List<ProductionRun>> productionRuns({DateTime? from, DateTime? to}) async => (await db.rawQuery(
+          'SELECT r.*, p.name AS product_name FROM production_runs r LEFT JOIN products p ON p.id = r.product_id '
+          '${from == null ? '' : 'WHERE r.created_at >= ? AND r.created_at < ?'} ORDER BY r.created_at DESC',
+          [if (from != null) from.toUtc().toIso8601String(), if (from != null) (to ?? DateTime(2100)).toUtc().toIso8601String()]))
+      .map(ProductionRun.new)
+      .toList();
+
+  // ---------------- Product photos ----------------
+
+  Future<Map<String, Uint8List>> productPhotos() async => {
+        for (final r in await db.query('product_photos')) r['product_id'] as String: base64Decode(r['data'] as String),
+      };
+
+  Future<Uint8List?> productPhoto(String productId) async {
+    final r = (await db.query('product_photos', where: 'product_id = ?', whereArgs: [productId])).firstOrNull;
+    return r == null ? null : base64Decode(r['data'] as String);
+  }
+
+  Future<void> saveProductPhoto(String productId, Uint8List? bytes) => bytes == null
+      ? db.delete('product_photos', where: 'product_id = ?', whereArgs: [productId])
+      : db.insert('product_photos', {'product_id': productId, 'data': base64Encode(bytes)}, conflictAlgorithm: ConflictAlgorithm.replace);
+
+  // ---------------- Supplier <-> shop link ----------------
+
+  /// An invoice as a small file that a shop using Kadé can open to record the purchase.
+  Future<String> invoiceShareFile(Invoice inv) async {
+    final cfg = (await config())!;
+    final ps = {for (final p in await products()) p.id: p};
+    return jsonEncode({
+      'app': 'kade_invoice', 'format': 1,
+      'seller': {'name': cfg.shopName, 'phone': cfg.phone, 'address': cfg.address, 'email': cfg.email, 'tax_no': cfg.taxNo},
+      'number': inv.number, 'kind': inv.kind.name, 'issue_date': _date(inv.issueDate),
+      'due_date': inv.dueDate == null ? null : _date(inv.dueDate!),
+      'lines': [
+        for (final l in await invoiceLines(inv.id))
+          {
+            'name': l.description, 'barcode': ps[l.productId]?.barcode ?? '', 'qty': l.qty, 'unit': l.unit,
+            'unit_price_cents': l.unitPriceCents, 'discount_cents': l.discountCents,
+            'retail_price_cents': ps[l.productId]?.priceCents ?? 0,
+          },
+      ],
+      'discount_cents': inv.discountCents, 'tax_cents': inv.taxCents, 'total_cents': inv.totalCents, 'paid_cents': inv.paidCents,
+    });
+  }
+
+  /// Records a supplier's Kadé invoice file as a purchase: stock goes up, costs update, and
+  /// what is still owed shows under the supplier. Items not on this phone are added.
+  Future<Purchase> importSupplierInvoice(String json, {required String staffId, String? shiftId}) async {
+    final Map<String, dynamic> d;
+    try {
+      d = jsonDecode(json) as Map<String, dynamic>;
+    } catch (_) {
+      throw PosException('That file is not a Kadé invoice');
+    }
+    if (d['app'] != 'kade_invoice') throw PosException('That file is not a Kadé invoice');
+    if (d['kind'] != 'invoice' && d['kind'] != 'receipt') throw PosException('Only invoices and cash receipts can be added as purchases');
+    final seller = Map<String, dynamic>.from(d['seller'] as Map);
+    final sellerName = (seller['name'] as String? ?? '').trim();
+    final number = d['number'] as String? ?? '';
+    final dup = await db.query('purchases', where: "supplier_name = ? AND bill_ref = ? AND status != 'cancelled'", whereArgs: [sellerName, number]);
+    if (dup.isNotEmpty) throw PosException('$number from $sellerName is already recorded');
+
+    var supplier = (await suppliers()).where((s) => s.name.toLowerCase() == sellerName.toLowerCase()).firstOrNull;
+    supplier ??= await saveSupplier(Supplier(id: newId(), name: sellerName, phone: (seller['phone'] ?? '') as String,
+        email: (seller['email'] ?? '') as String, address: (seller['address'] ?? '') as String));
+
+    final all = await products();
+    final lines = <PurchaseLine>[];
+    for (final raw in (d['lines'] as List)) {
+      final l = Map<String, dynamic>.from(raw as Map);
+      final name = (l['name'] as String).trim();
+      final barcode = (l['barcode'] as String? ?? '').trim();
+      final qty = (l['qty'] as num).toDouble();
+      final lineTotal = ((l['unit_price_cents'] as int) * qty).round() - ((l['discount_cents'] as int?) ?? 0);
+      final unitCost = qty == 0 ? 0 : (lineTotal / qty).round();
+      var p = (barcode.isEmpty ? null : all.where((x) => x.barcode == barcode).firstOrNull) ??
+          all.where((x) => x.name.toLowerCase() == name.toLowerCase()).firstOrNull;
+      if (p == null) {
+        final retail = (l['retail_price_cents'] as int?) ?? 0;
+        p = await saveProduct(Product(
+          id: newId(), name: name, barcode: barcode, unit: (l['unit'] as String?) ?? 'each', costCents: unitCost,
+          priceCents: retail > unitCost ? retail : ((unitCost * 1.2) / 100).ceil() * 100, createdAt: nowIso(),
+        ));
+        all.add(p);
+      }
+      lines.add(PurchaseLine(product: p, description: name, qty: qty, unit: p.unit, unitCostCents: unitCost));
+    }
+    final tax = (d['tax_cents'] as int?) ?? 0;
+    if (tax != 0) lines.add(PurchaseLine(description: 'VAT / tax', unitCostCents: tax));
+    final total = d['total_cents'] as int;
+    final sub = lines.fold<int>(0, (s, l) => s + l.totalCents);
+    final paid = ((d['paid_cents'] as int?) ?? 0).clamp(0, total);
+    return savePurchase(
+      supplier: supplier, supplierName: supplier.name, billRef: number, staffId: staffId, shiftId: shiftId, lines: lines,
+      date: DateTime.tryParse((d['issue_date'] ?? '') as String) ?? DateTime.now(),
+      discountCents: sub - total, paidCents: paid, method: 'bank', reference: paid > 0 ? 'Paid to supplier before' : '',
+      notes: 'Added from the Kadé invoice file sent by $sellerName',
+    );
+  }
+
+  // ---------------- Charts ----------------
+
+  /// Sales (till + invoices and receipts, after credit notes) for each of the last [days] days, oldest first.
+  Future<List<(DateTime, int)>> dailySales(int days) async {
+    final n = DateTime.now();
+    final start = DateTime(n.year, n.month, n.day - days + 1);
+    final byDay = <String, int>{};
+    for (final r in await db.rawQuery("SELECT created_at, total_cents FROM sales WHERE created_at >= ? AND status != 'voided'", [start.toUtc().toIso8601String()])) {
+      final k = _dayKey(DateTime.parse(r['created_at'] as String).toLocal());
+      byDay[k] = (byDay[k] ?? 0) + (r['total_cents'] as int);
+    }
+    for (final r in await db.rawQuery(
+        "SELECT issue_date, SUM(CASE WHEN kind = 'creditNote' THEN -total_cents ELSE total_cents END) t FROM invoices WHERE kind IN ('invoice','receipt','creditNote') AND status != 'cancelled' AND issue_date >= ? GROUP BY issue_date",
+        [_dayKey(start)])) {
+      final k = (r['issue_date'] as String).substring(0, 10);
+      byDay[k] = (byDay[k] ?? 0) + (r['t'] as num).toInt();
+    }
+    return [
+      for (var i = 0; i < days; i++)
+        (DateTime(start.year, start.month, start.day + i), byDay[_dayKey(DateTime(start.year, start.month, start.day + i))] ?? 0),
+    ];
+  }
+
+  /// Best sellers by money taken, from the till and from invoices.
+  Future<List<(String, int)>> topProducts(DateTime from, DateTime to, {int limit = 5}) async {
+    final rows = await db.rawQuery(
+        'SELECT name, SUM(t) t FROM ('
+        "SELECT i.name AS name, i.line_total_cents AS t FROM sale_items i JOIN sales s ON s.id = i.sale_id WHERE s.created_at >= ? AND s.created_at < ? AND s.status != 'voided' "
+        'UNION ALL '
+        "SELECT it.description, it.line_total_cents FROM invoice_items it JOIN invoices v ON v.id = it.invoice_id WHERE v.kind IN ('invoice','receipt') AND v.status != 'cancelled' AND v.issue_date >= ? AND v.issue_date < ?"
+        ') GROUP BY name ORDER BY t DESC LIMIT ?',
+        [from.toUtc().toIso8601String(), to.toUtc().toIso8601String(), _dayKey(from), _dayKey(to), limit]);
+    return [for (final r in rows) (r['name'] as String, (r['t'] as num).toInt())];
+  }
+
+  /// Who owes the most on unpaid invoices, biggest first.
+  Future<List<(String, int)>> topDebtors({int limit = 5}) async {
+    final out = <String, int>{};
+    for (final i in await invoices(kind: InvoiceKind.invoice)) {
+      if (!i.cancelled && i.balanceCents > 0) out[i.customerName] = (out[i.customerName] ?? 0) + i.balanceCents;
+    }
+    final list = out.entries.map((e) => (e.key, e.value)).toList()..sort((a, b) => b.$2.compareTo(a.$2));
+    return list.take(limit).toList();
+  }
+
+  /// Unpaid invoice money by how long it has been waiting since the invoice date.
+  Future<Map<String, int>> receivablesAgeing() async {
+    final out = {'0-30 days': 0, '31-60 days': 0, '61-90 days': 0, 'Over 90 days': 0};
+    final now = DateTime.now();
+    for (final i in await invoices(kind: InvoiceKind.invoice)) {
+      if (i.cancelled || i.balanceCents <= 0) continue;
+      final age = now.difference(i.issueDate).inDays;
+      final k = age <= 30 ? '0-30 days' : age <= 60 ? '31-60 days' : age <= 90 ? '61-90 days' : 'Over 90 days';
+      out[k] = out[k]! + i.balanceCents;
+    }
+    return out;
+  }
+
+  /// What each customer still owes on unpaid invoices, by customer id.
+  Future<Map<String, int>> invoiceBalancesByCustomer() async {
+    final out = <String, int>{};
+    for (final i in await invoices(kind: InvoiceKind.invoice)) {
+      final id = i.customerId;
+      if (id != null && !i.cancelled && i.balanceCents > 0) out[id] = (out[id] ?? 0) + i.balanceCents;
+    }
+    return out;
+  }
+
+  /// Orders from shops not yet turned into invoices.
+  Future<List<Invoice>> ordersToDeliver() async =>
+      (await invoices(kind: InvoiceKind.salesOrder)).where((o) => !o.cancelled && o.convertedTo == null).toList();
 
   // ---------------- Backup ----------------
 

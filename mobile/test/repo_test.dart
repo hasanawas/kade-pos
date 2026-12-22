@@ -115,7 +115,9 @@ void main() {
   test('demo shops load for every business type', () async {
     for (final t in BusinessType.values) {
       await setupShop(repo, type: t, shopName: 'Demo', ownerName: 'Owner', ownerPin: '1234', demo: true);
-      expect((await repo.products()).length, greaterThan(10));
+      expect((await repo.products()).length, greaterThanOrEqualTo(10));
+      expect((await repo.config())!.type, t);
+      if (t.isSupplier) continue; // sells by invoice, not at the till; see the supplier demo test
       final r = await repo.report(DateTime.now().subtract(const Duration(days: 30)), DateTime.now().add(const Duration(days: 1)));
       expect(r.bills, greaterThan(50));
       expect(r.profitCents, greaterThan(0));
@@ -320,5 +322,90 @@ void main() {
     expect(counts.products, 1);
     expect(counts.sales, 1);
     expect(counts.docs, 1);
+  });
+
+  test('production uses the recipe, adds finished stock and sets the real cost', () async {
+    final flour = await repo.saveProduct(Product(id: newId(), name: 'Flour', unit: 'kg', costCents: 23000, priceCents: 0, isMaterial: true, createdAt: nowIso()), openingStock: 100);
+    final wrap = await repo.saveProduct(Product(id: newId(), name: 'Wrapper', costCents: 400, priceCents: 0, isMaterial: true, createdAt: nowIso()), openingStock: 1000);
+    final biscuit = await repo.saveProduct(Product(id: newId(), name: 'Biscuit', priceCents: 18000, wholesaleCents: 14500, createdAt: nowIso()));
+    expect(() => repo.produce(biscuit, 10, staffId: owner.id), throwsA(isA<PosException>()));
+    await repo.saveRecipe(biscuit.id, {flour.id: 0.1, wrap.id: 1});
+    final run = await repo.produce(biscuit, 200, extraCostCents: 100000, staffId: owner.id);
+    expect(run.number, 'PR-0001');
+    expect(run.materialCostCents, 200 * (2300 + 400));
+    expect(run.unitCostCents, ((200 * 2700 + 100000) / 200).round());
+    final levels = await repo.stockLevels();
+    expect(levels[flour.id], 80);
+    expect(levels[wrap.id], 800);
+    expect(levels[biscuit.id], 200);
+    expect((await repo.products()).firstWhere((p) => p.id == biscuit.id).costCents, run.unitCostCents);
+    expect(biscuit.priceFor('wholesale'), 14500);
+    expect(biscuit.priceFor('retail'), 18000);
+  });
+
+  test('an order becomes an invoice; the invoice file becomes the shop\'s purchase', () async {
+    final biscuit = await addProduct(repo, 'Cream crackers', 180, 500);
+    final shop = await repo.saveCustomer(name: 'Kandy Super', priceTier: 'wholesale', route: 'Kandy');
+    expect(shop.isShop, isTrue);
+    final order = await repo.saveInvoice(kind: InvoiceKind.salesOrder, customerId: shop.id, customerName: shop.name, issueDate: DateTime.now(),
+        lines: [InvoiceLine(productId: biscuit.id, description: biscuit.name, qty: 48, unitPriceCents: 14500)], staffId: owner.id);
+    expect(order.number, 'SO-0001');
+    expect(order.status, 'To deliver');
+    expect((await repo.stockLevels())[biscuit.id], 500, reason: 'orders do not move stock');
+    expect((await repo.ordersToDeliver()).length, 1);
+    final inv = await repo.convertQuotation(order, owner.id, 30);
+    expect((await repo.stockLevels())[biscuit.id], 452);
+    expect((await repo.ordersToDeliver()), isEmpty);
+    await repo.addInvoicePayment(inv.id, method: 'cash', amountCents: 200000, staffId: owner.id);
+    final file = await repo.invoiceShareFile((await repo.invoices(kind: InvoiceKind.invoice)).single);
+
+    // The shop's phone.
+    final shopRepo = await freshRepo();
+    await setupShop(shopRepo, type: BusinessType.grocery, shopName: 'Kandy Super', ownerName: 'Sunil');
+    final sunil = (await shopRepo.staff()).single;
+    final pur = await shopRepo.importSupplierInvoice(file, staffId: sunil.id);
+    expect(pur.supplierName, 'Test');
+    expect(pur.billRef, 'INV-0001');
+    expect(pur.totalCents, 48 * 14500);
+    expect(pur.balanceCents, 48 * 14500 - 200000);
+    final added = (await shopRepo.products()).single;
+    expect(added.name, 'Cream crackers');
+    expect(added.costCents, 14500);
+    expect(added.priceCents, 18000, reason: 'uses the supplier\'s suggested retail price');
+    expect((await shopRepo.stockLevels())[added.id], 48);
+    expect(() => shopRepo.importSupplierInvoice(file, staffId: sunil.id), throwsA(isA<PosException>()), reason: 'no double entry');
+  });
+
+  test('supplier demo: shops on routes, ageing, orders, charts', () async {
+    final r = await freshRepo();
+    await setupShop(r, type: BusinessType.manufacturer, shopName: 'Ceylon Snacks', ownerName: 'Owner', demo: true);
+    final cfg = (await r.config())!;
+    expect(cfg.features.production && cfg.features.wholesale && cfg.features.orders, isTrue);
+    expect(cfg.features.retail, isFalse);
+    expect((await r.productionRuns()).length, 4);
+    expect((await r.ordersToDeliver()).length, 2);
+    final ageing = await r.receivablesAgeing();
+    expect(ageing['Over 90 days'], 0);
+    expect(ageing['61-90 days'], greaterThan(0));
+    expect((await r.topDebtors()).first.$2, greaterThan(0));
+    final days = await r.dailySales(14);
+    expect(days.length, 14);
+    expect(days.fold<int>(0, (s, d) => s + d.$2), greaterThan(0));
+    final n = DateTime.now();
+    expect((await r.topProducts(DateTime(n.year, n.month - 3), DateTime(n.year, n.month + 1))).length, 4);
+  });
+
+  test('roles: shop, supplier, both', () async {
+    for (final (role, type) in [(BusinessRole.shop, BusinessType.grocery), (BusinessRole.supplier, BusinessType.grocery), (BusinessRole.both, BusinessType.grocery)]) {
+      final r = await freshRepo();
+      await setupShop(r, type: type, shopName: 'X', ownerName: 'Owner', role: role);
+      final c = (await r.config())!;
+      expect(c.role, role);
+      expect(c.type, role == BusinessRole.supplier ? BusinessType.manufacturer : BusinessType.grocery);
+      expect(c.portal, role == BusinessRole.shop ? Portal.shop : Portal.supplier);
+      c.lastPortal = Portal.shop;
+      await r.saveConfig(c);
+      expect((await r.config())!.portal, role == BusinessRole.supplier ? Portal.supplier : Portal.shop, reason: 'only "both" can switch');
+    }
   });
 }

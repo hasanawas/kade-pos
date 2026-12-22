@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:printing/printing.dart';
@@ -15,8 +16,8 @@ import 'payment_picker.dart';
 final _df = DateFormat('d MMM yyyy');
 
 Color statusColor(String s) => switch (s) {
-      'Paid' || 'Accepted' || 'Delivered' || 'Issued' => Colors.green.shade700,
-      'Ordered' || 'Open' => brandAccent,
+      'Paid' || 'Accepted' || 'Delivered' || 'Issued' || 'Invoiced' => Colors.green.shade700,
+      'Ordered' || 'Open' || 'To deliver' => brandAccent,
       'Part paid' => Colors.blue.shade700,
       'Overdue' => Colors.red.shade700,
       'Cancelled' => Colors.grey,
@@ -39,14 +40,70 @@ class StatusChip extends StatelessWidget {
 
 /// All documents: invoices, quotations, receipts and the rest, with search and what is still owed.
 class InvoicesScreen extends StatefulWidget {
-  const InvoicesScreen({super.key});
+  final InvoiceKind? initialKind;
+
+  /// Shows only [initialKind], with its own title and New button (the supplier portal's Orders tab).
+  final bool kindLocked;
+  const InvoicesScreen({super.key, this.initialKind, this.kindLocked = false});
   @override
   State<InvoicesScreen> createState() => _InvoicesScreenState();
 }
 
 class _InvoicesScreenState extends State<InvoicesScreen> {
-  InvoiceKind? kind = InvoiceKind.invoice;
+  late InvoiceKind? kind = widget.initialKind ?? InvoiceKind.invoice;
   String q = '';
+  String status = 'all';
+  DateTimeRange? range;
+  String rangeLabel = 'Any date';
+
+  List<(String, String)> get statusOptions => switch (kind) {
+        InvoiceKind.invoice => [('all', 'Any status'), ('owing', 'Not paid yet'), ('Overdue', 'Overdue'), ('Part paid', 'Part paid'), ('Paid', 'Paid'), ('Cancelled', 'Cancelled')],
+        InvoiceKind.salesOrder => [('all', 'Any status'), ('To deliver', 'To deliver'), ('Invoiced', 'Invoiced'), ('Cancelled', 'Cancelled')],
+        InvoiceKind.quotation || InvoiceKind.proforma => [('all', 'Any status'), ('Open', 'Open'), ('Accepted', 'Accepted'), ('Cancelled', 'Cancelled')],
+        _ => [('all', 'Any status'), ('Cancelled', 'Cancelled')],
+      };
+
+  bool keep(Invoice i) {
+    if (range != null && (i.issueDate.isBefore(range!.start) || i.issueDate.isAfter(range!.end))) return false;
+    return switch (status) {
+      'all' => true,
+      'owing' => !i.cancelled && i.balanceCents > 0,
+      _ => i.status == status,
+    };
+  }
+
+  Future<void> pickPeriod() async {
+    final n = DateTime.now();
+    final today = DateTime(n.year, n.month, n.day);
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      builder: (c) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          for (final o in ['Any date', 'This month', 'Last month', 'Last 3 months', 'This year', 'Pick dates…'])
+            ListTile(title: Text(o), trailing: rangeLabel == o ? const Icon(Icons.check, color: brandSecondary) : null, onTap: () => Navigator.pop(c, o)),
+        ]),
+      ),
+    );
+    if (choice == null || !mounted) return;
+    DateTimeRange? r;
+    switch (choice) {
+      case 'This month':
+        r = DateTimeRange(start: DateTime(n.year, n.month), end: today);
+      case 'Last month':
+        r = DateTimeRange(start: DateTime(n.year, n.month - 1), end: DateTime(n.year, n.month, 0));
+      case 'Last 3 months':
+        r = DateTimeRange(start: DateTime(n.year, n.month - 2), end: today);
+      case 'This year':
+        r = DateTimeRange(start: DateTime(n.year), end: today);
+      case 'Pick dates…':
+        r = await showDateRangePicker(context: context, firstDate: DateTime(2020), lastDate: DateTime(2100), initialDateRange: range);
+        if (r == null) return;
+    }
+    setState(() {
+      range = r;
+      rangeLabel = choice == 'Pick dates…' ? '${DateFormat('d MMM').format(r!.start)} – ${DateFormat('d MMM').format(r.end)}' : choice;
+    });
+  }
 
   Future<void> newDoc(AppState app) async {
     final kinds = app.config!.docKinds;
@@ -76,9 +133,16 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
     final app = context.watch<AppState>();
     final kinds = app.config!.docKinds;
     if (kind != null && !kinds.contains(kind)) kind = InvoiceKind.invoice;
+    final locked = widget.kindLocked && kind != null;
     return Scaffold(
-      appBar: AppBar(title: const Text('Invoices and documents')),
-      floatingActionButton: FloatingActionButton.extended(onPressed: () => newDoc(app), icon: const Icon(Icons.add), label: const Text('New')),
+      appBar: AppBar(title: Text(locked ? (kind == InvoiceKind.salesOrder ? 'Orders from shops' : kind!.plural) : 'Invoices and documents')),
+      floatingActionButton: locked
+          ? FloatingActionButton.extended(
+              heroTag: 'new-${kind!.name}',
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => InvoiceEditor(kind: kind!))),
+              icon: const Icon(Icons.add),
+              label: Text('New ${kind!.label.toLowerCase()}'))
+          : FloatingActionButton.extended(onPressed: () => newDoc(app), icon: const Icon(Icons.add), label: const Text('New')),
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
@@ -87,13 +151,32 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
             onChanged: (v) => setState(() => q = v),
           ),
         ),
-        SizedBox(
+        if (!locked) SizedBox(
           height: 48,
           child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6), children: [
             for (final k in [null, ...kinds])
               Padding(
                 padding: const EdgeInsets.only(right: 6),
-                child: ChoiceChip(label: Text(k == null ? 'All' : k.plural), selected: kind == k, onSelected: (_) => setState(() => kind = k)),
+                child: ChoiceChip(label: Text(k == null ? 'All' : k.plural), selected: kind == k, onSelected: (_) => setState(() {
+                  kind = k;
+                  status = 'all';
+                })),
+              ),
+          ]),
+        ),
+        SizedBox(
+          height: 44,
+          child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2), children: [
+            ActionChip(
+              avatar: Icon(Icons.date_range, size: 18, color: range == null ? null : brandSecondary),
+              label: Text(rangeLabel),
+              onPressed: pickPeriod,
+            ),
+            const SizedBox(width: 6),
+            for (final o in statusOptions.skip(1))
+              Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: FilterChip(label: Text(o.$2), selected: status == o.$1, onSelected: (v) => setState(() => status = v ? o.$1 : 'all')),
               ),
           ]),
         ),
@@ -103,7 +186,8 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
             future: app.repo.invoices(kind: kind, query: q),
             builder: (_, snap) {
               if (!snap.hasData) return const Center(child: CircularProgressIndicator());
-              final list = snap.data!;
+              final list = snap.data!.where(keep).toList();
+              final shownTotal = list.where((i) => !i.cancelled && i.kind.showsPrices).fold<int>(0, (s, i) => s + i.totalCents);
               final owed = list.where((i) => !i.cancelled && i.kind == InvoiceKind.invoice).fold<int>(0, (s, i) => s + i.balanceCents);
               final overdue = list.where((i) => i.status == 'Overdue').fold<int>(0, (s, i) => s + i.balanceCents);
               return ListView(padding: const EdgeInsets.only(bottom: 88), children: [
@@ -114,6 +198,11 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                       Expanded(child: Kpi('Still to collect', app.money(owed))),
                       Expanded(child: Kpi('Overdue', app.money(overdue), color: overdue > 0 ? Colors.red.shade50 : null)),
                     ]),
+                  ),
+                if (list.isNotEmpty && (status != 'all' || range != null))
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                    child: Text('${list.length} shown · total ${app.money(shownTotal)}', style: const TextStyle(color: Colors.black54)),
                   ),
                 if (list.isEmpty) EmptyState(docIcon(kind ?? InvoiceKind.invoice), 'Nothing here yet.\nTap "New" to make an invoice, quotation, receipt or other document.'),
                 for (final i in list)
@@ -148,6 +237,7 @@ IconData docIcon(InvoiceKind k) => switch (k) {
       InvoiceKind.receipt => Icons.receipt,
       InvoiceKind.proforma => Icons.pending_actions,
       InvoiceKind.delivery => Icons.local_shipping,
+      InvoiceKind.salesOrder => Icons.assignment,
       InvoiceKind.creditNote => Icons.assignment_return,
       InvoiceKind.purchaseOrder => Icons.shopping_cart_checkout,
     };
@@ -162,6 +252,10 @@ Future<InvoiceDoc> loadInvoiceDoc(AppState app, Invoice i) async {
     subtotalCents: i.subtotalCents, discountCents: i.discountCents, taxCents: i.taxCents, taxPct: i.taxPct,
     totalCents: i.totalCents, paidCents: i.paidCents, notes: i.notes,
     status: i.cancelled ? 'Cancelled' : (i.status == 'Part paid' || i.status == 'Overdue' ? i.status : ''),
+    photos: {
+      for (final e in (await app.repo.productPhotos()).entries)
+        if (lines.any((l) => l.productId == e.key)) e.key: e.value,
+    },
     payments: [
       for (final p in pays)
         (label: '${paymentLabels[p['method']] ?? p['method']}${(p['note'] as String).isEmpty ? '' : ' (${p['note']})'}', cents: p['amount_cents'] as int, at: DateTime.parse(p['created_at'] as String).toLocal()),
@@ -195,17 +289,26 @@ String docMessage(AppState app, InvoiceDoc d) {
 }
 
 /// Share by WhatsApp, email or any app, print, or preview.
-Future<void> printOrSharePdf(BuildContext context, AppState app, InvoiceDoc d) async {
+Future<void> printOrSharePdf(BuildContext context, AppState app, InvoiceDoc d, {Invoice? invoice}) async {
+  final linkable = invoice != null && (invoice.kind == InvoiceKind.invoice || invoice.kind == InvoiceKind.receipt) && !invoice.cancelled;
   final hasPhone = waNumber(d.customerPhone).length >= 9;
   final hasEmail = d.customerEmail.contains('@');
   final choice = await showModalBottomSheet<String>(
     context: context,
     showDragHandle: true,
+    isScrollControlled: true,
     builder: (c) => SafeArea(
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
+      child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
         Text('${d.title} ${d.number}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
         const SizedBox(height: 4),
         ListTile(leading: const Icon(Icons.share, color: brandSecondary), title: const Text('Send PDF'), subtitle: const Text('WhatsApp, Gmail, Viber, Google Drive or any app'), onTap: () => Navigator.pop(c, 'share')),
+        if (linkable)
+          ListTile(
+            leading: const Icon(Icons.sync_alt, color: brandPrimary),
+            title: const Text('Send to a shop that uses Kadé'),
+            subtitle: const Text('PDF plus a Kadé file: the shop taps it once to add the stock and what they owe you'),
+            onTap: () => Navigator.pop(c, 'kade'),
+          ),
         ListTile(
           leading: const Icon(Icons.chat, color: Color(0xFF25D366)),
           title: const Text('WhatsApp message'),
@@ -222,7 +325,7 @@ Future<void> printOrSharePdf(BuildContext context, AppState app, InvoiceDoc d) a
         ListTile(leading: const Icon(Icons.print), title: const Text('Print or save as PDF'), subtitle: const Text('Any printer the phone can use'), onTap: () => Navigator.pop(c, 'print')),
         ListTile(leading: const Icon(Icons.visibility), title: const Text('Preview'), onTap: () => Navigator.pop(c, 'preview')),
         const SizedBox(height: 8),
-      ]),
+      ])),
     ),
   );
   if (choice == null) return;
@@ -253,6 +356,14 @@ Future<void> printOrSharePdf(BuildContext context, AppState app, InvoiceDoc d) a
         text: docMessage(app, d),
         title: hasEmail ? 'Send to ${d.customerEmail}' : 'Send by email',
       ));
+    case 'kade':
+      final json = await app.repo.invoiceShareFile(invoice!);
+      await SharePlus.instance.share(ShareParams(
+        files: [await file(), XFile.fromData(utf8.encode(json), name: '$name.kade.json', mimeType: 'application/json')],
+        fileNameOverrides: ['$name.pdf', '$name.kade.json'],
+        subject: '${d.title} ${d.number} from ${app.config!.shopName}',
+        text: '${docMessage(app, d)}\n\nUsing Kadé? Open Purchases, tap "Add a supplier\'s Kadé invoice" and pick the .kade.json file.',
+      ));
     default:
       await SharePlus.instance.share(ShareParams(files: [await file()], fileNameOverrides: ['$name.pdf'], subject: '${d.title} ${d.number} from ${app.config!.shopName}', text: docMessage(app, d)));
   }
@@ -281,7 +392,7 @@ class InvoiceDetail extends StatelessWidget {
             actions: [
               IconButton(tooltip: 'Print or share', icon: const Icon(Icons.picture_as_pdf), onPressed: () async {
                 final d = await loadInvoiceDoc(app, inv);
-                if (context.mounted) await printOrSharePdf(context, app, d);
+                if (context.mounted) await printOrSharePdf(context, app, d, invoice: inv);
               }),
               PopupMenuButton<String>(
                 onSelected: (v) => _menu(context, app, inv, lines, v),
@@ -308,7 +419,7 @@ class InvoiceDetail extends StatelessWidget {
                     style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
                     onPressed: () async {
                       final d = await loadInvoiceDoc(app, inv);
-                      if (context.mounted) await printOrSharePdf(context, app, d);
+                      if (context.mounted) await printOrSharePdf(context, app, d, invoice: inv);
                     },
                     icon: const Icon(Icons.send),
                     label: const Text('Send / print'),
@@ -406,7 +517,7 @@ class InvoiceDetail extends StatelessWidget {
         label: const Text('Record payment'),
       );
     }
-    if (inv.kind == InvoiceKind.quotation || inv.kind == InvoiceKind.proforma) {
+    if (inv.kind == InvoiceKind.quotation || inv.kind == InvoiceKind.proforma || inv.kind == InvoiceKind.salesOrder) {
       if (inv.convertedTo != null) {
         return FilledButton(
           style: FilledButton.styleFrom(minimumSize: big),
@@ -426,7 +537,7 @@ class InvoiceDetail extends StatelessWidget {
           }
         },
         icon: const Icon(Icons.task_alt),
-        label: const Text('Accepted: make invoice'),
+        label: Text(inv.kind == InvoiceKind.salesOrder ? 'Delivered: make invoice' : 'Accepted: make invoice'),
       );
     }
     return null;
@@ -485,7 +596,8 @@ class InvoiceEditor extends StatefulWidget {
   final Invoice? existing;
   final Invoice? copyOf;
   final List<InvoiceLine>? existingLines;
-  const InvoiceEditor({super.key, required this.kind, this.existing, this.copyOf, this.existingLines});
+  final Customer? customer;
+  const InvoiceEditor({super.key, required this.kind, this.existing, this.copyOf, this.existingLines, this.customer});
   @override
   State<InvoiceEditor> createState() => _InvoiceEditorState();
 }
@@ -501,6 +613,7 @@ class _InvoiceEditorState extends State<InvoiceEditor> {
   late final discount = TextEditingController(text: (src?.discountCents ?? 0) == 0 ? '' : fromCents(src!.discountCents));
   late final tax = TextEditingController();
   String? customerId;
+  String tier = 'retail';
   late DateTime issue;
   DateTime? due;
   late List<InvoiceLine> lines = [for (final l in widget.existingLines ?? const <InvoiceLine>[]) l.copy()];
@@ -511,12 +624,21 @@ class _InvoiceEditorState extends State<InvoiceEditor> {
     super.initState();
     final cfg = context.read<AppState>().config!;
     customerId = src?.customerId;
+    final pre = widget.customer;
+    if (pre != null) _useCustomer(pre);
+    if (pre == null && customerId != null) {
+      context.read<AppState>().repo.customers().then((all) {
+        final c = all.where((x) => x.id == customerId).firstOrNull;
+        if (c != null && mounted) setState(() => tier = c.priceTier);
+      });
+    }
     final today = DateTime.now();
     issue = widget.existing?.issueDate ?? DateTime(today.year, today.month, today.day);
     final days = switch (widget.kind) {
       InvoiceKind.invoice => cfg.dueDays,
       InvoiceKind.quotation || InvoiceKind.proforma => 14,
       InvoiceKind.purchaseOrder => 7,
+      InvoiceKind.salesOrder => 2,
       _ => null,
     };
     due = widget.existing != null ? widget.existing!.dueDate : (days == null ? null : DateTime(issue.year, issue.month, issue.day + days));
@@ -543,22 +665,45 @@ class _InvoiceEditorState extends State<InvoiceEditor> {
         initialChildSize: 0.7,
         builder: (_, sc) => ListView(controller: sc, children: [
           if (list.isEmpty) const EmptyState(Icons.people_outline, 'No saved customers yet. Type the details instead.'),
-          for (final x in list) ListTile(title: Text(x.name), subtitle: Text([x.phone, x.address].where((s) => s.isNotEmpty).join(' · ')), onTap: () => Navigator.pop(c, x)),
+          for (final x in list)
+            ListTile(
+              leading: Icon(x.isShop ? Icons.storefront : Icons.person_outline, color: brandPrimary),
+              title: Text(x.name),
+              subtitle: Text([x.phone, x.route, x.address].where((s) => s.isNotEmpty).join(' · ')),
+              onTap: () => Navigator.pop(c, x),
+            ),
         ]),
       ),
     );
     if (c == null) return;
-    setState(() {
-      customerId = c.id;
-      name.text = c.name;
-      phone.text = c.phone;
-      email.text = c.email;
-      address.text = c.address;
-    });
+    setState(() => _useCustomer(c));
+  }
+
+  void _useCustomer(Customer c) {
+    customerId = c.id;
+    name.text = c.name;
+    phone.text = c.phone;
+    email.text = c.email;
+    address.text = c.address;
+    final was = tier;
+    tier = context.read<AppState>().features.wholesale ? c.priceTier : 'retail';
+    if (was != tier && lines.isNotEmpty) {
+      // Re-price lines that came from items when switching between shop and public customers.
+      context.read<AppState>().repo.products().then((ps) {
+        final byId = {for (final p in ps) p.id: p};
+        if (!mounted) return;
+        setState(() {
+          for (final l in lines) {
+            final p = byId[l.productId];
+            if (p != null) l.unitPriceCents = p.priceFor(tier);
+          }
+        });
+      });
+    }
   }
 
   Future<void> addProduct(AppState app) async {
-    final products = (await app.repo.products(includeHidden: false));
+    final products = (await app.repo.products()).where((p) => !p.isMaterial || widget.kind == InvoiceKind.purchaseOrder).toList();
     if (!mounted) return;
     final p = await showModalBottomSheet<Product>(
       context: context,
@@ -579,7 +724,7 @@ class _InvoiceEditorState extends State<InvoiceEditor> {
                 ),
                 Expanded(
                   child: ListView(controller: sc, children: [
-                    for (final p in shown) ListTile(title: Text(p.name), trailing: Text(amount(p.priceCents)), onTap: () => Navigator.pop(c, p)),
+                    for (final p in shown) ListTile(title: Text(p.name), trailing: Text(amount(p.priceFor(tier))), onTap: () => Navigator.pop(c, p)),
                   ]),
                 ),
               ]),
@@ -589,7 +734,7 @@ class _InvoiceEditorState extends State<InvoiceEditor> {
       },
     );
     if (p == null) return;
-    final line = InvoiceLine(productId: p.id, description: p.name, unit: p.unit, unitPriceCents: p.priceCents, costCents: p.costCents);
+    final line = InvoiceLine(productId: p.id, description: p.name, unit: p.unit, unitPriceCents: widget.kind == InvoiceKind.purchaseOrder ? p.costCents : p.priceFor(tier), costCents: p.costCents);
     if (await editLine(line, isNew: true)) setState(() => lines.add(line));
   }
 

@@ -45,11 +45,14 @@ extension PeriodX on Period {
 
 class _AccountsScreenState extends State<AccountsScreen> {
   Period period = Period.thisMonth;
+  DateTimeRange? custom;
+
+  String get label => custom == null ? period.label : '${DateFormat('d MMM').format(custom!.start)} – ${DateFormat('d MMM yyyy').format(custom!.end)}';
 
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    final (from, to) = period.range;
+    final (from, to) = custom == null ? period.range : (custom!.start, DateTime(custom!.end.year, custom!.end.month, custom!.end.day + 1));
     return DefaultTabController(
       length: 5,
       child: Scaffold(
@@ -61,11 +64,11 @@ class _AccountsScreenState extends State<AccountsScreen> {
               icon: const Icon(Icons.picture_as_pdf),
               onPressed: () async {
                 final a = await app.repo.accounts(from, to);
-                final bytes = await accountsPdf(app, a, period.label);
+                final bytes = await accountsPdf(app, a, label);
                 await SharePlus.instance.share(ShareParams(
                   files: [XFile.fromData(bytes, name: 'profit-and-loss.pdf', mimeType: 'application/pdf')],
-                  fileNameOverrides: ['Profit and loss ${period.label}.pdf'],
-                  subject: '${app.config!.shopName}: profit and loss, ${period.label.toLowerCase()}',
+                  fileNameOverrides: ['Profit and loss $label.pdf'],
+                  subject: '${app.config!.shopName}: profit and loss, ${label.toLowerCase()}',
                 ));
               },
             ),
@@ -83,12 +86,27 @@ class _AccountsScreenState extends State<AccountsScreen> {
             height: 50,
             child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(12, 8, 12, 4), children: [
               for (final p in Period.values)
-                Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: Text(p.label), selected: period == p, onSelected: (_) => setState(() => period = p))),
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ChoiceChip(label: Text(p.label), selected: custom == null && period == p, onSelected: (_) => setState(() {
+                    period = p;
+                    custom = null;
+                  })),
+                ),
+              ChoiceChip(
+                avatar: const Icon(Icons.date_range, size: 18),
+                label: Text(custom == null ? 'Pick dates' : label),
+                selected: custom != null,
+                onSelected: (_) async {
+                  final r = await showDateRangePicker(context: context, firstDate: DateTime(2020), lastDate: DateTime(2100), initialDateRange: custom);
+                  if (r != null) setState(() => custom = r);
+                },
+              ),
             ]),
           ),
           Expanded(
             child: FutureBuilder(
-              key: ValueKey('${app.rev}-$period'),
+              key: ValueKey('${app.rev}-$period-$custom'),
               future: app.repo.accounts(from, to),
               builder: (_, snap) {
                 final a = snap.data;
