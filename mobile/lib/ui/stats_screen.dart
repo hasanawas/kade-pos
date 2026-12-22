@@ -60,7 +60,7 @@ class _StatsScreenState extends State<StatsScreen> {
       appBar: AppBar(title: const Text('Business stats'), actions: [
         TextButton(
           onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AccountsScreen())),
-          child: const Text('Accounts', style: TextStyle(color: Colors.white)),
+          child: const Text('Money report', style: TextStyle(color: Colors.white)),
         ),
       ]),
       body: Column(children: [

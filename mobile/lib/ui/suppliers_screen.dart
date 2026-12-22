@@ -91,7 +91,7 @@ class SupplierDetail extends StatelessWidget {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PurchaseEditor(supplier: s))),
         icon: const Icon(Icons.add_shopping_cart),
-        label: const Text('New purchase'),
+        label: const Text('Goods you bought'),
       ),
       body: FutureBuilder(
         key: ValueKey(app.rev),
@@ -129,7 +129,7 @@ class SupplierDetail extends StatelessWidget {
             for (final e in h.payments)
               ListTile(dense: true, title: Text('${e.category}${e.description.isEmpty ? '' : ' · ${e.description}'}'), subtitle: Text(df.format(e.createdAt)), trailing: Text(amount(e.amountCents))),
             const Padding(padding: EdgeInsets.fromLTRB(16, 16, 16, 4), child: Text('Goods received', style: TextStyle(fontWeight: FontWeight.bold))),
-            if (h.deliveries.isEmpty) const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Text('Receive stock with this supplier\'s name to see it here.', style: TextStyle(color: Colors.grey))),
+            if (h.deliveries.isEmpty) const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Text('Add goods with this supplier\'s name to see it here.', style: TextStyle(color: Colors.grey))),
             for (final d in h.deliveries)
               ListTile(
                 dense: true,

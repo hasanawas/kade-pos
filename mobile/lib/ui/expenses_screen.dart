@@ -77,7 +77,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
 Future<void> addExpense(BuildContext context, AppState app, {Supplier? supplier}) async {
   final amt = TextEditingController();
   final desc = TextEditingController(text: supplier == null ? '' : supplier.name);
-  var cat = supplier == null ? 'Electricity' : 'Stock purchase';
+  var cat = supplier == null ? 'Electricity' : 'Goods';
   final pay = PaymentChoice();
   final ok = await showDialog<bool>(
     context: context,

@@ -1148,6 +1148,24 @@ class Repo {
   }
 
   /// Sales made between two times and how they were paid for: in cash, another way, or not yet.
+  /// How many bills were made: at the counter, plus invoices and receipts.
+  Future<int> countBills(DateTime from, DateTime to) async =>
+      Sqflite.firstIntValue(await db.rawQuery(
+          "SELECT (SELECT COUNT(*) FROM sales WHERE created_at >= ? AND created_at < ? AND status NOT IN ('voided','return')) + "
+          "(SELECT COUNT(*) FROM invoices WHERE kind IN ('invoice','receipt') AND status != 'cancelled' AND issue_date >= ? AND issue_date < ?)",
+          [from.toUtc().toIso8601String(), to.toUtc().toIso8601String(), _dayKey(from), _dayKey(to)])) ??
+      0;
+
+  /// Everything that is counted, with how many are left. What needs buying comes first, then the lowest.
+  Future<List<StockAlert>> itemsLeft(ShopConfig? c) async {
+    final levels = await stockLevels();
+    final usage = await dailyUsage();
+    return [
+      for (final p in await products())
+        if (p.trackStock && (p.active || p.isMaterial)) StockAlert.of(p, levels[p.id] ?? 0, usage[p.id] ?? 0, c),
+    ]..sort((a, b) => a.status.index != b.status.index ? a.status.index.compareTo(b.status.index) : a.level.compareTo(b.level));
+  }
+
   Future<({int total, int cash, int other, int unpaid})> salesSplit(DateTime from, DateTime to) async {
     final a = from.toUtc().toIso8601String(), b = to.toUtc().toIso8601String();
     final docs = [_dayKey(from), _dayKey(to)];
@@ -1420,8 +1438,8 @@ class StockAlert {
   }
 
   String get label => switch (status) {
-        StockStatus.out => 'Out of stock',
-        StockStatus.low => 'Low stock',
+        StockStatus.out => 'None left',
+        StockStatus.low => 'Running low',
         StockStatus.soon => 'Runs out in ${daysLeft.ceil()} ${daysLeft.ceil() == 1 ? 'day' : 'days'}',
         StockStatus.ok => 'OK',
       };

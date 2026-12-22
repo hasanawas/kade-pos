@@ -14,11 +14,11 @@ class ProductionScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     return Scaffold(
-      appBar: AppBar(title: const Text('Production')),
+      appBar: AppBar(title: const Text('Make products')),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProduceScreen())),
         icon: const Icon(Icons.precision_manufacturing),
-        label: const Text('Record production'),
+        label: const Text('I made some'),
       ),
       body: FutureBuilder(
         key: ValueKey(app.rev),
@@ -28,7 +28,7 @@ class ProductionScreen extends StatelessWidget {
           if (runs == null) return const Center(child: CircularProgressIndicator());
           if (runs.isEmpty) {
             return const EmptyState(Icons.precision_manufacturing,
-                'Nothing made yet.\n\n1. Add your raw materials as items (switch on "Raw material").\n2. Open a product and add its recipe.\n3. Tap Record production.');
+                'Nothing made yet.\n\n1. Add your materials as items (switch on "Material").\n2. Open a product and add its recipe.\n3. Tap I made some.');
           }
           final n = DateTime.now();
           final month = runs.where((r) => DateTime.parse(r.createdAt).toLocal().isAfter(DateTime(n.year, n.month)));
@@ -37,7 +37,7 @@ class ProductionScreen extends StatelessWidget {
               padding: const EdgeInsets.all(8),
               child: Row(children: [
                 Expanded(child: Kpi('Runs this month', '${month.length}')),
-                Expanded(child: Kpi('Cost of production this month', app.money(month.fold(0, (s, r) => s + r.materialCostCents + r.extraCostCents)))),
+                Expanded(child: Kpi('Cost of what you made this month', app.money(month.fold(0, (s, r) => s + r.materialCostCents + r.extraCostCents)))),
               ]),
             ),
             for (final r in runs)
@@ -102,7 +102,7 @@ class _ProduceScreenState extends State<ProduceScreen> {
     }
     final total = matCost + toCents(extra.text);
     return Scaffold(
-      appBar: AppBar(title: const Text('Record production')),
+      appBar: AppBar(title: const Text('I made some')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         if (makeable.isEmpty && all.isNotEmpty)
           const Card(child: Padding(padding: EdgeInsets.all(12), child: Text('No product has a recipe yet. Open a product in Items and tap "Recipe".'))),
@@ -123,7 +123,7 @@ class _ProduceScreenState extends State<ProduceScreen> {
           controller: extra,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           inputFormatters: moneyInput,
-          decoration: InputDecoration(labelText: 'Other costs for this batch (optional)', helperText: 'Labour, gas, electricity', prefixText: '${app.config!.currency} '),
+          decoration: InputDecoration(labelText: 'Other costs (optional)', helperText: 'Labour, gas, electricity', prefixText: '${app.config!.currency} '),
           onChanged: (_) => setState(() {}),
         ),
         const SizedBox(height: 12),
@@ -177,7 +177,7 @@ class _ProduceScreenState extends State<ProduceScreen> {
                     await app.repo.produce(product!, q, extraCostCents: toCents(extra.text), note: note.text.trim(), staffId: app.staff!.id);
                     app.changed();
                     if (context.mounted) {
-                      toast(context, '${qtyText(q, product!.unit)} ${product!.name} added to stock');
+                      toast(context, '${qtyText(q, product!.unit)} ${product!.name} added to your items');
                       Navigator.pop(context);
                     }
                   } on PosException catch (e) {
@@ -186,7 +186,7 @@ class _ProduceScreenState extends State<ProduceScreen> {
                     if (mounted) setState(() => busy = false);
                   }
                 },
-          child: const Text('Save production'),
+          child: const Text('Save'),
         ),
       ]),
     );
@@ -234,14 +234,14 @@ class _RecipeScreenState extends State<RecipeScreen> {
             isScrollControlled: true,
             builder: (c) => SafeArea(
               child: ListView(shrinkWrap: true, children: [
-                const ListTile(title: Text('Pick a raw material', style: TextStyle(fontWeight: FontWeight.bold))),
+                const ListTile(title: Text('Pick a material', style: TextStyle(fontWeight: FontWeight.bold))),
                 for (final p in materials.where((p) => !items.containsKey(p.id)))
                   ListTile(leading: Icon(p.isMaterial ? Icons.grain : Icons.inventory_2_outlined), title: Text(p.name), subtitle: Text('${app.money(p.costCents)} per ${p.unit}'), onTap: () => Navigator.pop(c, p)),
               ]),
             ),
           );
           if (m == null || !context.mounted) return;
-          final v = await askText(context, 'How much ${m.name} for one ${widget.product.name}?', label: 'Quantity in ${m.unit}', number: true);
+          final v = await askText(context, 'How much ${m.name} for one ${widget.product.name}?', label: 'How many in ${m.unit}', number: true);
           final q = double.tryParse(v ?? '');
           if (q == null || q <= 0) return;
           setState(() => items[m.id] = q);
@@ -252,14 +252,14 @@ class _RecipeScreenState extends State<RecipeScreen> {
           : ListView(padding: const EdgeInsets.only(bottom: 140), children: [
               const Padding(
                 padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
-                child: Text('List what goes into ONE unit. When you record production, the app takes these out of stock and works out the real cost.'),
+                child: Text('List what goes into ONE unit. When you make some, the app takes these off your count and works out the real cost.'),
               ),
               for (final e in items.entries)
                 ListTile(
                   title: Text(byId[e.key]?.name ?? 'Deleted item'),
                   subtitle: Text('${qtyText(e.value, byId[e.key]?.unit ?? '')} · ${app.money(((byId[e.key]?.costCents ?? 0) * e.value).round())}'),
                   onTap: () async {
-                    final v = await askText(context, 'Quantity of ${byId[e.key]?.name}', label: byId[e.key]?.unit ?? '', initial: '${e.value}', number: true);
+                    final v = await askText(context, 'How many of ${byId[e.key]?.name}', label: byId[e.key]?.unit ?? '', initial: '${e.value}', number: true);
                     final q = double.tryParse(v ?? '');
                     if (q != null) setState(() => q <= 0 ? items.remove(e.key) : items[e.key] = q);
                   },

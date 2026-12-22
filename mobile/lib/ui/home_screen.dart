@@ -31,6 +31,8 @@ typedef _Home = ({
   List<(DateTime, int)> week,
   List<Invoice> orders,
   List<RecentBill> bills,
+  List<StockAlert> left,
+  int billsToday,
   int owing,
   bool typed,
 });
@@ -55,6 +57,8 @@ class HomeScreen extends StatelessWidget {
       week: await repo.dailySales(7),
       orders: app.features.orders ? (await repo.ordersToDeliver()..sort((a, b) => (a.dueDate ?? a.issueDate).compareTo(b.dueDate ?? b.issueDate))) : const <Invoice>[],
       bills: shop ? await repo.recentBills() : const <RecentBill>[],
+      left: shop && app.features.stock ? await repo.itemsLeft(app.config) : const <StockAlert>[],
+      billsToday: shop ? await repo.countBills(today.$1, today.$2) : 0,
       owing: {
         for (final e in credit.entries) if (e.value > 0) e.key,
         for (final i in unpaid) if (!i.cancelled && i.balanceCents > 0) i.customerId ?? i.customerName,
@@ -82,9 +86,9 @@ class HomeScreen extends StatelessWidget {
       if (portal == Portal.supplier && f.orders) Shortcut(Icons.local_shipping, 'Deliver', orders),
       if (portal == Portal.supplier) Shortcut(Icons.payments, 'Collect', () => open(const InvoicesScreen(initialKind: InvoiceKind.invoice, initialStatus: 'owing'))),
       if (portal == Portal.shop && f.retail) Shortcut(Icons.point_of_sale, 'New bill', sell),
-      if (portal == Portal.shop && f.credit) Shortcut(Icons.menu_book, 'Credit book', () => open(const CustomersScreen(owing: true))),
       if (portal != Portal.supplier && app.isManager) Shortcut(portal == Portal.home ? Icons.cake : Icons.inventory_2, portal == Portal.home ? 'Products' : (menu ? 'Menu' : 'Items'), () => open(const ProductsScreen())),
       Shortcut(Icons.send, 'Send bill', () => chooseBillToSend(context, app)),
+      if (portal == Portal.shop && f.credit) Shortcut(Icons.menu_book, 'Credit book', () => open(const CustomersScreen(owing: true))),
       if (portal == Portal.shop && f.retail) Shortcut(Icons.receipt_long, 'Old bills', () => open(const BillsScreen())),
       if (portal != Portal.shop) Shortcut(Icons.people, 'Customers', () => open(const CustomersScreen())),
       if (app.isManager && f.expenses) Shortcut(Icons.account_balance_wallet, 'Expense', () => addExpense(context, app)),
@@ -105,6 +109,24 @@ class HomeScreen extends StatelessWidget {
             // A new business sees the steps to start, not a page of zeros. Later only the next step shows.
             if (d != null && app.isOwner && !cfg.hideGuide) _Guide(counts: d.counts, full: fresh, onSell: portal == Portal.shop && f.retail ? sell : (f.orders ? newOrder : () => open(const InvoiceEditor(kind: InvoiceKind.invoice)))),
             if (d != null && !fresh) ...[
+              if (portal == Portal.shop && (f.stock || menu)) _LeftCard(d.left, open: open),
+              if (portal == Portal.shop && d.bills.isNotEmpty) ...[
+                SectionHead('Latest bills', link: 'See all', onTap: () => open(const BillsHub())),
+                FlatCard(
+                  child: Column(children: [
+                    for (final b in d.bills.take(3))
+                      LineRow(
+                        first: b == d.bills.first,
+                        title: b.party,
+                        sub: '${b.till ? 'Bill ' : ''}${b.number} · ${friendlyDay(b.at) == 'Today' ? DateFormat('h:mm a').format(b.at) : friendlyDay(b.at)}',
+                        value: app.money(b.totalCents),
+                        status: b.status,
+                        statusColor: billStatusColor(b.status),
+                        onTap: () => open(b.till ? BillDetailScreen(saleId: b.id) : InvoiceDetail(id: b.id)),
+                      ),
+                  ]),
+                ),
+              ],
               if (app.isManager) StatGrid(_boxes(app, d, open, orders).take(4).toList()),
               if (app.isManager) ...[
                 SectionHead('Sales this week', link: 'See stats', onTap: () => open(const StatsScreen())),
@@ -117,23 +139,6 @@ class HomeScreen extends StatelessWidget {
                       child: Text(app.money(d.week.fold(0, (s, x) => s + x.$2)), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: brandText)),
                     ),
                     ColumnBars([for (final x in d.week) (DateFormat('EEE').format(x.$1), x.$2)], strong: (i) => i == d.week.length - 1),
-                  ]),
-                ),
-              ],
-              if (portal == Portal.shop && d.bills.isNotEmpty) ...[
-                SectionHead('Latest bills', link: 'See all', onTap: () => open(const BillsHub())),
-                FlatCard(
-                  child: Column(children: [
-                    for (final b in d.bills)
-                      LineRow(
-                        first: b == d.bills.first,
-                        title: b.party,
-                        sub: '${b.till ? 'Bill ' : ''}${b.number} · ${friendlyDay(b.at) == 'Today' ? DateFormat('h:mm a').format(b.at) : friendlyDay(b.at)}',
-                        value: app.money(b.totalCents),
-                        status: b.status,
-                        statusColor: billStatusColor(b.status),
-                        onTap: () => open(b.till ? BillDetailScreen(saleId: b.id) : InvoiceDetail(id: b.id)),
-                      ),
                   ]),
                 ),
               ],
@@ -191,7 +196,7 @@ class HomeScreen extends StatelessWidget {
         ]),
         if (cfg.role == BusinessRole.both) const Padding(padding: EdgeInsets.only(top: 12), child: PortalSwitch(onDark: true)),
         const SizedBox(height: 14),
-        Text(portal == Portal.shop ? 'Sales today' : 'Sales this month', style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 14)),
+        Text(portal == Portal.shop ? 'Sales today${d == null ? '' : ' · ${d.billsToday} ${d.billsToday == 1 ? 'bill' : 'bills'}'}' : 'Sales this month', style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 14)),
         FittedBox(fit: BoxFit.scaleDown, child: Text(s == null ? '…' : app.money(s.total), style: const TextStyle(color: Colors.white, fontSize: 31, fontWeight: FontWeight.w700, height: 1.25))),
         const SizedBox(height: 4),
         if (s != null)
@@ -215,16 +220,15 @@ class HomeScreen extends StatelessWidget {
     final portal = app.portal;
     String people(int n, String one, String many) => n == 0 ? 'Nobody owes you' : '$n ${n == 1 ? one : many}';
     final low = d.counts.lowStock;
-    final stock = StatBox(portal == Portal.home ? 'Items and stock' : (portal == Portal.supplier ? 'Products' : 'Stock'), Icons.inventory_2, '${d.counts.products} ${d.counts.products == 1 ? 'item' : 'items'}',
+    final stock = StatBox(portal == Portal.home ? 'Items you have' : (portal == Portal.supplier ? 'Products' : 'Items left'), Icons.inventory_2, '${d.counts.products} ${d.counts.products == 1 ? 'item' : 'items'}',
         low == 0 ? 'Nothing is low' : '$low running low', noteColor: low == 0 ? null : inkRed, onTap: () => open(f.stock ? const StockScreen() : const ProductsScreen()));
     final monthProfit = StatBox('Profit this month', Icons.trending_up, app.money(d.month.netProfit), 'After costs', noteColor: d.month.netProfit < 0 ? inkRed : null, onTap: () => open(const StatsScreen()));
     final advanceDue = d.orders.fold<int>(0, (s, o) => s + o.balanceCents);
     return switch (portal) {
       Portal.shop => [
-          StatBox('Profit today', Icons.trending_up, app.money(d.today.netProfit), d.typed ? 'Typed prices have no cost' : 'After costs', onTap: () => open(const StatsScreen())),
+          StatBox('Profit today', Icons.trending_up, app.money(d.today.netProfit), d.typed ? 'Some costs not known' : 'After costs', onTap: () => open(const StatsScreen())),
           if (f.credit || f.invoices)
-            StatBox('Credit to collect', Icons.menu_book, app.money(d.today.toCollect), people(d.owing, 'customer', 'customers'), onTap: () => open(const CustomersScreen(owing: true))),
-          if (f.stock) stock,
+            StatBox('Customers owe you', Icons.menu_book, app.money(d.today.toCollect), people(d.owing, 'customer', 'customers'), onTap: () => open(const CustomersScreen(owing: true))),
           if (f.expenses) StatBox('Expenses today', Icons.account_balance_wallet, app.money(d.today.expenseTotal), d.today.expenses.isEmpty ? 'None added' : d.today.expenses.keys.take(2).join(', '), onTap: () => open(const ExpensesScreen())),
           monthProfit,
           StatBox('Sales this month', Icons.calendar_month, app.money(d.month.income + d.month.vat), 'All bills', onTap: () => open(const StatsScreen())),
@@ -232,7 +236,7 @@ class HomeScreen extends StatelessWidget {
       Portal.supplier => [
           if (f.orders)
             StatBox('To deliver', Icons.local_shipping, '${d.orders.length} ${d.orders.length == 1 ? 'order' : 'orders'}', app.money(d.orders.fold(0, (s, o) => s + o.totalCents)), onTap: orders),
-          StatBox('Money to collect', Icons.payments, app.money(d.month.toCollect), people(d.owing, 'shop', 'shops'), onTap: () => open(const CustomersScreen(owing: true))),
+          StatBox('Shops owe you', Icons.payments, app.money(d.month.toCollect), people(d.owing, 'shop', 'shops'), onTap: () => open(const CustomersScreen(owing: true))),
           stock,
           monthProfit,
         ],
@@ -243,6 +247,69 @@ class HomeScreen extends StatelessWidget {
           stock,
         ],
     };
+  }
+}
+
+/// How many of each thing the shop has: the count, then what is about to finish.
+class _LeftCard extends StatelessWidget {
+  final List<StockAlert> items;
+  final void Function(Widget) open;
+  const _LeftCard(this.items, {required this.open});
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    final out = items.where((a) => a.status == StockStatus.out).length;
+    final low = items.where((a) => a.status == StockStatus.low || a.status == StockStatus.soon).length;
+    Widget number(int n, String label, Color color) => Expanded(
+          child: Column(children: [
+            Text('$n', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: color)),
+            Text(label, style: const TextStyle(fontSize: 13, color: inkSoft)),
+          ]),
+        );
+    if (items.isEmpty) {
+      final hotel = app.config!.type == BusinessType.restaurant;
+      return Column(children: [
+        const SectionHead('Items you have'),
+        FlatCard(
+          padding: const EdgeInsets.fromLTRB(4, 4, 4, 4),
+          child: ListTile(
+            leading: const IconBox(Icons.inventory_2),
+            title: Text(hotel ? 'Count your drinks and packets' : 'Count your items', style: const TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: const Text('Type how many you have. The app takes them off when you sell.'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: !app.isManager
+                ? null
+                : () async {
+                    if (!app.features.stock) await app.saveConfig(app.config!..features.stock = true);
+                    open(const ProductsScreen());
+                  },
+          ),
+        ),
+      ]);
+    }
+    return Column(children: [
+      SectionHead('Items you have', link: app.isManager ? 'See all' : null, onTap: () => open(const StockScreen())),
+      FlatCard(
+        child: Column(children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Row(children: [
+              number(items.length, items.length == 1 ? 'item' : 'items', brandText),
+              number(low, 'running low', low > 0 ? inkAmber : brandText),
+              number(out, 'finished', out > 0 ? inkRed : brandText),
+            ]),
+          ),
+          for (final a in items.take(3))
+            LineRow(
+              title: a.product.name,
+              sub: switch (a.status) { StockStatus.out => 'Buy more', StockStatus.low => 'Running low', StockStatus.soon => a.label, StockStatus.ok => 'Enough for now' },
+              value: a.level <= 0 ? 'None left' : '${leftText(a.level, a.product.unit)} left',
+              onTap: app.isManager ? () => changeLeft(context, app, a.product, a.level) : null,
+            ),
+        ]),
+      ),
+    ]);
   }
 }
 

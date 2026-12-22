@@ -36,7 +36,7 @@ class QtyStepper extends StatelessWidget {
 
 /// Asks "How many?". Returns null if cancelled or not a number.
 Future<double?> askQty(BuildContext context, String unit, {double? initial}) async {
-  final v = await askText(context, 'How many?', label: unit == 'each' ? 'Quantity' : 'Quantity ($unit)', initial: initial == null ? '' : numText(initial), number: true);
+  final v = await askText(context, 'How many?', label: unit == 'each' ? 'How many' : 'How much ($unit)', initial: initial == null ? '' : numText(initial), number: true);
   final n = double.tryParse((v ?? '').trim());
   return n == null || n < 0 ? null : n;
 }

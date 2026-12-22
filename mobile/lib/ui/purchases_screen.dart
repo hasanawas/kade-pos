@@ -35,13 +35,13 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     return Scaffold(
-      appBar: AppBar(title: Text(widget.supplier == null ? 'Purchases' : 'Purchases from ${widget.supplier!.name}'), actions: [
+      appBar: AppBar(title: Text(widget.supplier == null ? 'Goods you bought' : 'Purchases from ${widget.supplier!.name}'), actions: [
         IconButton(tooltip: "Add a supplier's Mudalali invoice", icon: const Icon(Icons.file_open), onPressed: () => importInvoice(app)),
       ]),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PurchaseEditor(supplier: widget.supplier))),
         icon: const Icon(Icons.add_shopping_cart),
-        label: const Text('Buy stock'),
+        label: const Text('Add goods you bought'),
       ),
       body: Column(children: [
         Padding(
@@ -94,7 +94,7 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                   ),
                 ),
                 if (list.isEmpty)
-                  const EmptyState(Icons.add_shopping_cart, 'No purchases yet.\nWhen you buy stock, add it here. Your stock goes up and you can see what you still owe.'),
+                  const EmptyState(Icons.add_shopping_cart, 'Nothing here yet.\nWhen you buy goods, add them here. Your count goes up and you can see what you still owe.'),
                 for (final p in list)
                   ListTile(
                     leading: CircleAvatar(backgroundColor: brandSecondary.withValues(alpha: 0.15), child: const Icon(Icons.local_shipping, color: brandPrimary, size: 20)),
@@ -139,12 +139,12 @@ class PurchaseDetail extends StatelessWidget {
           appBar: AppBar(title: Text(pu.number), actions: [
             if (!pu.cancelled)
               IconButton(
-                tooltip: 'Cancel purchase',
+                tooltip: 'Cancel this',
                 icon: const Icon(Icons.delete_outline),
                 onPressed: () async {
-                  if (!await confirm(context, 'Cancel ${pu.number}?', 'Use this if it was entered by mistake. Stock goes back down and its payments are removed.', ok: 'Cancel it', danger: true)) return;
+                  if (!await confirm(context, 'Cancel ${pu.number}?', 'Use this if it was entered by mistake. Your count goes back down and its payments are removed.', ok: 'Cancel it', danger: true)) return;
                   if (!context.mounted) return;
-                  final ok = await managerApproval(context, 'Cancel a purchase');
+                  final ok = await managerApproval(context, 'Cancel this');
                   if (ok == null) return;
                   await app.repo.cancelPurchase(pu.id, app.staff!.id, ok.id);
                   app.changed();
@@ -341,7 +341,7 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
           if (l.product == null) TextField(controller: desc, autofocus: true, decoration: const InputDecoration(labelText: 'What was bought')),
           if (l.product == null) const SizedBox(height: 12),
           Row(children: [
-            Expanded(child: TextField(controller: qty, autofocus: l.product != null, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: 'Quantity${l.unit == 'each' ? '' : ' (${l.unit})'}'))),
+            Expanded(child: TextField(controller: qty, autofocus: l.product != null, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: 'How many${l.unit == 'each' ? '' : ' (${l.unit})'}'))),
             const SizedBox(width: 12),
             Expanded(child: TextField(controller: cost, keyboardType: const TextInputType.numberWithOptions(decimal: true), inputFormatters: moneyInput, decoration: const InputDecoration(labelText: 'Cost each'))),
           ]),
@@ -392,19 +392,19 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     return Scaffold(
-      appBar: AppBar(title: const Text('New purchase')),
+      appBar: AppBar(title: const Text('Goods you bought')),
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: FilledButton(
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
             onPressed: saving ? null : () => save(app),
-            child: Text('Save purchase  ·  ${app.money(total)}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            child: Text('Save  ·  ${app.money(total)}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
           ),
         ),
       ),
       body: ListView(padding: const EdgeInsets.all(12), children: [
-        const Text('Add stock you bought. Item quantities go up and costs are updated, so your profit is right.', style: TextStyle(color: Colors.grey)),
+        const Text('Add what you bought. Your count goes up and the cost is updated, so your profit is right.', style: TextStyle(color: Colors.grey)),
         const SizedBox(height: 12),
         TextField(
           controller: name,
@@ -509,7 +509,7 @@ Future<void> importKadeInvoice(BuildContext context, AppState app) async {
     final p = await app.repo.importSupplierInvoice(utf8.decode(await f.readAsBytes()), staffId: app.staff!.id, shiftId: app.shift?.id);
     app.changed();
     if (!context.mounted) return;
-    toast(context, 'Added ${p.billRef} from ${p.supplierName}: stock updated');
+    toast(context, 'Added ${p.billRef} from ${p.supplierName}: your count is updated');
     Navigator.push(context, MaterialPageRoute(builder: (_) => PurchaseDetail(id: p.id)));
   } catch (e) {
     if (context.mounted) toast(context, e.toString(), error: true);

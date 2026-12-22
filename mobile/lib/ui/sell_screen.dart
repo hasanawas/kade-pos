@@ -33,6 +33,7 @@ class _SellScreenState extends State<SellScreen> {
   final searchFocus = FocusNode();
   List<Product> products = [];
   Map<String, Uint8List> photos = {};
+  Map<String, double> left = {};
   List<Category> cats = [];
   String? cat;
   int openCount = 0;
@@ -42,12 +43,14 @@ class _SellScreenState extends State<SellScreen> {
     loadedRev = app.rev;
     final p = (await app.repo.products(includeHidden: false)).where((x) => !x.isMaterial).toList();
     final ph = await app.repo.productPhotos();
+    final l = app.features.stock ? await app.repo.stockLevels() : <String, double>{};
     final c = await app.repo.categories();
     final o = await app.repo.openOrders();
     if (!mounted) return;
     setState(() {
       products = p;
       photos = ph;
+      left = l;
       cats = c;
       openCount = o.length;
     });
@@ -322,7 +325,7 @@ class _SellScreenState extends State<SellScreen> {
     final inCart = {for (final l in app.cart.lines) l.productId: (app.cart.lines.where((x) => x.productId == l.productId).fold(0.0, (s, x) => s + x.qty))};
     return GridView.builder(
       padding: const EdgeInsets.all(8),
-      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 170, mainAxisExtent: 92, crossAxisSpacing: 8, mainAxisSpacing: 8),
+      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 170, mainAxisExtent: app.features.stock ? 106 : 92, crossAxisSpacing: 8, mainAxisSpacing: 8),
       itemCount: shown.length,
       itemBuilder: (_, i) {
         final p = shown[i];
@@ -346,6 +349,7 @@ class _SellScreenState extends State<SellScreen> {
                     Expanded(child: Text(p.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13))),
                   ]),
                 const Spacer(),
+                if (app.features.stock && p.trackStock) _leftNote(p),
                 Row(children: [
                   Expanded(child: Text(app.money(p.priceCents), style: const TextStyle(color: brandPrimary, fontWeight: FontWeight.w600))),
                   if (n != null) CircleAvatar(radius: 12, backgroundColor: brandPrimary, child: Text(qtyText(n, 'each'), style: const TextStyle(fontSize: 11, color: Colors.white))),
@@ -356,6 +360,11 @@ class _SellScreenState extends State<SellScreen> {
         );
       },
     );
+  }
+
+  Widget _leftNote(Product p) {
+    final n = left[p.id] ?? 0;
+    return Text(n <= 0 ? 'None left' : '${leftText(n, p.unit)} left', style: TextStyle(fontSize: 12.5, color: n <= p.reorderLevel ? inkRed : inkSoft));
   }
 
   Widget _noItems(AppState app) => EmptyState(
@@ -781,7 +790,7 @@ Future<void> editLine(BuildContext context, AppState app, CartLine l, VoidCallba
             icon: const Icon(Icons.edit),
             label: Text(l.soldByWeight ? 'Change weight' : 'Set quantity'),
             onPressed: () async {
-              final v = await askText(c, l.soldByWeight ? 'Weight (${l.unit})' : 'Quantity', initial: qtyText(l.qty, 'each'), number: true);
+              final v = await askText(c, l.soldByWeight ? 'Weight (${l.unit})' : 'How many', initial: qtyText(l.qty, 'each'), number: true);
               final q = double.tryParse(v ?? '');
               if (q != null && q > 0) {
                 l.qty = round3(q);

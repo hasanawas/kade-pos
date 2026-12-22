@@ -238,5 +238,8 @@ class Kpi extends StatelessWidget {
       );
 }
 
+/// How many are left, short: "12" or "2.5 kg".
+String leftText(double q, String unit) => unit == 'each' || unit == 'pack' ? numText(q) : '${numText(q)} $unit';
+
 /// 10.0 as "10", 2.5 as "2.5".
 String numText(double v) => v == v.roundToDouble() ? v.toInt().toString() : '$v';

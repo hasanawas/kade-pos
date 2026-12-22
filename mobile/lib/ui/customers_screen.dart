@@ -82,7 +82,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
                   child: Icon(c.isShop ? Icons.storefront : Icons.person, color: c.isShop ? brandSecondary : brandPrimary),
                 ),
                 title: Text(c.name),
-                subtitle: Text([if (c.phone.isNotEmpty) c.phone, if (c.route.isNotEmpty) c.route, if (c.isShop) 'wholesale prices'].join(' · ')),
+                subtitle: Text([if (c.phone.isNotEmpty) c.phone, if (c.route.isNotEmpty) c.route, if (c.isShop) 'price for shops'].join(' · ')),
                 trailing: Text(amount(bal[c.id] ?? 0), style: TextStyle(fontWeight: FontWeight.bold, color: (bal[c.id] ?? 0) > 0 ? Colors.red.shade700 : null)),
                 onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CustomerDetail(customer: c))),
               ),
@@ -176,7 +176,7 @@ class _CustomerFormState extends State<CustomerForm> {
             value: shop,
             onChanged: (v) => setState(() => shop = v),
             title: const Text('Shop or business'),
-            subtitle: const Text('Gets wholesale prices'),
+            subtitle: const Text('Gets the price for shops'),
           ),
           const SizedBox(height: 8),
           field(taxNo, 'VAT / BR number', Icons.badge, hint: 'Printed on their invoices'),
@@ -219,7 +219,7 @@ class CustomerDetail extends StatelessWidget {
           var run = 0;
           final withBal = [for (final r in rows) (r, run += r['amount_cents'] as int)].reversed.toList();
           return ListView(children: [
-            Padding(padding: const EdgeInsets.all(8), child: Kpi(app.features.invoices ? 'Credit book balance' : 'Owes the shop', app.money(run), color: run > 0 ? Colors.orange.shade50 : null)),
+            Padding(padding: const EdgeInsets.all(8), child: Kpi(app.features.invoices ? 'Owes you now' : 'Owes the shop', app.money(run), color: run > 0 ? Colors.orange.shade50 : null)),
             _Details(customer),
             _Remind(customer, creditCents: run),
             Padding(

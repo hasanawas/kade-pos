@@ -225,7 +225,7 @@ class LineRow extends StatelessWidget {
 
 Color billStatusColor(String s) => switch (s) {
       'Paid' || 'Fully paid' || 'Invoiced' => inkTeal,
-      'Overdue' || 'Cancelled' || 'Return' => inkRed,
+      'Late' || 'Cancelled' || 'Return' => inkRed,
       _ => inkAmber,
     };
 

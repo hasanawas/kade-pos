@@ -108,7 +108,7 @@ class _InvoiceSettingsState extends State<InvoiceSettings> {
         );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Invoices and documents'), actions: [
+      appBar: AppBar(title: const Text('Invoices and other bills'), actions: [
         TextButton(onPressed: () => preview(app), style: TextButton.styleFrom(foregroundColor: Colors.white), child: const Text('Preview')),
       ]),
       bottomNavigationBar: SafeArea(

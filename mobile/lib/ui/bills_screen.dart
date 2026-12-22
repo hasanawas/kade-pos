@@ -120,7 +120,7 @@ class _BillDetailScreenState extends State<BillDetailScreen> {
         return Scaffold(
           appBar: AppBar(title: Text('Bill ${r.sale.billNo}')),
           body: ListView(padding: const EdgeInsets.all(16), children: [
-            if (r.sale.voidReason != null) Card(color: Colors.orange.shade50, child: ListTile(title: Text(r.sale.status == 'voided' ? 'Voided' : 'Return'), subtitle: Text(r.sale.voidReason!))),
+            if (r.sale.voidReason != null) Card(color: Colors.orange.shade50, child: ListTile(title: Text(r.sale.status == 'voided' ? 'Cancelled' : 'Return'), subtitle: Text(r.sale.voidReason!))),
             Card(child: Padding(padding: const EdgeInsets.all(16), child: SelectableText(text, style: const TextStyle(fontFamily: 'monospace', fontSize: 13)))),
           ]),
           bottomNavigationBar: SafeArea(
@@ -132,7 +132,7 @@ class _BillDetailScreenState extends State<BillDetailScreen> {
                   OutlinedButton.icon(onPressed: () => printOrSharePdf(context, app, billAsDoc(r)), icon: const Icon(Icons.picture_as_pdf), label: const Text('A4 invoice')),
                 if (r.sale.status == 'completed') OutlinedButton.icon(onPressed: () => doReturn(app, r), icon: const Icon(Icons.undo), label: const Text('Return items')),
                 if (r.sale.status == 'completed')
-                  OutlinedButton.icon(style: OutlinedButton.styleFrom(foregroundColor: Colors.red.shade700), onPressed: () => doVoid(app, r), icon: const Icon(Icons.block), label: const Text('Void')),
+                  OutlinedButton.icon(style: OutlinedButton.styleFrom(foregroundColor: Colors.red.shade700), onPressed: () => doVoid(app, r), icon: const Icon(Icons.block), label: const Text('Cancel bill')),
               ]),
             ),
           ),
@@ -142,14 +142,14 @@ class _BillDetailScreenState extends State<BillDetailScreen> {
   }
 
   Future<void> doVoid(AppState app, ReceiptData r) async {
-    final reason = await askText(context, 'Void bill ${r.sale.billNo}', label: 'Reason', hint: 'e.g. wrong items rung up');
+    final reason = await askText(context, 'Cancel bill ${r.sale.billNo}', label: 'Reason', hint: 'e.g. wrong items rung up');
     if (reason == null || reason.trim().isEmpty || !mounted) return;
-    final m = await managerApproval(context, 'Voiding a bill needs a manager.');
+    final m = await managerApproval(context, 'Only a manager can cancel a bill.');
     if (m == null) return;
     try {
       await app.repo.voidSale(r.sale.id, app.staff!.id, m.id, reason.trim());
       app.changed();
-      if (mounted) toast(context, 'Bill voided');
+      if (mounted) toast(context, 'Bill cancelled');
     } catch (e) {
       if (mounted) toast(context, e.toString(), error: true);
     }
@@ -189,7 +189,7 @@ class _BillDetailScreenState extends State<BillDetailScreen> {
             ),
             actions: [
               TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-              FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Refund')),
+              FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Money back')),
             ],
           )),
     );

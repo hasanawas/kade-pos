@@ -94,7 +94,7 @@ class _PaymentPickerState extends State<PaymentPicker> {
         ),
         const Padding(
           padding: EdgeInsets.only(top: 4),
-          child: Text('Cheques are listed in Accounts > Cheques until you mark them cleared.', style: TextStyle(color: Colors.grey, fontSize: 12)),
+          child: Text('Cheques are listed in Money report > Cheques until you mark them cleared.', style: TextStyle(color: Colors.grey, fontSize: 12)),
         ),
       ] else if (v.method != 'cash' && v.method != 'credit') ...[
         const SizedBox(height: 12),

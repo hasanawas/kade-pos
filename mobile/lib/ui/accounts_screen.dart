@@ -60,7 +60,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
       initialIndex: widget.initialTab,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Accounts'),
+          title: const Text('Money report'),
           actions: [
             IconButton(
               tooltip: 'Profit and loss as PDF',
@@ -175,7 +175,7 @@ class _Profit extends StatelessWidget {
             const SizedBox(height: 4),
             Text(app.money(a.netProfit.abs()), style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: good ? const Color(0xFF0F766E) : Colors.red.shade800)),
             const SizedBox(height: 4),
-            const Text('What you earned after paying for goods and expenses', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey)),
+            const Text('What is left after paying for goods and expenses', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey)),
           ]),
         ),
       ),
@@ -188,18 +188,18 @@ class _Profit extends StatelessWidget {
       _card('Cost of goods sold', [
         _line(context, 'What the sold goods cost you', a.cogs, minus: true, hint: 'From the cost price of each item'),
         const Divider(),
-        _line(context, 'Gross profit', a.grossProfit, bold: true),
+        _line(context, 'Profit before expenses', a.grossProfit, bold: true),
       ]),
       _card('Expenses', [
         if (a.expenses.isEmpty) const Text('No expenses in this period', style: TextStyle(color: Colors.grey)),
         for (final e in a.expenses.entries) _line(context, e.key, e.value, minus: true),
         const Divider(),
-        _line(context, 'Total expenses', a.expenseTotal, bold: true, minus: true),
+        _line(context, 'All expenses', a.expenseTotal, bold: true, minus: true),
       ]),
-      _card('Net profit', [
+      _card('Profit left', [
         _line(context, good ? 'Profit' : 'Loss', a.netProfit, bold: true, color: good ? const Color(0xFF0F766E) : Colors.red.shade700),
-        if (a.vat != 0) _line(context, 'VAT collected (owed to the government)', a.vat, hint: 'Not part of your profit'),
-        if (a.purchased != 0) _line(context, 'Stock bought in this period', a.purchased, hint: 'Counted as cost only when sold'),
+        if (a.vat != 0) _line(context, 'VAT you must pay to the government', a.vat, hint: 'Not part of your profit'),
+        if (a.purchased != 0) _line(context, 'Goods you bought', a.purchased, hint: 'Counted as cost only when sold'),
       ]),
     ]);
   }
@@ -235,7 +235,7 @@ class _Money extends StatelessWidget {
       ]),
       const Padding(
         padding: EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-        child: Text('Money in: till payments, invoice payments and credit repayments. Money out: expenses and payments to suppliers.', style: TextStyle(color: Colors.grey, fontSize: 12)),
+        child: Text('Money in: counter payments, invoice payments and customers paying back. Money out: expenses and payments to suppliers.', style: TextStyle(color: Colors.grey, fontSize: 12)),
       ),
     ]);
   }
@@ -270,14 +270,14 @@ class _Owed extends StatelessWidget {
               Expanded(child: Kpi('To pay', app.money(toPay), color: toPay > 0 ? Colors.orange.shade50 : null)),
             ]),
           ),
-          Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Kpi('Stock on hand (at cost)', app.money(value))),
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Kpi('What your items cost you', app.money(value))),
           _card('Customers who owe you', [
             if (credit.isEmpty && invs.isEmpty) const Text('Nobody owes you money', style: TextStyle(color: Colors.grey)),
             for (final c in credit) _line(context, c.$1, c.$2, hint: 'Credit book'),
-            for (final i in invs) _line(context, i.customerName, i.balanceCents, hint: '${i.number} · ${i.status}', color: i.status == 'Overdue' ? Colors.red.shade700 : null),
+            for (final i in invs) _line(context, i.customerName, i.balanceCents, hint: '${i.number} · ${i.status}', color: i.status == 'Late' ? Colors.red.shade700 : null),
           ]),
-          _card('Suppliers you owe', [
-            if (pay.isEmpty) const Text('You owe no suppliers', style: TextStyle(color: Colors.grey)),
+          _card('You owe suppliers', [
+            if (pay.isEmpty) const Text('You do not owe any supplier', style: TextStyle(color: Colors.grey)),
             for (final e in pay.entries) _line(context, e.key, e.value),
           ]),
         ]);
@@ -326,10 +326,10 @@ class _Cheques extends StatelessWidget {
                 itemBuilder: (_) => const [
                   PopupMenuItem(value: 'pending', child: Text('Not cleared yet')),
                   PopupMenuItem(value: 'cleared', child: Text('Cleared')),
-                  PopupMenuItem(value: 'bounced', child: Text('Bounced')),
+                  PopupMenuItem(value: 'bounced', child: Text('Returned by bank')),
                 ],
                 child: Chip(
-                  label: Text(switch (c['status']) { 'cleared' => 'Cleared', 'bounced' => 'Bounced', _ => 'Pending' }),
+                  label: Text(switch (c['status']) { 'cleared' => 'Cleared', 'bounced' => 'Returned by bank', _ => 'Pending' }),
                   backgroundColor: switch (c['status']) { 'cleared' => const Color(0xFFE6F7F5), 'bounced' => Colors.red.shade50, _ => Colors.amber.shade50 },
                 ),
               ),
@@ -381,20 +381,20 @@ Future<Uint8List> accountsPdf(AppState app, Accounts a, String periodLabel) asyn
       row('Total income', a.income, bold: true),
       head('Cost of goods sold'),
       row('Cost of the goods sold', a.cogs, minus: true),
-      row('Gross profit', a.grossProfit, bold: true),
+      row('Profit before expenses', a.grossProfit, bold: true),
       head('Expenses'),
       for (final e in a.expenses.entries) row(e.key, e.value, minus: true),
-      row('Total expenses', a.expenseTotal, bold: true, minus: true),
+      row('All expenses', a.expenseTotal, bold: true, minus: true),
       pw.Divider(),
       row(a.netProfit >= 0 ? 'NET PROFIT' : 'NET LOSS', a.netProfit, bold: true),
       head('Other figures'),
       row('VAT collected', a.vat),
-      row('Stock bought in the period', a.purchased),
+      row('Goods you bought', a.purchased),
       row('Money in', a.inTotal),
       row('Money out', a.outTotal),
       row('Customers owe you', a.toCollect),
       row('You owe suppliers', a.toPay),
-      row('Stock on hand at cost', a.stockValue),
+      row('What your items cost you', a.stockValue),
       pw.Spacer(),
       pw.Text('Made with Mudalali on ${df.format(DateTime.now())}. Figures come from the records kept in the app.', style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey600)),
     ]),
