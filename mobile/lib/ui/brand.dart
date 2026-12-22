@@ -5,16 +5,16 @@ import 'common.dart';
 
 // The words people see about the app. Change them here and every page follows.
 const brandCaption = 'Bill it. Track it. Grow it.';
-const brandPromise = 'Send bills on WhatsApp, track your stock and see who owes you money.';
+const brandPromise = 'Send bills and invoices, track your stock and see who owes you money.';
 
 /// Where people get the app. Change this to the Play Store link after launch.
 const appLink = 'https://github.com/hasanawas/kade-pos/releases/latest/download/kade-pos.apk';
 
-const shareMessage = 'I run my business with Mudalali. It sends bills on WhatsApp, tracks stock and shows who owes me money. It works without internet.\n\nGet it for Android: $appLink';
+const shareMessage = 'I run my business with Mudalali. It sends bills and invoices, tracks stock and shows who owes me money. It works without internet.\n\nGet it for Android: $appLink';
 
 /// What the app does for its owner, in a few words each.
 const brandBenefits = [
-  (Icons.send, 'Send bills on WhatsApp', 'Invoices and receipts with your own logo.'),
+  (Icons.send, 'Send bills and invoices', 'By WhatsApp, email, PDF or print, with your own logo.'),
   (Icons.inventory_2, 'Restock in time', 'A warning before items run out, and how much to order.'),
   (Icons.payments, 'Know who owes you', 'Every credit customer in one list, with reminders to send.'),
   (Icons.insights, 'See your real profit', 'Sales, costs and expenses added up for you.'),
