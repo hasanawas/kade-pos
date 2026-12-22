@@ -943,6 +943,37 @@ void main() {
     }
   });
 
+  testWidgets('kg: add a product by weight, sell it, change it back to pieces', (t) async {
+    final app = await boot(t, null);
+    await t.enterText(find.byType(TextField).first, 'Sampath Hotel');
+    await tapVisible(t, find.text('Start'));
+    await settle(t, 30);
+    await t.tap(find.text('Menu'));
+    await settle(t, 20);
+    await t.tap(find.text('Add item'));
+    await settle(t);
+    await t.enterText(find.widgetWithText(TextField, 'Name *'), 'Fried chicken');
+    await t.tap(find.text('kg'));
+    await settle(t);
+    await t.enterText(find.widgetWithText(TextField, 'Price for 1 kg *'), '1800');
+    await t.enterText(find.widgetWithText(TextField, 'How many kg do you have now?'), '12.5');
+    await settle(t);
+    await snap('99-add-kg');
+    await tapVisible(t, find.text('Save'));
+    await settle(t, 20);
+    final p = (await t.runAsync(() => app.repo.products()))!.single;
+    expect((p.unit, p.soldByWeight, p.priceCents), ('kg', true, 180000));
+    expect((await t.runAsync(() => app.repo.stockLevels()))![p.id], 12.5);
+    await t.tap(find.text('Fried chicken'));
+    await settle(t);
+    await t.tap(find.text('Piece'));
+    await settle(t);
+    await tapVisible(t, find.text('Save'));
+    await settle(t, 20);
+    final q = (await t.runAsync(() => app.repo.products()))!.single;
+    expect((q.unit, q.soldByWeight), ('each', false));
+  });
+
   testWidgets('language: chosen on the first page, changed from Home, remembered', (t) async {
     addTearDown(() => appLang = AppLang.en);
     final first = await boot(t, null);

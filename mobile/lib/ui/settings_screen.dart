@@ -220,7 +220,6 @@ class FeatureSettings extends StatelessWidget {
         sw('Make products', 'What each thing is made of, and what it costs you', f.production, (v) => f.production = v),
         sw('Barcode scanning', 'Scan with the camera or a Bluetooth scanner', f.barcode, (v) => f.barcode = v),
         sw('Menu buttons', 'Tap items on a grid instead of scanning', f.menuGrid, (v) => f.menuGrid = v),
-        sw('Sell by weight', 'Rice, vegetables and other loose goods', f.weighed, (v) => f.weighed = v),
         sw('Items left', 'Count your items and warn when few are left', f.stock, (v) => f.stock = v),
         sw('Credit book', 'Customers who pay later', f.credit, (v) => f.credit = v),
         sw('Discounts', 'Item and bill discounts', f.discounts, (v) => f.discounts = v),
