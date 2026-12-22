@@ -655,4 +655,11 @@ Per kg|1 kg මිල|1 kg விலை
 Home business|ගෙදර ව්‍යාපාරය|வீட்டு வணிகம்
 Home businesses and more|ගෙදර ව්‍යාපාර සහ තව|வீட்டு வணிகம், மேலும்
 Sell by the piece or by the kg, and see how many are left.|ගෙඩියට හෝ kg වලින් විකුණන්න, කීයක් ඉතුරුද බලන්න.|எண்ணிக்கையிலோ kg கணக்கிலோ விற்கவும், எத்தனை மீதம் என்று பார்க்கவும்.
+Sold by|විකුණන්නේ|விற்பது
+Piece|ගෙඩිය|எண்ணிக்கை
+Price for 1 kg *|1 kg මිල *|1 kg விலை *
+Price for shops, 1 kg|කඩවලට 1 kg මිල|கடைகளுக்கு 1 kg விலை
+What 1 kg costs you (to see your profit)|1 kg ට ඔබට යන වියදම (ලාභය බලන්න)|1 kg உங்களுக்கு ஆகும் செலவு (லாபம் பார்க்க)
+How many kg do you have now?|දැන් kg කීයක් තියෙනවද?|இப்போது எத்தனை kg உள்ளது?
+Warn me when this many kg are left|මෙච්චර kg ඉතුරු වුණාම මට කියන්න|இவ்வளவு kg மீதமானால் எச்சரிக்கவும்
 ''';

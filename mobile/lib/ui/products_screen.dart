@@ -284,9 +284,25 @@ class _ProductFormState extends State<ProductForm> {
             ),
           ),
         ],
+        // A haircut has no weight, so salons are not asked.
+        if (!material && (weight || app.config!.type != BusinessType.services)) ...[
+          gap,
+          Row(children: [
+            const Text('Sold by', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+            const SizedBox(width: 14),
+            Expanded(
+              child: SegmentedButton<bool>(
+                showSelectedIcon: false,
+                segments: const [ButtonSegment(value: false, label: Text('Piece')), ButtonSegment(value: true, label: Text('kg'))],
+                selected: {weight},
+                onSelectionChanged: (v) => setState(() => weight = v.first),
+              ),
+            ),
+          ]),
+        ],
         gap,
-        if (!material) money(price, weight ? 'Selling price per kg *' : 'Selling price *'),
-        if (f.wholesale && !material) ...[gap, money(wholesale, 'Price for shops')],
+        if (!material) money(price, weight ? 'Price for 1 kg *' : 'Selling price *'),
+        if (f.wholesale && !material) ...[gap, money(wholesale, weight ? 'Price for shops, 1 kg' : 'Price for shops')],
         if (material) ...[
           DropdownButtonFormField<String>(
             initialValue: unit,
@@ -296,10 +312,10 @@ class _ProductFormState extends State<ProductForm> {
           ),
         ],
         gap,
-        money(cost, material ? 'What you pay for one' : 'What it costs you (to see your profit)'),
+        money(cost, material ? 'What you pay for one' : (weight ? 'What 1 kg costs you (to see your profit)' : 'What it costs you (to see your profit)')),
         if (f.stock && (track || madeToOrder) && widget.product == null) ...[
           gap,
-          TextField(controller: opening, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: tr('How many do you have now?'), helperText: madeToOrder ? tr('Leave empty if you make it when it is ordered') : null)),
+          TextField(controller: opening, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: tr(weight && !material ? 'How many kg do you have now?' : 'How many do you have now?'), helperText: madeToOrder ? tr('Leave empty if you make it when it is ordered') : null)),
         ],
         if (f.production && !material && widget.product != null) ...[
           gap,
@@ -327,10 +343,9 @@ class _ProductFormState extends State<ProductForm> {
                 onChanged: (v) => setState(() => cat = v),
               ),
               if (f.localNames) ...[gap, TextField(controller: local, decoration: InputDecoration(labelText: tr('Name in Sinhala or Tamil')))],
-              if (f.weighed && !material) SwitchListTile(contentPadding: EdgeInsets.zero, value: weight, onChanged: (v) => setState(() => weight = v), title: const Text('Sold loose by weight')),
               if (f.stock) ...[
                 SwitchListTile(contentPadding: EdgeInsets.zero, value: track, onChanged: (v) => setState(() => track = v), title: const Text('Count how many are left')),
-                if (track) TextField(controller: reorder, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: tr('Warn me when this many are left'))),
+                if (track) TextField(controller: reorder, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: tr(weight && !material ? 'Warn me when this many kg are left' : 'Warn me when this many are left'))),
               ],
               if (!material && f.retail) SwitchListTile(contentPadding: EdgeInsets.zero, value: active, onChanged: (v) => setState(() => active = v), title: const Text('Show on the sale screen')),
             ],
@@ -351,7 +366,7 @@ class _ProductFormState extends State<ProductForm> {
       nameLocal: local.text.trim(),
       barcode: barcode.text.trim(),
       categoryId: cat,
-      unit: material ? unit : (weight ? 'kg' : (widget.product?.isMaterial ?? false ? 'each' : (widget.product?.unit ?? 'each'))),
+      unit: material ? unit : (weight ? 'kg' : ((widget.product?.isMaterial ?? false) || (widget.product?.soldByWeight ?? false) ? 'each' : (widget.product?.unit ?? 'each'))),
       soldByWeight: weight && !material,
       costCents: toCents(cost.text),
       priceCents: toCents(price.text),
