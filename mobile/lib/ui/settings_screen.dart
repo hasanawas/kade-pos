@@ -10,6 +10,7 @@ import '../data/models.dart';
 import '../state/app_state.dart';
 import 'businesses_screen.dart';
 import 'common.dart';
+import 'stock_screen.dart';
 import 'invoice_settings.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -27,6 +28,8 @@ class SettingsScreen extends StatelessWidget {
           ListTile(leading: const Icon(Icons.store), title: const Text('Business, receipts and invoices'), subtitle: Text(c.shopName), onTap: () => open(const BusinessSettings())),
           ListTile(leading: const Icon(Icons.swap_horiz), title: const Text('Your businesses'), subtitle: Text('${app.businesses.length} on this phone · add, switch or delete'), onTap: () => open(const BusinessesScreen(manage: true))),
           ListTile(leading: const Icon(Icons.description), title: const Text('Invoices and documents'), subtitle: const Text('Types, design, numbering, VAT, bank details'), onTap: () => open(const InvoiceSettings())),
+          if (app.features.stock)
+            ListTile(leading: const Icon(Icons.notifications_active_outlined), title: const Text('Stock alerts'), subtitle: Text(c.planDays > 0 ? 'Low-stock levels · warn ${c.planDays} days ahead' : 'Low-stock levels'), onTap: () => open(const StockAlertSettings())),
           ListTile(leading: const Icon(Icons.tune), title: const Text('Features'), subtitle: Text('${c.type.label}: switch parts of the app on or off'), onTap: () => open(const FeatureSettings())),
           ListTile(leading: const Icon(Icons.badge), title: const Text('Staff and PIN lock'), subtitle: Text(c.pinLock ? 'PIN needed to open the app' : 'App opens without a PIN'), onTap: () => open(const StaffSettings())),
           ListTile(leading: const Icon(Icons.backup), title: const Text('Backup and restore'), subtitle: Text(c.lastBackupAt.isEmpty ? 'No backup yet: save one to Google Drive or iCloud' : 'Last backup ${DateFormat('d MMM, h:mm a').format(DateTime.parse(c.lastBackupAt).toLocal())}'), onTap: () => open(const BackupSettings())),

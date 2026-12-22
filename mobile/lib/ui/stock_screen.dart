@@ -1,8 +1,10 @@
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../data/models.dart';
+import '../data/repo.dart';
 import '../state/app_state.dart';
 import 'common.dart';
 
@@ -13,7 +15,17 @@ class StockScreen extends StatelessWidget {
     return DefaultTabController(
       length: 3,
       child: Scaffold(
-        appBar: AppBar(title: const Text('Stock'), bottom: const TabBar(tabs: [Tab(text: 'Levels'), Tab(text: 'Receive'), Tab(text: 'History')])),
+        appBar: AppBar(
+          title: const Text('Stock'),
+          actions: [
+            IconButton(
+              tooltip: 'Stock alert settings',
+              icon: const Icon(Icons.notifications_active_outlined),
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StockAlertSettings())),
+            ),
+          ],
+          bottom: const TabBar(tabs: [Tab(text: 'Levels'), Tab(text: 'Receive'), Tab(text: 'History')]),
+        ),
         body: const TabBarView(children: [_Levels(), _Receive(), _History()]),
       ),
     );
@@ -31,40 +43,52 @@ class _LevelsState extends State<_Levels> {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
+    final cfg = app.config!;
     return FutureBuilder(
       key: ValueKey(app.rev),
-      future: Future.wait([app.repo.products(), app.repo.stockLevels()]),
+      future: Future.wait([app.repo.products(), app.repo.stockLevels(), app.repo.stockAlerts(cfg), app.repo.dailyUsage()]),
       builder: (_, snap) {
         if (!snap.hasData) return const Center(child: CircularProgressIndicator());
         final products = (snap.data![0] as List<Product>).where((p) => p.trackStock).toList();
         final levels = snap.data![1] as Map<String, double>;
+        final alerts = snap.data![2] as List<StockAlert>;
+        final usage = snap.data![3] as Map<String, double>;
         final value = products.fold(0, (s, p) => s + ((levels[p.id] ?? 0).clamp(0, double.infinity) * p.costCents).round());
-        final low = products.where((p) => (levels[p.id] ?? 0) <= p.reorderLevel).toList();
-        final shown = lowOnly ? low : products;
+        final shown = lowOnly ? alerts : [for (final p in products) StockAlert.of(p, levels[p.id] ?? 0, usage[p.id] ?? 0, cfg)];
+        final toOrder = alerts.where((a) => a.suggestOrder > 0).toList();
         return ListView(children: [
           Padding(
             padding: const EdgeInsets.all(8),
             child: Row(children: [
               Expanded(child: Kpi('Stock value at cost', app.money(value))),
-              Expanded(child: Kpi('Low stock', '${low.length}', color: low.isEmpty ? null : Colors.orange.shade50)),
+              Expanded(child: Kpi('Needs attention', '${alerts.length}', color: alerts.isEmpty ? null : Colors.orange.shade50)),
             ]),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: SegmentedButton<bool>(
-              segments: const [ButtonSegment(value: true, label: Text('Low stock')), ButtonSegment(value: false, label: Text('All'))],
+              segments: const [ButtonSegment(value: true, label: Text('Needs attention')), ButtonSegment(value: false, label: Text('All'))],
               selected: {lowOnly},
               onSelectionChanged: (s) => setState(() => lowOnly = s.first),
             ),
           ),
-          for (final p in shown)
-            ListTile(
-              title: Text(p.name),
-              subtitle: Text('Low at ${qtyText(p.reorderLevel, p.unit)}'),
-              trailing: Text(qtyText(levels[p.id] ?? 0, p.unit), style: TextStyle(fontWeight: FontWeight.bold, color: (levels[p.id] ?? 0) <= p.reorderLevel ? Colors.red.shade700 : null)),
-              onTap: () => adjust(context, app, p, levels[p.id] ?? 0),
+          if (cfg.planDays > 0)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Text('Warns when an item hits its low-stock level, or will run out within ${cfg.planDays} days at the pace it sells.',
+                  style: Theme.of(context).textTheme.bodySmall),
             ),
-          if (shown.isEmpty) const EmptyState(Icons.check_circle_outline, 'Nothing is low on stock'),
+          for (final a in shown) _AlertTile(a, onTap: () => adjust(context, app, a.product, a.level)),
+          if (shown.isEmpty) const EmptyState(Icons.check_circle_outline, 'Nothing is running low'),
+          if (lowOnly && toOrder.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: OutlinedButton.icon(
+                icon: const Icon(Icons.share),
+                label: const Text('Share order list'),
+                onPressed: () => SharePlus.instance.share(ShareParams(text: orderListText(app, toOrder), subject: 'Order list')),
+              ),
+            ),
         ]);
       },
     );
@@ -78,10 +102,19 @@ class _LevelsState extends State<_Levels> {
         ListTile(title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.bold)), subtitle: Text('In stock: ${qtyText(current, p.unit)}')),
         ListTile(leading: const Icon(Icons.fact_check), title: const Text('Set counted quantity'), onTap: () => Navigator.pop(c, 'count')),
         ListTile(leading: const Icon(Icons.delete_sweep), title: const Text('Record wastage or damage'), onTap: () => Navigator.pop(c, 'wastage')),
+        ListTile(leading: const Icon(Icons.notifications_active_outlined), title: const Text('Change low-stock level'), subtitle: Text('Now ${qtyText(p.reorderLevel, p.unit)}'), onTap: () => Navigator.pop(c, 'level')),
         const SizedBox(height: 12),
       ]),
     );
     if (choice == null || !context.mounted) return;
+    if (choice == 'level') {
+      final v = await askText(context, 'Warn me when ${p.name} is at or below', initial: numText(p.reorderLevel), number: true);
+      final n = double.tryParse(v ?? '');
+      if (n == null) return;
+      await app.repo.setReorderLevels([p.id], n);
+      app.changed();
+      return;
+    }
     final v = await askText(context, choice == 'count' ? 'Counted on the shelf' : 'Quantity wasted', number: true);
     final n = double.tryParse(v ?? '');
     if (n == null) return;
@@ -213,5 +246,134 @@ class _History extends StatelessWidget {
           ),
       ]),
     );
+  }
+}
+
+
+class _AlertTile extends StatelessWidget {
+  final StockAlert a;
+  final VoidCallback onTap;
+  const _AlertTile(this.a, {required this.onTap});
+  @override
+  Widget build(BuildContext context) {
+    final p = a.product;
+    final color = switch (a.status) {
+      StockStatus.out => Colors.red.shade700,
+      StockStatus.low => Colors.deepOrange.shade700,
+      StockStatus.soon => Colors.amber.shade800,
+      StockStatus.ok => null,
+    };
+    final bits = [
+      if (a.status != StockStatus.ok) a.label,
+      'low at ${qtyText(p.reorderLevel, p.unit)}',
+      if (a.perDay > 0) 'sells ${qtyText(double.parse(a.perDay.toStringAsFixed(a.perDay < 1 ? 2 : 1)), p.unit)} a day',
+    ];
+    return ListTile(
+      leading: Icon(a.status == StockStatus.ok ? Icons.inventory_2_outlined : Icons.warning_amber_rounded, color: color),
+      title: Text(p.name),
+      subtitle: Text([bits.join(' · '), if (a.status != StockStatus.ok && a.suggestOrder > 0) 'Order about ${qtyText(a.suggestOrder, p.unit)}'].join('\n')),
+      isThreeLine: a.status != StockStatus.ok && a.suggestOrder > 0,
+      trailing: Text(qtyText(a.level, p.unit), style: TextStyle(fontWeight: FontWeight.bold, color: color)),
+      onTap: onTap,
+    );
+  }
+}
+
+/// A list to send to a supplier or keep for the market run.
+String orderListText(AppState app, List<StockAlert> items) {
+  final b = StringBuffer('Order list · ${app.config!.shopName}\n');
+  for (final a in items) {
+    b.write('\n• ${a.product.name}: ${qtyText(a.suggestOrder, a.product.unit)}');
+  }
+  return b.toString();
+}
+
+/// Customizable stock alerts: default level, how far ahead to warn, how much to order, and levels for many items at once.
+class StockAlertSettings extends StatefulWidget {
+  const StockAlertSettings({super.key});
+  @override
+  State<StockAlertSettings> createState() => _StockAlertSettingsState();
+}
+
+class _StockAlertSettingsState extends State<StockAlertSettings> {
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    final c = app.config!;
+    Future<void> num(String title, String initial, void Function(double v) apply, {String? message}) async {
+      final v = await askText(context, title, initial: initial, number: true, message: message);
+      final n = double.tryParse(v ?? '');
+      if (n == null || n < 0) return;
+      apply(n);
+      await app.saveConfig(c);
+    }
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Stock alerts')),
+      body: ListView(children: [
+        SwitchListTile(
+          secondary: const Icon(Icons.event_note),
+          title: const Text('Warn before items run out'),
+          subtitle: Text(c.planDays > 0 ? 'Warns ${c.planDays} days ahead, from how fast each item sells' : 'Off: warns only at the low-stock level'),
+          value: c.planDays > 0,
+          onChanged: (v) async {
+            c.planDays = v ? 7 : 0;
+            await app.saveConfig(c);
+          },
+        ),
+        if (c.planDays > 0)
+          ListTile(
+            leading: const SizedBox(),
+            title: const Text('Days ahead to warn'),
+            subtitle: Text('${c.planDays} days'),
+            onTap: () => num('Warn this many days before an item runs out', '${c.planDays}', (n) => c.planDays = n.round().clamp(1, 365),
+                message: 'Pick how long your supplier takes to deliver, plus a little extra.'),
+          ),
+        ListTile(
+          leading: const Icon(Icons.shopping_cart_checkout),
+          title: const Text('Suggested order covers'),
+          subtitle: Text('${c.orderDays} days of sales'),
+          onTap: () => num('Suggest enough stock for how many days?', '${c.orderDays}', (n) => c.orderDays = n.round().clamp(1, 365)),
+        ),
+        ListTile(
+          leading: const Icon(Icons.low_priority),
+          title: const Text('Low-stock level for new items'),
+          subtitle: Text('${numText(c.lowStockDefault)} (you can change it on each item)'),
+          onTap: () => num('Low-stock level for new items', numText(c.lowStockDefault), (n) => c.lowStockDefault = n),
+        ),
+        const Divider(),
+        ListTile(
+          leading: const Icon(Icons.edit_note),
+          title: const Text('Set the low-stock level for many items'),
+          subtitle: const Text('All items, or one category'),
+          onTap: () => bulk(context, app),
+        ),
+      ]),
+    );
+  }
+
+  Future<void> bulk(BuildContext context, AppState app) async {
+    final cats = await app.repo.categories();
+    if (!context.mounted) return;
+    final pick = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (c) => SafeArea(
+        child: ListView(shrinkWrap: true, children: [
+          ListTile(leading: const Icon(Icons.select_all), title: const Text('All items'), onTap: () => Navigator.pop(c, '*')),
+          for (final k in cats) ListTile(leading: const Icon(Icons.folder_outlined), title: Text(k.name), onTap: () => Navigator.pop(c, k.id)),
+        ]),
+      ),
+    );
+    if (pick == null || !context.mounted) return;
+    final name = pick == '*' ? 'all items' : cats.firstWhere((k) => k.id == pick).name;
+    final v = await askText(context, 'Low-stock level for $name', number: true, message: 'Every item in $name will warn at this quantity.');
+    final n = double.tryParse(v ?? '');
+    if (n == null || n < 0) return;
+    final ids = (await app.repo.products()).where((p) => p.trackStock && (pick == '*' || p.categoryId == pick)).map((p) => p.id).toList();
+    await app.repo.setReorderLevels(ids, n);
+    app.changed();
+    if (context.mounted) toast(context, 'Updated ${ids.length} ${ids.length == 1 ? 'item' : 'items'}');
   }
 }

@@ -627,6 +627,11 @@ class ShopConfig {
   bool managerApproval, pinLock, hideGuide = false;
   String lastBackupAt;
 
+  /// Stock alerts: the "Low stock at" level new products start with, how many days ahead to warn
+  /// (from how fast each item sells; 0 = off), and how many days of stock a suggested order covers.
+  double lowStockDefault = 10;
+  int planDays = 7, orderDays = 30;
+
   /// The portal last open, for a business that both supplies shops and sells to the public.
   Portal lastPortal = Portal.supplier;
   BusinessRole get role => features.role;
@@ -704,6 +709,7 @@ class ShopConfig {
         'ownerName': ownerName, 'email': email, 'taxNo': taxNo, 'invoicePrefix': invoicePrefix, 'quotePrefix': quotePrefix,
         'invoiceTerms': invoiceTerms, 'bankDetails': bankDetails, 'taxPct': taxPct, 'nextInvoiceNo': nextInvoiceNo,
         'nextQuoteNo': nextQuoteNo, 'dueDays': dueDays, 'pinLock': pinLock, 'hideGuide': hideGuide, 'lastBackupAt': lastBackupAt, 'lastPortal': lastPortal.name,
+        'lowStockDefault': lowStockDefault, 'planDays': planDays, 'orderDays': orderDays,
         'docPrefixes': docPrefixes, 'docNext': docNext, 'enabledDocs': enabledDocs, 'style': style.toJson(), 'docNotes': docNotes,
       };
 
@@ -744,7 +750,10 @@ class ShopConfig {
       docNotes: ((j['docNotes'] ?? {}) as Map).map((k, v) => MapEntry(k as String, v as String)),
     )
       ..hideGuide = (j['hideGuide'] ?? false) as bool
-      ..lastPortal = Portal.values.asNameMap()[j['lastPortal']] ?? Portal.supplier;
+      ..lastPortal = Portal.values.asNameMap()[j['lastPortal']] ?? Portal.supplier
+      ..lowStockDefault = ((j['lowStockDefault'] ?? 10) as num).toDouble()
+      ..planDays = (j['planDays'] ?? 7) as int
+      ..orderDays = (j['orderDays'] ?? 30) as int;
   }
 }
 

@@ -414,4 +414,30 @@ void main() {
     final back = (await repo.customers()).firstWhere((x) => x.id == c.id);
     expect((back.contactPerson, back.taxNo, back.payDays, back.note, back.route, back.isShop), ('Fathima', 'PV 1', 30, 'Tuesdays', 'Kandy', true));
   });
+
+  test('stock alerts: pace of sales, custom levels and suggested order', () async {
+    final soap = await addProduct(repo, 'Soap', 160, 100);
+    await addProduct(repo, 'Rice', 260, 0, weight: true);
+    await repo.completeSale(Cart(lines: [line(soap, 60)]), [PaymentInput('cash', 60 * 16000)], staffId: owner.id);
+    final c = (await repo.config())!;
+    expect((await repo.dailyUsage())[soap.id], closeTo(2, 0.001));
+
+    var alerts = await repo.stockAlerts(c);
+    expect(alerts.map((a) => a.product.name), ['Rice'], reason: 'soap lasts 20 days, more than the 7-day warning');
+    expect(alerts.single.status, StockStatus.out);
+
+    c.planDays = 30;
+    alerts = await repo.stockAlerts(c);
+    final s = alerts.firstWhere((a) => a.product.id == soap.id);
+    expect(s.status, StockStatus.soon);
+    expect(s.label, 'Runs out in 20 days');
+
+    await repo.setReorderLevels([soap.id], 50);
+    c.planDays = 0;
+    alerts = await repo.stockAlerts(c);
+    final low = alerts.firstWhere((a) => a.product.id == soap.id);
+    expect(low.status, StockStatus.low);
+    expect(low.suggestOrder, 50 + 2 * 30 - 40);
+    expect((await repo.dashboardCounts()).lowStock, 2);
+  });
 }

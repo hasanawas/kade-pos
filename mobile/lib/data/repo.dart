@@ -141,6 +141,39 @@ class Repo {
     return {for (final r in rows) r['product_id'] as String: round3((r['q'] as num).toDouble())};
   }
 
+  /// How much of each item went out (sold, invoiced, used in production) per day over the last [days] days.
+  Future<Map<String, double>> dailyUsage({int days = 30}) async {
+    final since = DateTime.now().toUtc().subtract(Duration(days: days)).toIso8601String();
+    final rows = await db.rawQuery(
+        "SELECT product_id, -SUM(qty) AS q FROM stock_movements WHERE qty < 0 AND reason NOT IN ('adjustment', 'wastage', 'opening') AND created_at >= ? GROUP BY product_id",
+        [since]);
+    return {for (final r in rows) r['product_id'] as String: (r['q'] as num).toDouble() / days};
+  }
+
+  /// Items that are out, below their "Low stock at" level, or will run out within [ShopConfig.planDays]
+  /// at the pace they sell. Most urgent first.
+  Future<List<StockAlert>> stockAlerts(ShopConfig? c) async {
+    final ps = (await products(includeHidden: false)).where((p) => p.trackStock).toList();
+    final levels = await stockLevels();
+    final usage = await dailyUsage();
+    final out = <StockAlert>[];
+    for (final p in ps) {
+      final a = StockAlert.of(p, levels[p.id] ?? 0, usage[p.id] ?? 0, c);
+      if (a.status != StockStatus.ok) out.add(a);
+    }
+    out.sort((a, b) => a.status.index != b.status.index ? a.status.index.compareTo(b.status.index) : a.daysLeft.compareTo(b.daysLeft));
+    return out;
+  }
+
+  /// Sets "Low stock at" for many items at once.
+  Future<void> setReorderLevels(Iterable<String> productIds, double level) async {
+    await db.transaction((t) async {
+      for (final id in productIds) {
+        await t.update('products', {'reorder_level': level, 'updated_at': nowIso()}, where: 'id = ?', whereArgs: [id]);
+      }
+    });
+  }
+
   Future<void> receiveStock(List<({Product product, double qty, int costCents})> lines, String supplier, String invoice, String staffId, {bool updateCost = true}) async {
     if (lines.isEmpty) throw PosException('Add at least one item');
     final id = newId();
@@ -1201,7 +1234,9 @@ class Repo {
     Future<int> n(String sql) async => Sqflite.firstIntValue(await db.rawQuery(sql)) ?? 0;
     final ps = await products(includeHidden: false);
     final levels = await stockLevels();
-    final low = ps.where((p) => p.trackStock && (levels[p.id] ?? 0) <= p.reorderLevel).length;
+    final usage = await dailyUsage();
+    final cfg = await config();
+    final low = ps.where((p) => p.trackStock && StockAlert.of(p, levels[p.id] ?? 0, usage[p.id] ?? 0, cfg).status != StockStatus.ok).length;
     return (
       products: ps.length,
       sales: await n("SELECT COUNT(*) FROM sales WHERE status != 'voided'"),
@@ -1209,6 +1244,45 @@ class Repo {
       lowStock: low,
     );
   }
+}
+
+enum StockStatus { out, low, soon, ok }
+
+class StockAlert {
+  final Product product;
+  final double level, perDay;
+  final StockStatus status;
+
+  /// Days until it runs out at the current pace; infinite if it is not selling.
+  final double daysLeft;
+
+  /// Enough to cover [ShopConfig.orderDays] of sales and stay above the "Low stock at" level.
+  final double suggestOrder;
+  StockAlert(this.product, this.level, this.perDay, this.status, this.daysLeft, this.suggestOrder);
+
+  factory StockAlert.of(Product p, double level, double perDay, ShopConfig? c) {
+    final planDays = c?.planDays ?? 7, orderDays = c?.orderDays ?? 30;
+    final daysLeft = perDay > 0 ? level.clamp(0, double.infinity) / perDay : double.infinity;
+    final status = level <= 0
+        ? StockStatus.out
+        : level <= p.reorderLevel
+            ? StockStatus.low
+            : (planDays > 0 && daysLeft <= planDays)
+                ? StockStatus.soon
+                : StockStatus.ok;
+    final target = p.reorderLevel + perDay * orderDays;
+    var suggest = target - level.clamp(0, double.infinity);
+    if (suggest < 0) suggest = 0;
+    suggest = p.soldByWeight ? (suggest * 10).ceil() / 10 : suggest.ceilToDouble();
+    return StockAlert(p, level, perDay, status, daysLeft, suggest);
+  }
+
+  String get label => switch (status) {
+        StockStatus.out => 'Out of stock',
+        StockStatus.low => 'Low stock',
+        StockStatus.soon => 'Runs out in ${daysLeft.ceil()} ${daysLeft.ceil() == 1 ? 'day' : 'days'}',
+        StockStatus.ok => 'OK',
+      };
 }
 
 class Report {

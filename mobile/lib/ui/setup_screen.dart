@@ -65,7 +65,7 @@ class SetupScreen extends StatefulWidget {
 }
 
 class _SetupScreenState extends State<SetupScreen> {
-  BusinessType type = BusinessType.grocery;
+  final BusinessType type = BusinessType.retail;
   final name = TextEditingController();
   final owner = TextEditingController();
   final phone = TextEditingController();
@@ -73,7 +73,6 @@ class _SetupScreenState extends State<SetupScreen> {
   final address = TextEditingController();
   final taxNo = TextEditingController();
   final currency = TextEditingController(text: 'Rs');
-  bool demo = false;
   BusinessRole role = BusinessRole.shop;
   Uint8List? logo;
   bool busy = false;
@@ -86,7 +85,7 @@ class _SetupScreenState extends State<SetupScreen> {
       await app.createBusiness(
         logo: logo, type: type, name: name.text.trim(), address: address.text.trim(), phone: phone.text.trim(), email: email.text.trim(),
         taxNo: taxNo.text.trim(), currency: currency.text.trim().isEmpty ? 'Rs' : currency.text.trim(),
-        ownerName: owner.text.trim().isEmpty ? 'Owner' : owner.text.trim(), demo: demo,
+        ownerName: owner.text.trim().isEmpty ? 'Owner' : owner.text.trim(), demo: false,
         role: role,
       );
     } catch (e) {
@@ -170,23 +169,9 @@ class _SetupScreenState extends State<SetupScreen> {
                 Expanded(child: TextField(controller: currency, decoration: const InputDecoration(labelText: 'Currency'))),
               ]),
               const SizedBox(height: 24),
-              if (role.hasShop) ...[
-                Text(role == BusinessRole.both ? 'What kind of shop do you run?' : 'What kind of shop is it?', style: text.titleMedium),
-                const SizedBox(height: 8),
-                for (final t in BusinessType.values)
-                  if (!t.isSupplier) _Choice(icon: businessIcon(t), title: t.label, hint: t.hint, selected: type == t, onTap: () => setState(() => type = t)),
-              ],
               const Padding(
-                padding: EdgeInsets.only(top: 4, left: 4),
-                child: Text('Every feature can be switched on or off later in Settings.', style: TextStyle(color: Colors.grey)),
-              ),
-              const SizedBox(height: 16),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                value: demo,
-                onChanged: (v) => setState(() => demo = v),
-                title: const Text('Add sample items and sales'),
-                subtitle: const Text('Good for trying the app or showing it to someone'),
+                padding: EdgeInsets.only(left: 4),
+                child: Text('You can change the shop type and every feature later in Settings.', style: TextStyle(color: Colors.grey)),
               ),
               const SizedBox(height: 16),
               FilledButton.icon(
