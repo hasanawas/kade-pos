@@ -5,13 +5,34 @@ import 'package:provider/provider.dart';
 import '../data/models.dart';
 import '../state/app_state.dart';
 import 'common.dart';
+import 'dashboard.dart';
 import 'invoice_pdf.dart';
 import 'invoices_screen.dart';
 import 'receipt.dart';
 import 'send.dart';
 
+/// Every bill in one place: the ones from the till, and invoices and other documents.
+class BillsHub extends StatelessWidget {
+  const BillsHub({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final f = context.watch<AppState>().features;
+    if (!f.invoices) return const BillsScreen();
+    if (!f.retail) return const InvoicesScreen();
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Bills'), bottom: const TabBar(tabs: [Tab(text: 'Shop bills'), Tab(text: 'Invoices')])),
+        body: const TabBarView(children: [BillsScreen(embedded: true), InvoicesScreen(embedded: true)]),
+      ),
+    );
+  }
+}
+
 class BillsScreen extends StatefulWidget {
-  const BillsScreen({super.key});
+  /// Inside another page that has its own title.
+  final bool embedded;
+  const BillsScreen({super.key, this.embedded = false});
   @override
   State<BillsScreen> createState() => _BillsScreenState();
 }
@@ -26,20 +47,23 @@ class _BillsScreenState extends State<BillsScreen> {
     final from = DateTime(day.year, day.month, day.day);
     final future = q.isNotEmpty ? app.repo.findBills(q) : app.repo.salesBetween(from, from.add(const Duration(days: 1)));
     return Scaffold(
-      appBar: AppBar(title: const Text('Bills'), actions: [
-        TextButton.icon(
-          icon: const Icon(Icons.calendar_today, size: 18),
-          label: Text(DateFormat('d MMM').format(day)),
-          onPressed: () async {
-            final d = await showDatePicker(context: context, initialDate: day, firstDate: DateTime(2024), lastDate: DateTime.now());
-            if (d != null) setState(() => day = d);
-          },
-        ),
-      ]),
+      appBar: widget.embedded ? null : AppBar(title: const Text('Bills')),
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-          child: TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Find a bill number'), onChanged: (v) => setState(() => q = v.trim())),
+          child: Row(children: [
+            Expanded(child: TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Find a bill number'), onChanged: (v) => setState(() => q = v.trim()))),
+            const SizedBox(width: 8),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48), backgroundColor: Colors.white),
+              icon: const Icon(Icons.calendar_today, size: 18),
+              label: Text(friendlyDay(day)),
+              onPressed: () async {
+                final d = await showDatePicker(context: context, initialDate: day, firstDate: DateTime(2024), lastDate: DateTime.now());
+                if (d != null) setState(() => day = d);
+              },
+            ),
+          ]),
         ),
         Expanded(
           child: FutureBuilder<List<Sale>>(
@@ -51,13 +75,21 @@ class _BillsScreenState extends State<BillsScreen> {
               final net = bills.where((b) => b.status != 'voided').fold(0, (s, b) => s + b.totalCents);
               return ListView(children: [
                 Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4), child: Text('${bills.length} bills · net ${app.money(net)}', style: TextStyle(color: Colors.grey.shade700))),
-                for (final b in bills)
-                  ListTile(
-                    title: Text(b.billNo, style: const TextStyle(fontFamily: 'monospace')),
-                    subtitle: Text([DateFormat(q.isEmpty ? 'HH:mm' : 'd MMM HH:mm').format(b.createdAt), if (b.tableName.isNotEmpty) b.tableName, if (b.status != 'completed') b.status.toUpperCase()].join(' · ')),
-                    trailing: Text(amount(b.totalCents), style: TextStyle(fontWeight: FontWeight.w600, decoration: b.status == 'voided' ? TextDecoration.lineThrough : null)),
-                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => BillDetailScreen(saleId: b.id))),
-                  ),
+                FlatCard(
+                  margin: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                  child: Column(children: [
+                    for (final b in bills)
+                      LineRow(
+                        first: b == bills.first,
+                        title: 'Bill ${b.billNo}',
+                        sub: [DateFormat(q.isEmpty ? 'h:mm a' : 'd MMM, h:mm a').format(b.createdAt), if (b.tableName.isNotEmpty) b.tableName].join(' · '),
+                        value: app.money(b.totalCents),
+                        status: switch (b.status) { 'voided' => 'Cancelled', 'return' => 'Return', _ => '' },
+                        statusColor: inkRed,
+                        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => BillDetailScreen(saleId: b.id))),
+                      ),
+                  ]),
+                ),
               ]);
             },
           ),

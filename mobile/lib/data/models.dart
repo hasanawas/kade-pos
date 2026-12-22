@@ -212,8 +212,8 @@ extension InvoiceKindX on InvoiceKind {
         InvoiceKind.salesOrder => 'SO-',
       };
 
-  /// Only invoices collect payments over time. Cash receipts are paid when made.
-  bool get takesPayments => this == InvoiceKind.invoice;
+  /// Invoices collect payments over time, and orders can take an advance. Cash receipts are paid when made.
+  bool get takesPayments => this == InvoiceKind.invoice || this == InvoiceKind.salesOrder;
 
   /// -1 takes goods out of stock, +1 puts them back, 0 leaves stock alone.
   int get stockSign => switch (this) {
@@ -316,6 +316,15 @@ class Invoice {
   String? get convertedTo => m['converted_to'] as String?;
   int get balanceCents => totalCents - paidCents;
   bool get cancelled => rawStatus == 'cancelled';
+
+  /// How much of an order has been paid, in words.
+  String get payStatus => totalCents > 0 && balanceCents <= 0 ? 'Fully paid' : (paidCents > 0 ? 'Advance paid' : 'Not paid');
+
+  /// An open order whose date has passed.
+  bool get late {
+    final d = dueDate, n = DateTime.now();
+    return d != null && !cancelled && convertedTo == null && d.isBefore(DateTime(n.year, n.month, n.day));
+  }
 
   /// What to show: Paid, Part paid, Overdue, Unpaid; for quotations Open or Accepted.
   String get status {
@@ -432,16 +441,32 @@ class CartLine {
       );
 }
 
+/// Lines on a till bill that are only a price, with no item behind them. Each has its own id so returns can tell them apart.
+const typedPrefix = 'typed:';
+bool isTypedPrice(String productId) => productId.startsWith(typedPrefix);
+
 class Cart {
   List<CartLine> lines;
-  int billDiscountCents;
+  int _discountFixed;
+
+  /// A discount on the whole bill as a percentage. It follows the bill as items are added. 0 means an amount is used.
+  double billDiscountPct;
   String? customerId;
   String tableName;
   /// The open order this cart came from, so it can be closed when paid.
   String? openOrderId;
 
-  Cart({List<CartLine>? lines, this.billDiscountCents = 0, this.customerId, this.tableName = '', this.openOrderId})
-      : lines = lines ?? [];
+  Cart({List<CartLine>? lines, int billDiscountCents = 0, this.billDiscountPct = 0, this.customerId, this.tableName = '', this.openOrderId})
+      : lines = lines ?? [],
+        _discountFixed = billDiscountCents;
+
+  /// What the bill discount is taken from.
+  int get discountBaseCents => subtotalCents - lineDiscountCents;
+  int get billDiscountCents => billDiscountPct > 0 ? (discountBaseCents * billDiscountPct / 100).round() : _discountFixed.clamp(0, discountBaseCents < 0 ? 0 : discountBaseCents);
+  set billDiscountCents(int cents) {
+    _discountFixed = cents;
+    billDiscountPct = 0;
+  }
 
   bool get isEmpty => lines.isEmpty;
   int get subtotalCents => lines.fold(0, (s, l) => s + l.grossCents);
@@ -452,7 +477,7 @@ class Cart {
   double get itemCount => lines.fold(0.0, (s, l) => s + (l.soldByWeight ? 1 : l.qty));
 
   String encode() => jsonEncode({
-        'lines': lines.map((l) => l.toJson()).toList(), 'billDiscountCents': billDiscountCents,
+        'lines': lines.map((l) => l.toJson()).toList(), 'billDiscountCents': _discountFixed, 'billDiscountPct': billDiscountPct,
         'customerId': customerId, 'tableName': tableName,
       });
 
@@ -461,6 +486,7 @@ class Cart {
     return Cart(
       lines: (j['lines'] as List).map((e) => CartLine.fromJson(e as Map<String, dynamic>)).toList(),
       billDiscountCents: (j['billDiscountCents'] ?? 0) as int,
+      billDiscountPct: ((j['billDiscountPct'] ?? 0) as num).toDouble(),
       customerId: j['customerId'] as String?,
       tableName: (j['tableName'] ?? '') as String,
       openOrderId: openOrderId,
@@ -522,7 +548,7 @@ class PurchaseLine {
 
 // ---------------- Shop configuration: what kind of business and which features are on ----------------
 
-enum BusinessType { grocery, restaurant, retail, services, manufacturer }
+enum BusinessType { grocery, restaurant, retail, services, manufacturer, home }
 
 extension BusinessTypeX on BusinessType {
   String get label => switch (this) {
@@ -531,6 +557,7 @@ extension BusinessTypeX on BusinessType {
         BusinessType.retail => 'Other shop',
         BusinessType.services => 'Salon, repairs or services',
         BusinessType.manufacturer => 'Manufacturer, wholesaler or distributor',
+        BusinessType.home => 'Home business',
       };
   String get hint => switch (this) {
         BusinessType.grocery => 'Barcodes, loose goods by weight, stock, credit book',
@@ -538,31 +565,36 @@ extension BusinessTypeX on BusinessType {
         BusinessType.retail => 'Pharmacy, hardware, clothing, phone shop and more',
         BusinessType.services => 'Service buttons, appointments paid later, invoices',
         BusinessType.manufacturer => 'Production, wholesale prices, orders from shops, routes',
+        BusinessType.home => 'Orders with a date, advance payments, bills to send, profit on each thing you make',
       };
   bool get isSupplier => this == BusinessType.manufacturer;
   bool get sellsServices => this == BusinessType.restaurant || this == BusinessType.services;
 }
 
-/// What the business does: runs a shop, supplies shops (makes, wholesales or distributes), or both.
-enum BusinessRole { shop, supplier, both }
+/// What the business does: runs a shop, supplies shops (makes, wholesales or distributes), both,
+/// or makes things to order at home.
+enum BusinessRole { shop, supplier, both, home }
 
 extension BusinessRoleX on BusinessRole {
   String get label => switch (this) {
-        BusinessRole.shop => 'I run a shop',
+        BusinessRole.shop => 'I have a shop',
         BusinessRole.supplier => 'I supply shops',
         BusinessRole.both => 'I do both',
+        BusinessRole.home => 'I work from home',
       };
+  String get short => switch (this) { BusinessRole.shop => 'Shop', BusinessRole.supplier => 'Supplier', BusinessRole.both => 'Both', BusinessRole.home => 'Home business' };
   String get hint => switch (this) {
-        BusinessRole.shop => 'Grocery, restaurant, pharmacy, salon and more. Sell at the counter, buy stock from suppliers.',
-        BusinessRole.supplier => 'Manufacturer, wholesaler or distributor. Take orders from shops, make products, deliver and collect.',
-        BusinessRole.both => 'You supply shops and also sell to the public. Get both portals and switch between them.',
+        BusinessRole.shop => 'Grocery, pharmacy, hardware, salon',
+        BusinessRole.supplier => 'Take orders, deliver and collect',
+        BusinessRole.both => 'Supply shops and sell to the public too',
+        BusinessRole.home => 'Cakes, sewing, food, crafts and more',
       };
-  bool get hasShop => this != BusinessRole.supplier;
-  bool get hasSupplier => this != BusinessRole.shop;
+  bool get hasShop => this == BusinessRole.shop || this == BusinessRole.both;
+  bool get hasSupplier => this == BusinessRole.supplier || this == BusinessRole.both;
 }
 
-/// The two halves of the app. A business that does both can switch between them.
-enum Portal { shop, supplier }
+/// The first page and menus each kind of business gets. A business that does both can switch between shop and supplier.
+enum Portal { shop, supplier, home }
 
 class Features {
   bool barcode, weighed, stock, credit, shifts, discounts, tables, kitchenTickets, menuGrid, localNames, invoices, expenses, suppliers;
@@ -586,7 +618,8 @@ class Features {
   /// Turns the shop counter and the supplier tools on or off to match [r].
   void applyRole(BusinessRole r) {
     retail = r.hasShop;
-    production = wholesale = orders = r.hasSupplier;
+    production = wholesale = r.hasSupplier;
+    orders = r.hasSupplier || r == BusinessRole.home;
   }
 
   factory Features.preset(BusinessType t) => switch (t) {
@@ -595,6 +628,7 @@ class Features {
         BusinessType.retail => Features(),
         BusinessType.services => Features(barcode: false, stock: false, menuGrid: true),
         BusinessType.manufacturer => Features(production: true, wholesale: true, orders: true, retail: false),
+        BusinessType.home => Features(orders: true, retail: false),
       };
 
   Map<String, Object?> toJson() => {
@@ -637,13 +671,14 @@ class ShopConfig {
 
   /// The portal last open, for a business that both supplies shops and sells to the public.
   Portal lastPortal = Portal.supplier;
-  BusinessRole get role => features.role;
+  BusinessRole get role => type == BusinessType.home ? BusinessRole.home : features.role;
 
   /// The portal to show: the last one used when the business does both, otherwise its only one.
   Portal get portal => switch (role) {
         BusinessRole.shop => Portal.shop,
         BusinessRole.supplier => Portal.supplier,
-        BusinessRole.both => lastPortal,
+        BusinessRole.home => Portal.home,
+        BusinessRole.both => lastPortal == Portal.shop ? Portal.shop : Portal.supplier,
       };
   int nextBillNo, nextInvoiceNo, nextQuoteNo, dueDays;
   Map<String, String> docPrefixes;

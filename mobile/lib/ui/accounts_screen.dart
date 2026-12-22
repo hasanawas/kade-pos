@@ -18,7 +18,9 @@ import 'reports_screen.dart';
 
 /// The accountant's view: profit and loss, money in and out, who owes what, and cheques.
 class AccountsScreen extends StatefulWidget {
-  const AccountsScreen({super.key});
+  /// 0 profit, 1 money in and out, 2 owed, 3 cheques, 4 sales.
+  final int initialTab;
+  const AccountsScreen({super.key, this.initialTab = 0});
   @override
   State<AccountsScreen> createState() => _AccountsScreenState();
 }
@@ -55,6 +57,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
     final (from, to) = custom == null ? period.range : (custom!.start, DateTime(custom!.end.year, custom!.end.month, custom!.end.day + 1));
     return DefaultTabController(
       length: 5,
+      initialIndex: widget.initialTab,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Accounts'),

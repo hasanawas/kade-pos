@@ -130,11 +130,13 @@ class Repo {
 
   // ---------------- Stock (a log of movements; the level is their sum) ----------------
 
-  Future<void> _move(DatabaseExecutor t, String productId, double qty, String reason, String? sourceId, String note, [String? at]) =>
-      t.insert('stock_movements', {
-        'id': newId(), 'product_id': productId, 'qty': round3(qty), 'reason': reason, 'source_id': sourceId, 'note': note,
-        'created_at': at ?? nowIso(),
-      });
+  Future<void> _move(DatabaseExecutor t, String productId, double qty, String reason, String? sourceId, String note, [String? at]) async {
+    if (isTypedPrice(productId)) return; // only a price was typed: there is no item to count
+    await t.insert('stock_movements', {
+      'id': newId(), 'product_id': productId, 'qty': round3(qty), 'reason': reason, 'source_id': sourceId, 'note': note,
+      'created_at': at ?? nowIso(),
+    });
+  }
 
   Future<Map<String, double>> stockLevels() async {
     final rows = await db.rawQuery('SELECT product_id, SUM(qty) AS q FROM stock_movements GROUP BY product_id');
@@ -153,7 +155,8 @@ class Repo {
   /// Items that are out, below their "Low stock at" level, or will run out within [ShopConfig.planDays]
   /// at the pace they sell. Most urgent first.
   Future<List<StockAlert>> stockAlerts(ShopConfig? c) async {
-    final ps = (await products(includeHidden: false)).where((p) => p.trackStock).toList();
+    // Materials are hidden from selling but still run out.
+    final ps = (await products()).where((p) => p.trackStock && (p.active || p.isMaterial)).toList();
     final levels = await stockLevels();
     final usage = await dailyUsage();
     final out = <StockAlert>[];
@@ -641,8 +644,10 @@ class Repo {
     if (amountCents <= 0) throw PosException('Enter an amount');
     await db.transaction((t) async {
       final inv = (await t.query('invoices', where: 'id = ?', whereArgs: [invoiceId])).first;
-      if (inv['kind'] != 'invoice') throw PosException('Only invoices take payments. Turn this into an invoice first.');
-      if (inv['status'] == 'cancelled') throw PosException('This invoice is cancelled');
+      final kind = InvoiceKind.values.byName(inv['kind'] as String);
+      if (!kind.takesPayments) throw PosException('Only invoices and orders take payments. Turn this into an invoice first.');
+      if (inv['status'] == 'cancelled') throw PosException('This ${kind.label.toLowerCase()} is cancelled');
+      if (inv['converted_to'] != null) throw PosException('This order has an invoice now. Add the payment there.');
       final balance = (inv['total_cents'] as int) - await _invoicePaid(t, invoiceId);
       if (amountCents > balance) throw PosException('That is more than the balance of ${fromCents(balance)}');
       await t.insert('invoice_payments', {
@@ -666,7 +671,7 @@ class Repo {
       if (inv['kind'] == 'receipt') {
         await t.delete('invoice_payments', where: 'invoice_id = ?', whereArgs: [id]);
       } else if (await _invoicePaid(t, id) > 0) {
-        throw PosException('Remove the payments on this invoice first');
+        throw PosException('Remove the payments on this first');
       }
       await _reverseMoves(t, id, 'invoice_cancelled', inv['number'] as String);
       await t.update('invoices', {'status': 'cancelled', 'updated_at': nowIso()}, where: 'id = ?', whereArgs: [id]);
@@ -687,8 +692,12 @@ class Repo {
       dueDate: DateTime(today.year, today.month, today.day + dueDays), lines: await invoiceLines(q.id),
       discountCents: q.discountCents, taxPct: q.taxPct, notes: q.notes, staffId: staffId, fromQuote: q.id,
     );
-    await db.update('invoices', {'converted_to': inv.id, 'updated_at': nowIso()}, where: 'id = ?', whereArgs: [q.id]);
-    return inv;
+    await db.transaction((t) async {
+      await t.update('invoices', {'converted_to': inv.id, 'updated_at': nowIso()}, where: 'id = ?', whereArgs: [q.id]);
+      // An advance paid on the order counts towards the invoice.
+      await t.update('invoice_payments', {'invoice_id': inv.id}, where: 'invoice_id = ?', whereArgs: [q.id]);
+    });
+    return (await invoice(inv.id))!;
   }
 
   /// Money owed on unpaid invoices, per customer name.
@@ -899,7 +908,7 @@ class Repo {
             [a, b]))
         .first;
     final top = await db.rawQuery(
-        'SELECT i.name, i.unit, SUM(i.qty) q, SUM(i.line_total_cents) t FROM sale_items i JOIN sales s ON s.id = i.sale_id WHERE $live GROUP BY i.product_id ORDER BY t DESC LIMIT 15',
+        'SELECT i.name, i.unit, SUM(i.qty) q, SUM(i.line_total_cents) t FROM sale_items i JOIN sales s ON s.id = i.sale_id WHERE $live GROUP BY CASE WHEN i.product_id LIKE \'$typedPrefix%\' THEN \'$typedPrefix\' ELSE i.product_id END ORDER BY t DESC LIMIT 15',
         [a, b]);
     final methods = await db.rawQuery(
         'SELECT p.method, SUM(p.amount_cents) t FROM payments p JOIN sales s ON s.id = p.sale_id WHERE $live GROUP BY p.method ORDER BY t DESC',
@@ -918,7 +927,7 @@ class Repo {
     final expenseRows = await db.rawQuery(
         'SELECT category, SUM(amount_cents) t FROM expenses WHERE created_at >= ? AND created_at < ? GROUP BY category ORDER BY t DESC', [a, b]);
     final invoicePaid = (await db.rawQuery(
-            "SELECT COALESCE(SUM(p.amount_cents),0) t FROM invoice_payments p JOIN invoices i ON i.id = p.invoice_id WHERE p.created_at >= ? AND p.created_at < ? AND i.status != 'cancelled' AND i.kind IN ('invoice','receipt')",
+            "SELECT COALESCE(SUM(p.amount_cents),0) t FROM invoice_payments p JOIN invoices i ON i.id = p.invoice_id WHERE p.created_at >= ? AND p.created_at < ? AND i.status != 'cancelled' AND i.kind IN ('invoice','receipt','salesOrder')",
             [a, b]))
         .first['t'] as num;
     // Profit on invoices issued in the period: line totals − cost − invoice discount (tax is not income).
@@ -1138,6 +1147,105 @@ class Repo {
     ];
   }
 
+  /// Sales made between two times and how they were paid for: in cash, another way, or not yet.
+  Future<({int total, int cash, int other, int unpaid})> salesSplit(DateTime from, DateTime to) async {
+    final a = from.toUtc().toIso8601String(), b = to.toUtc().toIso8601String();
+    final docs = [_dayKey(from), _dayKey(to)];
+    final sums = await db.rawQuery(
+        "SELECT (SELECT COALESCE(SUM(total_cents),0) FROM sales WHERE created_at >= ? AND created_at < ? AND status != 'voided') + "
+        "(SELECT COALESCE(SUM(CASE WHEN kind = 'creditNote' THEN -total_cents ELSE total_cents END),0) FROM invoices WHERE kind IN ('invoice','receipt','creditNote') AND status != 'cancelled' AND issue_date >= ? AND issue_date < ?) t",
+        [a, b, ...docs]);
+    var cash = 0, other = 0;
+    for (final r in await db.rawQuery(
+        "SELECT p.method m, p.amount_cents c FROM payments p JOIN sales s ON s.id = p.sale_id WHERE s.created_at >= ? AND s.created_at < ? AND s.status != 'voided' AND p.method != 'credit' "
+        "UNION ALL SELECT p.method, p.amount_cents FROM invoice_payments p JOIN invoices i ON i.id = p.invoice_id WHERE i.kind IN ('invoice','receipt') AND i.status != 'cancelled' AND i.issue_date >= ? AND i.issue_date < ?",
+        [a, b, ...docs])) {
+      r['m'] == 'cash' ? cash += r['c'] as int : other += r['c'] as int;
+    }
+    final total = (sums.first['t'] as num).toInt();
+    return (total: total, cash: cash, other: other, unpaid: (total - cash - other).clamp(0, 1 << 52));
+  }
+
+  /// True when some till sales were only a typed price, so their cost is not known.
+  Future<bool> hasTypedSales(DateTime from, DateTime to) async => (await db.rawQuery(
+          "SELECT 1 FROM sale_items i JOIN sales s ON s.id = i.sale_id WHERE i.product_id LIKE '$typedPrefix%' AND s.status != 'voided' AND s.created_at >= ? AND s.created_at < ? LIMIT 1",
+          [from.toUtc().toIso8601String(), to.toUtc().toIso8601String()]))
+      .isNotEmpty;
+
+  /// The newest till bills and invoices together, for the first page.
+  Future<List<RecentBill>> recentBills({int limit = 5}) async {
+    final out = <RecentBill>[
+      for (final r in await db.rawQuery(
+          "SELECT s.id, s.bill_no, s.created_at, s.total_cents, s.status, c.name AS customer, (SELECT COUNT(*) FROM payments p WHERE p.sale_id = s.id AND p.method = 'credit') AS credit "
+          'FROM sales s LEFT JOIN customers c ON c.id = s.customer_id ORDER BY s.created_at DESC LIMIT ?',
+          [limit]))
+        RecentBill(
+          id: r['id'] as String, till: true, party: (r['customer'] as String?) ?? 'Cash sale', number: r['bill_no'] as String,
+          at: DateTime.parse(r['created_at'] as String).toLocal(), totalCents: r['total_cents'] as int,
+          status: switch (r['status']) { 'voided' => 'Cancelled', 'return' => 'Return', _ => (r['credit'] as int) > 0 ? 'On credit' : 'Paid' },
+        ),
+      for (final i in (await invoices()).where((i) => i.kind == InvoiceKind.invoice || i.kind == InvoiceKind.receipt).take(limit))
+        RecentBill(
+          id: i.id, till: false, party: i.customerName, number: i.number, at: DateTime.parse(i.m['created_at'] as String).toLocal(),
+          totalCents: i.totalCents, status: i.status,
+        ),
+    ]..sort((a, b) => b.at.compareTo(a.at));
+    return out.take(limit).toList();
+  }
+
+  /// Everything the Business stats page draws, for one period.
+  Future<BusinessStats> stats(DateTime from, DateTime to) async {
+    final a = from.toUtc().toIso8601String(), b = to.toUtc().toIso8601String();
+    final d1 = _dayKey(from), d2 = _dayKey(to);
+    final byDay = <DateTime, int>{};
+    for (var d = DateTime(from.year, from.month, from.day); d.isBefore(to); d = DateTime(d.year, d.month, d.day + 1)) {
+      byDay[d] = 0;
+    }
+    final byHour = List.filled(24, 0);
+    var bills = 0;
+    final customers = <String, int>{};
+    void day(DateTime at, int cents) {
+      final k = DateTime(at.year, at.month, at.day);
+      byDay[k] = (byDay[k] ?? 0) + cents;
+    }
+
+    for (final r in await db.rawQuery(
+        "SELECT s.created_at, s.total_cents, s.status, c.name AS customer FROM sales s LEFT JOIN customers c ON c.id = s.customer_id WHERE s.created_at >= ? AND s.created_at < ? AND s.status != 'voided'",
+        [a, b])) {
+      final at = DateTime.parse(r['created_at'] as String).toLocal();
+      final cents = r['total_cents'] as int;
+      day(at, cents);
+      byHour[at.hour] += cents;
+      if (r['status'] == 'completed') bills++;
+      final c = r['customer'] as String?;
+      if (c != null) customers[c] = (customers[c] ?? 0) + cents;
+    }
+    for (final r in await db.rawQuery(
+        "SELECT kind, issue_date, total_cents, customer_name FROM invoices WHERE kind IN ('invoice','receipt','creditNote') AND status != 'cancelled' AND issue_date >= ? AND issue_date < ?",
+        [d1, d2])) {
+      final back = r['kind'] == 'creditNote';
+      final cents = (back ? -1 : 1) * (r['total_cents'] as int);
+      day(DateTime.parse(r['issue_date'] as String), cents);
+      if (!back) bills++;
+      final c = r['customer_name'] as String;
+      customers[c] = (customers[c] ?? 0) + cents;
+    }
+    // What was left after the cost of each item. Typed prices have no known cost, so they are left out.
+    final items = await db.rawQuery(
+        'SELECT name, SUM(t) t, SUM(t - c) p FROM ('
+        "SELECT i.name AS name, i.line_total_cents AS t, CAST(ROUND(i.cost_cents * i.qty) AS INTEGER) AS c, i.cost_cents AS k FROM sale_items i JOIN sales s ON s.id = i.sale_id WHERE s.created_at >= ? AND s.created_at < ? AND s.status != 'voided' "
+        'UNION ALL '
+        "SELECT it.description, it.line_total_cents, CAST(ROUND(it.cost_cents * it.qty) AS INTEGER), it.cost_cents FROM invoice_items it JOIN invoices v ON v.id = it.invoice_id WHERE v.kind IN ('invoice','receipt') AND v.status != 'cancelled' AND v.issue_date >= ? AND v.issue_date < ?"
+        ') WHERE k > 0 GROUP BY name ORDER BY p DESC LIMIT 5',
+        [a, b, d1, d2]);
+    final best = customers.entries.where((e) => e.value > 0).map((e) => (e.key, e.value)).toList()..sort((x, y) => y.$2.compareTo(x.$2));
+    return BusinessStats(
+      accounts: await accounts(from, to), bills: bills, byDay: byDay, byHour: byHour,
+      topItems: await topProducts(from, to), topProfit: [for (final r in items) (r['name'] as String, (r['p'] as num).toInt())],
+      topCustomers: best.take(5).toList(),
+    );
+  }
+
   /// Best sellers by money taken, from the till and from invoices.
   Future<List<(String, int)>> topProducts(DateTime from, DateTime to, {int limit = 5}) async {
     final rows = await db.rawQuery(
@@ -1232,7 +1340,7 @@ class Repo {
   /// Counts the Home screen needs for its getting-started guide and alerts.
   Future<({int products, int sales, int docs, int lowStock})> dashboardCounts() async {
     Future<int> n(String sql) async => Sqflite.firstIntValue(await db.rawQuery(sql)) ?? 0;
-    final ps = await products(includeHidden: false);
+    final ps = (await products()).where((p) => p.active || p.isMaterial).toList();
     final levels = await stockLevels();
     final usage = await dailyUsage();
     final cfg = await config();
@@ -1243,6 +1351,40 @@ class Repo {
       docs: await n('SELECT COUNT(*) FROM invoices'),
       lowStock: low,
     );
+  }
+}
+
+/// One line in "Latest bills": a till bill or an invoice.
+class RecentBill {
+  final String id, party, number, status;
+  final bool till;
+  final DateTime at;
+  final int totalCents;
+  RecentBill({required this.id, required this.till, required this.party, required this.number, required this.at, required this.totalCents, required this.status});
+}
+
+class BusinessStats {
+  final Accounts accounts;
+  final int bills;
+  final Map<DateTime, int> byDay;
+
+  /// Till sales by hour of the day, 0 to 23. Invoices have no time.
+  final List<int> byHour;
+  final List<(String, int)> topItems, topProfit, topCustomers;
+  BusinessStats({required this.accounts, required this.bills, required this.byDay, required this.byHour, required this.topItems, required this.topProfit, required this.topCustomers});
+  int get sales => accounts.income + accounts.vat;
+  int get averageCents => bills == 0 ? 0 : (sales / bills).round();
+
+  /// Average sales for each day of the week, Monday first.
+  List<int> get byWeekday {
+    final sum = List.filled(7, 0), n = List.filled(7, 0);
+    final now = DateTime.now();
+    for (final e in byDay.entries) {
+      if (e.key.isAfter(now)) continue;
+      sum[e.key.weekday - 1] += e.value;
+      n[e.key.weekday - 1]++;
+    }
+    return [for (var i = 0; i < 7; i++) n[i] == 0 ? 0 : (sum[i] / n[i]).round()];
   }
 }
 

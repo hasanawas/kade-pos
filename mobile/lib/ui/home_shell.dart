@@ -10,9 +10,12 @@ import 'scan_actions.dart';
 import 'businesses_screen.dart';
 import 'expenses_screen.dart';
 import 'invoices_screen.dart';
-import 'setup_screen.dart';
 import 'suppliers_screen.dart';
 import 'customers_screen.dart';
+import 'dashboard.dart';
+import 'invoice_settings.dart';
+import 'send.dart';
+import 'stats_screen.dart';
 import 'products_screen.dart';
 import 'accounts_screen.dart';
 import 'home_screen.dart';
@@ -52,12 +55,14 @@ class _HomeShellState extends State<HomeShell> {
     super.dispose();
   }
 
+  void openSell() => Navigator.push(context, MaterialPageRoute(builder: (_) => const SellScreen()));
+
   /// On the Sell tab every scan goes on the bill. Anywhere else, scan an item and choose what to do.
   void scan(AppState app) {
     if (_label == 'Sell') {
       scanToBill(context, app);
     } else {
-      scanAnything(context, app, openSell: () => setState(() => tab = 1));
+      scanAnything(context, app, openSell: openSell);
     }
   }
 
@@ -66,21 +71,24 @@ class _HomeShellState extends State<HomeShell> {
     final app = context.watch<AppState>();
     final f = app.features;
     final portal = app.portal;
-    // Each portal has its own tabs. The supplier portal works from orders and invoices;
-    // the shop portal from the sale counter.
+    // Home, the lists used every day, and More. New bill and New order open from Home.
+    // A till without a credit book (a hotel or café) keeps Sell in the bar.
     final pages = <(String, IconData, Widget)>[
-      ('Home', Icons.home, HomeScreen(onSell: () => setState(() => tab = 1))),
-      if (portal == Portal.shop && f.retail) ('Sell', Icons.point_of_sale, const SellScreen()),
-      if (portal == Portal.supplier && f.orders && f.invoices)
-        ('Orders', Icons.assignment, const InvoicesScreen(key: ValueKey('orders'), initialKind: InvoiceKind.salesOrder, kindLocked: true)),
-      if (f.invoices) ('Invoices', Icons.description, const InvoicesScreen(key: ValueKey('invoices'))) else ('Bills', Icons.receipt_long, const BillsScreen()),
-      // Scan takes the middle of the bar, so Accounts moves to Home and More.
-      if (app.isManager && !f.barcode) ('Accounts', Icons.insights, const AccountsScreen()),
+      ('Home', Icons.home, const HomeScreen()),
+      if (portal != Portal.shop && f.orders)
+        ('Orders', portal == Portal.home ? Icons.event_note : Icons.receipt_long, const InvoicesScreen(key: ValueKey('orders'), initialKind: InvoiceKind.salesOrder, kindLocked: true))
+      else
+        ('Bills', Icons.receipt_long, const BillsHub(key: ValueKey('bills'))),
+      if (portal == Portal.shop && f.retail && !f.credit) ('Sell', Icons.point_of_sale, const SellScreen()),
+      if (portal != Portal.shop)
+        (portal == Portal.home ? 'Customers' : 'Shops', portal == Portal.home ? Icons.people : Icons.storefront, const CustomersScreen())
+      else if (f.credit)
+        ('Credit', Icons.menu_book, const CustomersScreen(owing: true)),
       ('More', Icons.menu, const MoreScreen()),
     ];
     if (portal != _portal) {
       // Switching between the supplier and shop portals keeps you on the same page (More stays More);
-      // a page the other portal doesn't have (Sell, Orders) opens its Home.
+      // a page the other portal doesn't have (Credit, Orders) opens its Home.
       final keep = _portal == null ? -1 : pages.indexWhere((p) => p.$1 == _label);
       _portal = portal;
       tab = keep < 0 ? 0 : keep;
@@ -127,65 +135,98 @@ class _ScanIcon extends StatelessWidget {
       );
 }
 
-class MoreScreen extends StatelessWidget {
+/// Everything the app can do, in four groups, with a search.
+class MoreScreen extends StatefulWidget {
   const MoreScreen({super.key});
+  @override
+  State<MoreScreen> createState() => _MoreScreenState();
+}
+
+class _MoreScreenState extends State<MoreScreen> {
+  String q = '';
+
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final f = app.features;
+    final cfg = app.config!;
     final shop = app.portal == Portal.shop;
+    final manager = app.isManager;
     void open(Widget w) => Navigator.push(context, MaterialPageRoute(builder: (_) => w));
-    Widget head(String t) => Padding(padding: const EdgeInsets.fromLTRB(16, 18, 16, 4), child: Text(t, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)));
-    Widget row(IconData icon, String title, String hint, Widget page) => ListTile(
-          leading: CircleAvatar(backgroundColor: brandSecondary.withValues(alpha: 0.14), child: Icon(icon, color: brandPrimary)),
-          title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-          subtitle: Text(hint),
-          trailing: const Icon(Icons.chevron_right, color: Colors.black38),
-          onTap: () => open(page),
-        );
+    Shortcut go(IconData icon, String label, Widget page, [String hint = '']) => Shortcut(icon, label, () => open(page), hint: hint);
+    Shortcut docs(InvoiceKind k, String label, [String hint = '']) => Shortcut(docIcon(k), label, () => open(InvoicesScreen(initialKind: k)), hint: hint);
+
+    final groups = <(String, List<Shortcut>)>[
+      ('Sell', [
+        if (f.retail && (shop || app.portal == Portal.home)) go(Icons.point_of_sale, 'New bill', const SellScreen(), 'sell sale till calculator'),
+        if (f.invoices) docs(InvoiceKind.invoice, 'Invoices', 'bill unpaid'),
+        if (f.orders) go(Icons.assignment, 'Orders', const InvoicesScreen(initialKind: InvoiceKind.salesOrder, kindLocked: true), 'deliver'),
+        if (f.invoices && cfg.docKinds.contains(InvoiceKind.quotation)) docs(InvoiceKind.quotation, 'Quotations', 'price offer estimate'),
+        if (f.invoices && cfg.docKinds.contains(InvoiceKind.receipt)) docs(InvoiceKind.receipt, 'Receipts', 'cash paid'),
+        if (f.invoices) Shortcut(Icons.note_add, 'All bill types', () => startNewDoc(context, app), hint: 'proforma delivery note credit note purchase order'),
+        if (f.retail && shop) go(Icons.undo, 'Old bills, returns', const BillsScreen(), 'refund void cancel find'),
+        go(Icons.people, shop ? 'Customers' : 'Customers, shops', const CustomersScreen(), 'credit book owe phone'),
+        if (f.shifts && shop) go(Icons.schedule, 'Shift and cash', const ShiftScreen(), 'drawer float count'),
+      ]),
+      if (manager) ('Stock', [
+        go(Icons.inventory_2, cfg.type == BusinessType.restaurant ? 'Menu items' : 'Items', const ProductsScreen(), 'products prices barcode photo'),
+        if (f.stock) go(Icons.warehouse, 'Stock levels', const StockScreen(), 'low count waste how much left'),
+        if (f.suppliers) go(Icons.shopping_cart_checkout, 'Buy stock', const PurchaseEditor(), 'purchase materials goods'),
+        if (f.suppliers) go(Icons.receipt, 'Stock you bought', const PurchasesScreen(), 'purchases supplier bills owe'),
+        if (f.suppliers) go(Icons.local_shipping, 'Suppliers', const SuppliersScreen(), 'who you buy from'),
+        if (f.suppliers && shop) Shortcut(Icons.file_open, "Supplier's bill file", () => importKadeInvoice(context, app), hint: 'mudalali import'),
+        if (f.production && !shop) go(Icons.precision_manufacturing, 'Production', const ProductionScreen(), 'recipes make materials cost'),
+      ]),
+      if (manager) ('Money', [
+        go(Icons.bar_chart, 'Business stats', const StatsScreen(), 'graphs charts best sellers busy'),
+        go(Icons.insights, 'Accounts', const AccountsScreen(), 'profit loss money in out sales report staff'),
+        if (f.expenses) go(Icons.account_balance_wallet, 'Expenses', const ExpensesScreen(), 'rent electricity wages'),
+        go(Icons.fact_check, 'Cheques', const AccountsScreen(initialTab: 3), 'bank cleared bounced'),
+        go(Icons.call_made, 'Owed', const AccountsScreen(initialTab: 2), 'you owe suppliers owe you collect'),
+        Shortcut(Icons.summarize, "Today's summary", () => shareDaySummary(context, app), hint: 'send whatsapp report'),
+      ]),
+      ('Business', [
+        if (app.isOwner) ...[
+          go(Icons.store, 'Your details', const BusinessSettings(), 'logo address phone name currency'),
+          go(Icons.palette, 'Bill design', const InvoiceSettings(), 'template colour bank vat numbers'),
+          go(Icons.toggle_on, 'Features', const FeatureSettings(), 'turn on off tables kitchen weight production barcode'),
+          go(Icons.backup, 'Backup', const BackupSettings(), 'google drive restore save'),
+          go(Icons.badge, 'Staff and PIN', const StaffSettings(), 'cashier manager lock password'),
+        ],
+        go(Icons.storefront, 'Businesses', BusinessesScreen(manage: app.isOwner), 'switch add another shop'),
+        go(Icons.settings, 'Settings', const SettingsScreen(), 'about stock alerts history'),
+      ]),
+    ];
+    final words = q.toLowerCase().split(' ').where((w) => w.isNotEmpty);
+    bool match(Shortcut s) => words.every((w) => '${s.label} ${s.hint}'.toLowerCase().contains(w));
+    final shown = [for (final (t, l) in groups) (t, l.where(match).toList())].where((g) => g.$2.isNotEmpty).toList();
+
     return Scaffold(
-      appBar: AppBar(title: Text(app.config!.shopName)),
-      body: ListView(children: [
-        ListTile(
-          leading: BrandAvatar(logo: app.logo, type: app.config!.type),
-          title: Text(app.config!.shopName, style: const TextStyle(fontWeight: FontWeight.w600)),
-          subtitle: Text(app.config!.pinLock ? '${app.staff!.name} · ${app.staff!.role.label}' : app.config!.type.label),
-          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-            IconButton(tooltip: 'Switch business', onPressed: () => open(BusinessesScreen(manage: app.isOwner)), icon: const Icon(Icons.swap_horiz)),
-            if (app.config!.pinLock) IconButton(tooltip: 'Lock', onPressed: app.logout, icon: const Icon(Icons.lock)),
-          ]),
+      appBar: AppBar(title: Text(cfg.shopName), actions: [
+        IconButton(tooltip: 'Switch business', onPressed: () => open(BusinessesScreen(manage: app.isOwner)), icon: const Icon(Icons.swap_horiz)),
+        if (cfg.pinLock) IconButton(tooltip: 'Lock', onPressed: app.logout, icon: const Icon(Icons.lock)),
+      ]),
+      body: ListView(padding: const EdgeInsets.only(top: 12, bottom: 24), children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Find anything'), onChanged: (v) => setState(() => q = v.trim())),
         ),
-        if (app.isOwner && app.cloudEmail == null && _backupDue(app.config!.lastBackupAt))
-          Card(
-            color: Colors.amber.shade50,
-            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        if (cfg.role == BusinessRole.both) const Padding(padding: EdgeInsets.fromLTRB(16, 12, 16, 0), child: PortalSwitch()),
+        if (app.isOwner && app.cloudEmail == null && _backupDue(cfg.lastBackupAt) && q.isEmpty)
+          FlatCard(
+            margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            color: const Color(0xFFFFF8E6),
+            border: const Color(0xFFF3E2B3),
             child: ListTile(
-              leading: const Icon(Icons.backup, color: Colors.orange),
-              title: Text(app.config!.lastBackupAt.isEmpty ? 'No backup yet' : 'Last backup was over a week ago'),
-              subtitle: const Text('Save a copy to Google Drive or iCloud in case the phone is lost'),
+              leading: const Icon(Icons.backup, color: inkAmber),
+              title: Text(cfg.lastBackupAt.isEmpty ? 'No backup yet' : 'Last backup was over a week ago', style: const TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: const Text('Save a copy in case the phone is lost'),
               onTap: () => open(const BackupSettings()),
             ),
           ),
-        if (app.config!.role == BusinessRole.both)
-          const Padding(padding: EdgeInsets.fromLTRB(16, 4, 16, 8), child: PortalSwitch()),
-        head('Every day'),
-        if (app.isManager) row(Icons.inventory_2, shop && app.config!.type == BusinessType.restaurant ? 'Menu items' : 'Items', shop ? 'What you sell, with prices' : 'What you sell and what you make it from', const ProductsScreen()),
-        if (app.isManager && f.stock) row(Icons.warehouse, 'Stock', 'How much is left and what to buy', const StockScreen()),
-        if (shop && f.retail) row(Icons.receipt_long, 'Bills and returns', 'Find an old bill or take goods back', const BillsScreen()),
-        if (!shop) row(Icons.storefront, 'Shops and customers', 'Who you sell to and what they owe', const CustomersScreen()),
-        if (shop && f.credit) row(Icons.people, 'Customers and credit book', 'Who owes you money', const CustomersScreen()),
-        if (app.isManager && f.production && !shop) row(Icons.precision_manufacturing, 'Production and recipes', 'What you made and what it used', const ProductionScreen()),
-        if (f.shifts && shop) row(Icons.schedule, 'Shift and cash', 'Open and close the cash drawer', const ShiftScreen()),
-        if (app.isManager) ...[
-          head('Money'),
-          row(Icons.insights, 'Accounts and reports', 'Your profit, and money in and out', const AccountsScreen()),
-          if (f.suppliers) row(Icons.shopping_cart_checkout, shop ? 'Stock you bought' : 'Materials you bought', 'Bills from suppliers and what you still owe', const PurchasesScreen()),
-          if (f.expenses) row(Icons.account_balance_wallet, 'Expenses', 'Rent, electricity, wages', const ExpensesScreen()),
-          if (f.suppliers) row(Icons.local_shipping, 'Suppliers', 'Who you buy from', const SuppliersScreen()),
-        ],
-        head('Set up'),
-        row(Icons.settings, 'Settings', 'Your details, bill design, backup', const SettingsScreen()),
-        const SizedBox(height: 16),
+        for (final (title, items) in shown) ...[SectionHead(title), ShortcutGrid(items)],
+        if (shown.isEmpty)
+          EmptyState(Icons.search_off, 'Nothing called "$q" is switched on.', action: app.isOwner ? 'See all features' : null, onAction: () => open(const FeatureSettings())),
       ]),
     );
   }

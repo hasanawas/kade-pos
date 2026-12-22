@@ -50,7 +50,7 @@ class ChartCard extends StatelessWidget {
   const ChartCard(this.title, this.child, {super.key, this.onMore});
   @override
   Widget build(BuildContext context) => Panel(
-        margin: const EdgeInsets.fromLTRB(14, 8, 14, 6),
+        margin: const EdgeInsets.fromLTRB(16, 10, 16, 4),
         padding: const EdgeInsets.fromLTRB(18, 12, 8, 16),
         onTap: onMore,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -64,53 +64,28 @@ class ChartCard extends StatelessWidget {
       );
 }
 
-/// Sales over the last days as a smooth area chart, drawn for the dark dashboard card.
+/// Sales over time as a smooth area chart, drawn on a dark card.
 class SalesArea extends StatelessWidget {
-  final List<(DateTime, int)> days;
+  final List<(DateTime, int)> points;
   final String Function(int cents) money;
-  const SalesArea(this.days, {super.key, required this.money});
+  final bool byMonth;
+  final String note;
+  const SalesArea(this.points, {super.key, required this.money, this.byMonth = false, this.note = ''});
 
   @override
   Widget build(BuildContext context) {
-    final total = days.fold<int>(0, (s, d) => s + d.$2);
-    final half = days.length ~/ 2;
-    final first = days.take(half).fold<int>(0, (s, d) => s + d.$2);
-    final second = days.skip(half).fold<int>(0, (s, d) => s + d.$2);
-    final change = first == 0 ? null : (second - first) * 100 / first;
+    final total = points.fold<int>(0, (s, d) => s + d.$2);
+    final last = points.length - 1;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [
-        const Expanded(child: Text('Sales growth', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700))),
-        Text('Last ${days.length} days', style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 12)),
-      ]),
+      Text('Sales', style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 14)),
+      FittedBox(fit: BoxFit.scaleDown, child: Text(money(total), style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w700))),
+      if (note.isNotEmpty) Text(note, style: const TextStyle(color: Color(0xFF5EEAD4), fontSize: 13)),
+      const SizedBox(height: 14),
+      SizedBox(height: 130, width: double.infinity, child: CustomPaint(painter: _AreaPainter([for (final d in points) d.$2.toDouble()]))),
       const SizedBox(height: 6),
-      Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-        Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(money(total), style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800)))),
-        const SizedBox(width: 10),
-        if (change != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 4),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(change >= 0 ? Icons.trending_up : Icons.trending_down, size: 16, color: change >= 0 ? brandSecondary : const Color(0xFFFCA5A5)),
-              const SizedBox(width: 4),
-              Text('${change.abs().toStringAsFixed(0)}% vs the week before',
-                  style: TextStyle(color: change >= 0 ? brandSecondary : const Color(0xFFFCA5A5), fontSize: 12, fontWeight: FontWeight.w700)),
-            ]),
-          ),
-      ]),
-      const SizedBox(height: 12),
-      SizedBox(height: 120, width: double.infinity, child: CustomPaint(painter: _AreaPainter([for (final d in days) d.$2.toDouble()]))),
-      const SizedBox(height: 6),
-      Row(children: [
-        for (var i = 0; i < days.length; i++)
-          Expanded(
-            child: Text(
-              i == 0 || i == days.length - 1 || i == days.length ~/ 2 ? DateFormat('d MMM').format(days[i].$1) : '',
-              textAlign: i == 0 ? TextAlign.left : (i == days.length - 1 ? TextAlign.right : TextAlign.center),
-              softWrap: false,
-              overflow: TextOverflow.visible,
-              style: TextStyle(color: Colors.white.withValues(alpha: 0.55), fontSize: 10.5),
-            ),
-          ),
+      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+        for (final i in {0, if (last > 1) last ~/ 2, last})
+          Text(DateFormat(byMonth ? 'MMM' : 'd MMM').format(points[i].$1), style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 12)),
       ]),
     ]);
   }

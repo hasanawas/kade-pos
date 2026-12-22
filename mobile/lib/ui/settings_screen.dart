@@ -159,25 +159,29 @@ class FeatureSettings extends StatelessWidget {
         ListTile(
           title: const Text('What you do'),
           subtitle: Text(switch (c.role) {
-            BusinessRole.shop => 'Shop portal only',
-            BusinessRole.supplier => 'Supplier portal only',
-            BusinessRole.both => 'Both portals: switch between them at the top of Home',
+            BusinessRole.shop => 'Shop pages only',
+            BusinessRole.supplier => 'Supplier pages only',
+            BusinessRole.both => 'Shop and supplier: switch between them at the top of Home',
+            BusinessRole.home => 'Orders, bills and profit for things you make',
           }),
           trailing: DropdownButton<BusinessRole>(
             value: c.role,
-            items: [for (final r in BusinessRole.values) DropdownMenuItem(value: r, child: Text(switch (r) { BusinessRole.shop => 'Shop', BusinessRole.supplier => 'Supplier', BusinessRole.both => 'Both' }))],
+            items: [for (final r in BusinessRole.values) DropdownMenuItem(value: r, child: Text(r.short))],
             onChanged: (r) => r == null || r == c.role
                 ? null
                 : set(() {
-                    if (r == BusinessRole.supplier && c.type != BusinessType.manufacturer) {
+                    if (r == BusinessRole.home) {
+                      c.type = BusinessType.home;
+                      c.features = Features.preset(c.type);
+                    } else if (r == BusinessRole.supplier && c.type != BusinessType.manufacturer) {
                       c.type = BusinessType.manufacturer;
                       c.features = Features.preset(c.type);
-                    } else if (r == BusinessRole.shop && c.type == BusinessType.manufacturer) {
+                    } else if (c.type == BusinessType.home || (r == BusinessRole.shop && c.type == BusinessType.manufacturer)) {
                       c.type = BusinessType.retail;
                       c.features = Features.preset(c.type);
                     }
                     c.features.applyRole(r);
-                    if (r != BusinessRole.both) c.lastPortal = r == BusinessRole.shop ? Portal.shop : Portal.supplier;
+                    if (r != BusinessRole.both && r != BusinessRole.home) c.lastPortal = r == BusinessRole.shop ? Portal.shop : Portal.supplier;
                   }),
           ),
         ),
@@ -194,15 +198,15 @@ class FeatureSettings extends StatelessWidget {
                     c.type = t;
                     c.features = Features.preset(t);
                     // A shop type keeps the supplier side if the business had it.
-                    if (t != BusinessType.manufacturer && role != BusinessRole.shop) c.features.applyRole(BusinessRole.both);
+                    if (t != BusinessType.manufacturer && t != BusinessType.home && role.hasSupplier) c.features.applyRole(BusinessRole.both);
                     if (t == BusinessType.restaurant && c.tableCount == 0) c.tableCount = 10;
                   }),
           ),
         ),
         const Divider(),
-        sw('Shop counter (Sell tab)', 'Sell to the public at the till with retail prices', f.retail, (v) => f.retail = v),
+        sw('Shop counter', 'Make bills at the counter: type prices, tap items or scan', f.retail, (v) => f.retail = v),
         sw('Wholesale prices and shops', 'A second price for shops; mark customers as shops; routes', f.wholesale, (v) => f.wholesale = v),
-        sw('Orders from shops', 'Take orders, deliver, then make the invoice', f.orders, (v) => f.orders = v),
+        sw('Orders', 'Take orders with a date, deliver, then make the invoice', f.orders, (v) => f.orders = v),
         sw('Production', 'Raw materials, recipes and production runs with real cost', f.production, (v) => f.production = v),
         sw('Barcode scanning', 'Scan with the camera or a Bluetooth scanner', f.barcode, (v) => f.barcode = v),
         sw('Menu buttons', 'Tap items on a grid instead of scanning', f.menuGrid, (v) => f.menuGrid = v),

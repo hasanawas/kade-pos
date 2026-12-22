@@ -182,7 +182,8 @@ class _ProductFormState extends State<ProductForm> {
   final opening = TextEditingController();
   late String? cat = widget.product?.categoryId;
   late bool weight = widget.product?.soldByWeight ?? false;
-  late bool track = widget.product?.trackStock ?? true;
+  // Things made to order at home have no stock to count, unless switched on.
+  late bool track = widget.product?.trackStock ?? context.read<AppState>().config?.type != BusinessType.home;
   late bool active = widget.product?.active ?? true;
   late bool material = widget.product?.isMaterial ?? false;
   late String unit = widget.product?.unit ?? 'each';
@@ -244,13 +245,16 @@ class _ProductFormState extends State<ProductForm> {
           const SizedBox(width: 14),
           Expanded(child: TextField(controller: name, autofocus: widget.product == null, decoration: const InputDecoration(labelText: 'Name *'))),
         ]),
-        if (f.production) ...[
+        if (f.production || app.config!.type == BusinessType.home) ...[
           gap,
           SegmentedButton<bool>(
             showSelectedIcon: false,
             segments: const [ButtonSegment(value: false, label: Text('I sell this')), ButtonSegment(value: true, label: Text('I make things from it'))],
             selected: {material},
-            onSelectionChanged: (v) => setState(() => material = v.first),
+            onSelectionChanged: (v) => setState(() {
+              material = v.first;
+              if (material) track = true;
+            }),
           ),
         ],
         if (f.barcode) ...[
