@@ -1,8 +1,10 @@
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../data/currencies.dart';
 import '../data/models.dart';
 import '../state/app_state.dart';
 import 'bills_screen.dart';
@@ -10,16 +12,16 @@ import 'common.dart';
 import 'invoices_screen.dart';
 import 'receipt.dart';
 
-/// Opens WhatsApp with [text] ready to send to [phone] (Sri Lankan 07… numbers work as typed).
+/// Opens WhatsApp with [text] ready to send to [phone] (local numbers work as typed).
 Future<void> whatsappTo(BuildContext context, String phone, String text) async {
-  final url = Uri.parse('https://wa.me/${waNumber(phone)}?text=${Uri.encodeComponent(text)}');
+  final url = Uri.parse('https://wa.me/${waNumber(phone, context.read<AppState>().config!.country)}?text=${Uri.encodeComponent(text)}');
   if (!await launchUrl(url, mode: LaunchMode.externalApplication) && context.mounted) toast(context, 'WhatsApp is not installed', error: true);
 }
 
 /// Asks for a phone number, filled in with [initial]. Returns null if cancelled.
 Future<String?> askPhone(BuildContext context, {String initial = '', String title = "Customer's WhatsApp number"}) async {
-  final v = await askText(context, title, label: 'Phone, e.g. 077 123 4567', initial: initial, keyboard: TextInputType.phone);
-  if (v == null || v.replaceAll(RegExp(r'[^0-9]'), '').length < 9) return null;
+  final v = await askText(context, title, label: context.read<AppState>().config!.country == 'lk' ? 'Phone, e.g. 077 123 4567' : 'Phone', initial: initial, keyboard: TextInputType.phone);
+  if (v == null || v.replaceAll(RegExp(r'[^0-9]'), '').length < 7) return null;
   return v;
 }
 

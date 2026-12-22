@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../data/currencies.dart';
 import '../data/models.dart';
 import '../data/repo.dart';
 import '../state/app_state.dart';
@@ -242,14 +243,6 @@ Future<InvoiceDoc> loadInvoiceDoc(AppState app, Invoice i) async {
   );
 }
 
-/// Sri Lankan numbers like 077 123 4567 become 94771234567 for WhatsApp.
-String waNumber(String phone) {
-  var d = phone.replaceAll(RegExp(r'[^0-9]'), '');
-  if (d.startsWith('00')) d = d.substring(2);
-  if (d.startsWith('0')) d = '94${d.substring(1)}';
-  return d;
-}
-
 String docMessage(AppState app, InvoiceDoc d) {
   final c = app.config!;
   final b = StringBuffer('Hello ${d.customerName},\n\n');
@@ -270,7 +263,7 @@ String docMessage(AppState app, InvoiceDoc d) {
 /// Share by WhatsApp, email or any app, print, or preview.
 Future<void> printOrSharePdf(BuildContext context, AppState app, InvoiceDoc d, {Invoice? invoice}) async {
   final linkable = invoice != null && (invoice.kind == InvoiceKind.invoice || invoice.kind == InvoiceKind.receipt) && !invoice.cancelled;
-  final hasPhone = waNumber(d.customerPhone).length >= 9;
+  final hasPhone = waNumber(d.customerPhone, app.config!.country).length >= 9;
   final hasEmail = d.customerEmail.contains('@');
   final choice = await showModalBottomSheet<String>(
     context: context,
@@ -325,7 +318,7 @@ Future<void> printOrSharePdf(BuildContext context, AppState app, InvoiceDoc d, {
             )));
       }
     case 'whatsapp':
-      final url = Uri.parse('https://wa.me/${waNumber(d.customerPhone)}?text=${Uri.encodeComponent(docMessage(app, d))}');
+      final url = Uri.parse('https://wa.me/${waNumber(d.customerPhone, app.config!.country)}?text=${Uri.encodeComponent(docMessage(app, d))}');
       if (!await launchUrl(url, mode: LaunchMode.externalApplication) && context.mounted) toast(context, 'WhatsApp is not installed', error: true);
     case 'email':
       // Share with a subject and body: Gmail and other email apps attach the PDF.
