@@ -6,9 +6,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kade_pos/data/businesses.dart';
 import 'package:kade_pos/data/models.dart';
+import 'package:kade_pos/data/repo.dart';
 import 'package:kade_pos/main.dart';
 import 'package:kade_pos/ui/businesses_screen.dart';
+import 'package:kade_pos/ui/expenses_screen.dart';
 import 'package:kade_pos/ui/item_picker.dart';
+import 'package:kade_pos/ui/products_screen.dart';
 import 'package:kade_pos/ui/l10n.dart';
 import 'package:kade_pos/ui/settings_screen.dart';
 import 'package:kade_pos/ui/stats_screen.dart';
@@ -1024,11 +1027,153 @@ void main() {
     Navigator.push(t.element(find.byType(Scaffold).first), MaterialPageRoute<void>(builder: (_) => const FeatureSettings()));
     await settle(t);
     await snap('09a-industry-setting');
-    await t.tap(find.text('Bakery products'));
+    await t.tap(find.text('Business type'));
     await settle(t);
-    await t.tap(find.text('Drinks').last);
+    await tapVisible(t, find.text('Drinks'));
     await settle(t, 20);
     expect((app.config!.industry, app.config!.role), ('drinks', BusinessRole.both));
+  });
+
+  testWidgets('kinds: a clothes supplier adds sizes, a garage writes the vehicle, a dairy sees what to sell first', (t) async {
+    var app = await boot(t, null);
+    await t.tap(find.text('Supplier'));
+    await settle(t);
+    await t.enterText(find.byType(TextField), 'yoghurt');
+    await settle(t);
+    expect(find.text('Milk, curd and yoghurt'), findsOneWidget);
+    expect(find.text('Furniture'), findsNothing);
+    await snap('40-search-industry');
+    await t.enterText(find.byType(TextField), '');
+    await settle(t);
+    await tapVisible(t, find.text('Garments, uniforms, T-shirts'));
+    await settle(t);
+    await t.enterText(find.byType(TextField).first, 'Nimsara Garments');
+    await tapVisible(t, find.text('Start'));
+    await settle(t, 30);
+    expect(app.config!.billToBill, isTrue);
+    Navigator.push(t.element(find.byType(Scaffold).first), MaterialPageRoute<void>(builder: (_) => const ProductForm()));
+    await settle(t, 20);
+    await t.enterText(find.widgetWithText(TextField, 'Name *'), 'T-shirt');
+    await t.enterText(find.widgetWithText(TextField, 'Selling price *'), '1200');
+    await t.enterText(find.widgetWithText(TextField, 'Size'), 'S, M, L');
+    await t.enterText(find.widgetWithText(TextField, 'Colour'), 'Blue');
+    await settle(t);
+    await t.ensureVisible(find.widgetWithText(TextField, 'T-shirt (M, Blue)'));
+    await t.enterText(find.widgetWithText(TextField, 'T-shirt (M, Blue)'), '20');
+    await settle(t);
+    await snap('41-sizes');
+    await tapVisible(t, find.text('Save'));
+    await settle(t, 20);
+    final shirts = (await t.runAsync(() => app.repo.products()))!;
+    expect({for (final p in shirts) p.name}, {'T-shirt (S, Blue)', 'T-shirt (M, Blue)', 'T-shirt (L, Blue)'});
+    final m = shirts.firstWhere((p) => p.name == 'T-shirt (M, Blue)');
+    expect((await t.runAsync(() => app.repo.stockLevels()))![m.id], 20);
+    // Editing shows the name alone and keeps the size after it.
+    Navigator.push(t.element(find.byType(Scaffold).first), MaterialPageRoute<void>(builder: (_) => ProductForm(product: m)));
+    await settle(t, 20);
+    await t.enterText(find.widgetWithText(TextField, 'T-shirt'), 'Polo shirt');
+    await tapVisible(t, find.text('Save'));
+    await settle(t, 20);
+    expect((await t.runAsync(() => app.repo.products()))!.map((p) => p.name), contains('Polo shirt (M, Blue)'));
+    await t.pumpWidget(const SizedBox());
+
+    app = await boot(t, null);
+    await pickKind(t, 'Shop owner', 'Garage');
+    await t.enterText(find.byType(TextField).first, 'Kamal Motors');
+    await tapVisible(t, find.text('Start'));
+    await settle(t, 30);
+    await t.runAsync(() => app.repo.saveProduct(Product(id: newId(), name: 'Full service', priceCents: 850000, trackStock: false, createdAt: nowIso())));
+    app.changed();
+    await t.tap(find.widgetWithText(NavigationDestination, 'New bill'));
+    await settle(t, 20);
+    await t.tap(find.text('Full service'));
+    await settle(t);
+    await t.tap(find.textContaining('Vehicle number'));
+    await settle(t);
+    await t.enterText(find.widgetWithText(TextField, 'Vehicle number'), 'CAB-1234');
+    await snap('42-garage-bill');
+    await t.tap(find.widgetWithText(FilledButton, 'Save'));
+    await settle(t);
+    await t.tap(find.text('Paid cash'));
+    await settle(t, 24);
+    expect(find.textContaining('Vehicle number: CAB-1234'), findsOneWidget);
+    await snap('43-garage-receipt');
+    await t.pumpWidget(const SizedBox());
+
+    app = await boot(t, null);
+    await pickKind(t, 'Supplier', 'Milk, curd and yoghurt');
+    await t.enterText(find.byType(TextField).first, 'Highland Curd');
+    await tapVisible(t, find.text('Start'));
+    await settle(t, 30);
+    final d = DateTime.now().add(const Duration(days: 1));
+    await t.runAsync(() async {
+      await app.repo.saveProduct(Product(id: newId(), name: 'Curd', unit: 'pot', priceCents: 90000, details: {'Best before': '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}'}, createdAt: nowIso()), openingStock: 12);
+      final shop = await app.repo.saveCustomer(name: 'Kandy Super', phone: '0812 223 344', priceTier: 'wholesale');
+      await app.repo.saveInvoice(kind: InvoiceKind.invoice, customerId: shop.id, customerName: shop.name, issueDate: DateTime.now().subtract(const Duration(days: 7)), lines: [InvoiceLine(description: 'Curd', qty: 10, unit: 'pot', unitPriceCents: 90000)], details: {'How to pay': 'Bill to bill'}, staffId: app.staff!.id);
+    });
+    app.changed();
+    await settle(t, 24);
+    expect(find.text('Sell these first'), findsOneWidget);
+    await snap('44-dairy-home');
+
+    // Bill to bill: the last bill is collected while making the next one.
+    Navigator.push(t.element(find.byType(Scaffold).first), MaterialPageRoute<void>(builder: (_) => const InvoiceEditor(kind: InvoiceKind.invoice)));
+    await settle(t, 20);
+    await t.tap(find.text('Choose a saved customer'));
+    await settle(t);
+    await t.tap(find.text('Kandy Super').last);
+    await settle(t, 20);
+    expect(find.text('Last bill is not paid'), findsOneWidget);
+    await snap('45-bill-to-bill');
+    await t.tap(find.text('Collect it now'));
+    await settle(t);
+    await snap('46-collect');
+    await t.tap(find.widgetWithText(FilledButton, 'Paid'));
+    await settle(t, 20);
+    expect(find.text('Last bill is not paid'), findsNothing);
+    expect((await t.runAsync(() => app.repo.invoices(kind: InvoiceKind.invoice)))!.single.balanceCents, 0);
+    await t.scrollUntilVisible(find.text('Bill to bill'), 200, scrollable: find.byType(Scrollable).first);
+    await snap('47-bill-to-bill-switch');
+
+    // The printed bill asks for the last one too.
+    final next = (await t.runAsync(() async {
+      final shop = (await app.repo.customers()).single;
+      return app.repo.saveInvoice(kind: InvoiceKind.quotation, customerId: shop.id, customerName: shop.name, issueDate: DateTime.now(), lines: [InvoiceLine(description: 'Curd', qty: 4, unit: 'pot', unitPriceCents: 90000)], details: {'Lorry or van number': 'LX 1234'}, staffId: app.staff!.id);
+    }))!;
+    expect((await t.runAsync(() => loadInvoiceDoc(app, next)))!.oldBillsCents, 0, reason: 'only bills ask for the last bill');
+    await t.runAsync(() => app.repo.convertQuotation(next, app.staff!.id, 14));
+    final bill = (await t.runAsync(() async => app.repo.saveInvoice(kind: InvoiceKind.invoice, customerId: next.customerId, customerName: next.customerName, issueDate: DateTime.now(), lines: [InvoiceLine(description: 'Curd', qty: 6, unit: 'pot', unitPriceCents: 90000)], details: {'How to pay': 'Bill to bill', 'Lorry or van number': 'LX 1234'}, staffId: app.staff!.id)))!;
+    final billDoc = (await t.runAsync(() => loadInvoiceDoc(app, bill)))!;
+    expect(billDoc.oldBillsCents, 360000);
+    final billPdf = (await t.runAsync(() => invoicePdf(app.config!, billDoc)))!;
+    expect(billPdf.length, greaterThan(1000));
+    if (shots) File('test/screenshots/bill-to-bill.pdf').writeAsBytesSync(billPdf);
+  });
+
+  testWidgets('costs: rent and electricity are ready to fill in and come off the profit', (t) async {
+    final app = await boot(t, null);
+    await pickKind(t, 'Shop owner', 'Bakery');
+    await t.enterText(find.byType(TextField).first, 'Perera Bakery');
+    await tapVisible(t, find.text('Start'));
+    await settle(t, 30);
+    await tapVisible(t, find.text('Add your monthly costs'));
+    await settle(t, 20);
+    expect(find.text('Oven repairs', skipOffstage: false), findsOneWidget, reason: 'special to a bakery');
+    await t.enterText(find.byKey(const ValueKey('cost-Rent')), '30000');
+    await t.enterText(find.byKey(const ValueKey('cost-Electricity')), '12500');
+    await settle(t);
+    await snap('48-monthly-costs');
+    await t.tap(find.textContaining('Save Rs'));
+    await settle(t, 20);
+    final now = DateTime.now();
+    final a = (await t.runAsync(() => app.repo.accounts(DateTime(now.year, now.month), DateTime(now.year, now.month + 1))))!;
+    expect((a.expenseTotal, a.netProfit), (4250000, -4250000));
+    Navigator.push(t.element(find.byType(Scaffold).first), MaterialPageRoute<void>(builder: (_) => const ExpensesScreen()));
+    await settle(t, 20);
+    await snap('49-expenses');
+    await t.tap(find.text('Change monthly costs'));
+    await settle(t, 20);
+    expect(find.text('30000.00'), findsOneWidget);
   });
 
   testWidgets('language: chosen on the first page, changed from Home, remembered', (t) async {

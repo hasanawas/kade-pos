@@ -10,6 +10,7 @@ import 'package:pdf/widgets.dart' as pw;
 import '../data/models.dart';
 import '../state/app_state.dart' show amount, qtyText;
 import 'common.dart' show brandText;
+import 'detail_fields.dart' show detailLines;
 import 'receipt.dart';
 
 /// The looks a bill can have: id, name and what it is good for.
@@ -61,6 +62,7 @@ class BillSlip extends StatelessWidget {
         if (s.tableName.isNotEmpty) s.tableName,
         if (r.customerName != null) 'Customer: ${r.customerName}',
         if (r.originalBillNo != null) 'For bill ${r.originalBillNo}',
+        ...detailLines(s.details),
         if (r.staffName.isNotEmpty) 'Served by ${r.staffName}',
       ];
   String _name(SaleItem i) => r.cfg.features.localNames && i.nameLocal.isNotEmpty ? '${i.name}  ${i.nameLocal}' : i.name;

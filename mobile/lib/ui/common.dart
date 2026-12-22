@@ -2,6 +2,7 @@ import 'ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../data/industries.dart';
 import '../data/models.dart';
 import '../state/app_state.dart';
 
@@ -239,7 +240,16 @@ class Kpi extends StatelessWidget {
 }
 
 /// How many are left, short: "12" or "2.5 kg".
-String leftText(double q, String unit) => unit == 'each' || unit == 'pack' ? numText(q) : '${numText(q)} $unit';
+String leftText(double q, String unit) => unit == 'each' ? numText(q) : '${numText(q)} ${unitWord(q, unit)}';
 
 /// 10.0 as "10", 2.5 as "2.5".
 String numText(double v) => v == v.roundToDouble() ? v.toInt().toString() : '$v';
+
+/// " /kg" after a price; nothing for things sold one by one.
+String perUnit(String unit) => unit == 'each' ? '' : ' /$unit';
+
+/// "Best before 5 Jan" when a product has that date, or null.
+String? freshText(Product p) {
+  final d = p.daysFresh;
+  return d == null ? null : (d < 0 ? 'Out of date' : (d == 0 ? 'Best before today' : 'Best before ${uiDate('d MMM').format(p.bestBeforeDate!)}'));
+}

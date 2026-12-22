@@ -11,6 +11,7 @@ import '../state/app_state.dart';
 import 'brand.dart';
 import 'businesses_screen.dart';
 import 'common.dart';
+import 'industry_picker.dart';
 import 'currency_field.dart';
 import 'stock_screen.dart';
 import 'language.dart';
@@ -189,22 +190,14 @@ class FeatureSettings extends StatelessWidget {
         ),
         ListTile(
           title: const Text('Business type'),
-          subtitle: const Text('Changing it resets the switches below to suit that business.'),
-          trailing: DropdownButton<Industry>(
-            value: c.line,
-            items: [for (final i in {...industriesFor(c.role), c.line}) DropdownMenuItem(value: i, child: Text(i.label))],
-            onChanged: (i) => i == null || i == c.line
-                ? null
-                : set(() {
-                    // Someone working from home who picks a shop becomes a shop. Everyone else keeps what they do.
-                    final role = i.type == BusinessType.home ? BusinessRole.home : (c.role == BusinessRole.home ? BusinessRole.shop : c.role);
-                    c.type = i.type;
-                    c.industry = i.id;
-                    c.features = Features.preset(i.type)..applyRole(role);
-                    if (!i.makes) c.features.production = false;
-                    if (i.type == BusinessType.restaurant && c.tableCount == 0) c.tableCount = 10;
-                  }),
-          ),
+          subtitle: Text('${tr(c.line.label)}. ${tr('Changing it resets the switches below to suit that business.')}'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () async {
+            final i = await Navigator.push<Industry>(context, MaterialPageRoute(builder: (_) => IndustryPage(role: c.role, selected: c.line)));
+            if (i == null || i == c.line) return;
+            // Someone working from home who picks a shop becomes a shop. Everyone else keeps what they do.
+            await set(() => c.useIndustry(i, c.role == BusinessRole.home ? BusinessRole.shop : c.role));
+          },
         ),
         ListTile(
           title: const Text('What you call the things you sell'),
@@ -218,6 +211,7 @@ class FeatureSettings extends StatelessWidget {
         const Divider(),
         sw('Shop counter', 'Make bills at the counter: type prices, tap items or scan', f.retail, (v) => f.retail = v),
         sw('Prices for shops', 'A second price for shops, and routes', f.wholesale, (v) => f.wholesale = v),
+        if (f.supplierSide) sw('Bill to bill', 'Shops pay the last bill when you bring the next one', c.billToBill, (v) => c.billToBill = v),
         sw('Orders', 'Take orders with a date, deliver, then make the invoice', f.orders, (v) => f.orders = v),
         sw('Make products', 'What each thing is made of, and what it costs you', f.production, (v) => f.production = v),
         sw('Barcode scanning', 'Scan with the camera or a Bluetooth scanner', f.barcode, (v) => f.barcode = v),

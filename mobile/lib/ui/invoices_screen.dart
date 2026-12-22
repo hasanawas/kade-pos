@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../data/currencies.dart';
+import '../data/industries.dart';
 import '../data/models.dart';
 import '../data/repo.dart';
 import '../state/app_state.dart';
@@ -14,6 +15,8 @@ import 'item_picker.dart';
 import 'scan_actions.dart';
 import 'scan_screen.dart';
 import 'common.dart';
+import 'detail_fields.dart';
+import 'old_bills.dart';
 import 'dashboard.dart';
 import 'sell_screen.dart' show DiscountRow, discountDialog;
 import 'settings_screen.dart' show BusinessSettings;
@@ -264,7 +267,8 @@ Future<InvoiceDoc> loadInvoiceDoc(AppState app, Invoice i) async {
     kind: i.kind, number: i.number, date: i.issueDate, dueDate: i.dueDate, customerName: i.customerName,
     customerPhone: i.customerPhone, customerEmail: i.customerEmail, customerAddress: i.customerAddress, lines: lines,
     subtotalCents: i.subtotalCents, discountCents: i.discountCents, taxCents: i.taxCents, taxPct: i.taxPct,
-    totalCents: i.totalCents, paidCents: i.paidCents, notes: i.notes,
+    totalCents: i.totalCents, paidCents: i.paidCents, notes: i.notes, details: i.details,
+    oldBillsCents: i.kind == InvoiceKind.invoice && i.details[howToPay] != null && i.customerId != null ? (await app.repo.unpaidBills(i.customerId!, before: i)).fold(0, (s, b) => s + b.balanceCents) : 0,
     status: i.cancelled ? 'Cancelled' : (i.status == 'Part paid' || i.status == 'Late' ? i.status : ''),
     photos: {
       for (final e in (await app.repo.productPhotos()).entries)
@@ -472,9 +476,11 @@ class InvoiceDetail extends StatelessWidget {
                   const SizedBox(height: 12),
                   Text('${inv.kind.label} date: ${_df.format(inv.issueDate)}'),
                   if (inv.dueDate != null && inv.kind.dueLabel != null) Text('${inv.kind == InvoiceKind.salesOrder && app.portal == Portal.home ? 'Needed on' : inv.kind.dueLabel}: ${_df.format(inv.dueDate!)}'),
+                  for (final e in inv.details.entries) Text('${tr(e.key)}: ${tr(detailText(e.key, e.value))}'),
                 ]),
               ),
             ),
+            if (!inv.cancelled && inv.convertedTo == null && (inv.kind == InvoiceKind.salesOrder || inv.kind == InvoiceKind.invoice)) OldBillsCard(app: app, customerId: inv.customerId, before: inv),
             Card(
               child: Column(children: [
                 for (final l in lines)
@@ -673,6 +679,13 @@ class _InvoiceEditorState extends State<InvoiceEditor> {
   late final address = TextEditingController(text: src?.customerAddress);
   late final notes = TextEditingController(text: src?.notes ?? context.read<AppState>().config!.docNotes[widget.kind.name]);
   final paidWith = PaymentChoice();
+
+  /// What this kind of business writes on a bill. A copy starts with the same.
+  late final details = {...?src?.details}..remove(howToPay);
+  List<Detail> get fields => {InvoiceKind.purchaseOrder, InvoiceKind.creditNote}.contains(widget.kind) ? const [] : context.read<AppState>().config!.line.bill;
+
+  /// Paid when the next bill is brought, so there is no date.
+  late bool billToBill = widget.existing != null ? widget.existing!.details[howToPay] != null : widget.kind == InvoiceKind.invoice && context.read<AppState>().config!.billToBill;
   late int _discountFixed = src?.discountCents ?? 0;
   double discountPct = 0;
   int get subtotal => lines.fold(0, (s, l) => s + l.totalCents);
@@ -723,6 +736,7 @@ class _InvoiceEditorState extends State<InvoiceEditor> {
       _ => null,
     };
     due = widget.existing != null ? widget.existing!.dueDate : (days == null ? null : DateTime(issue.year, issue.month, issue.day + days));
+    if (billToBill) due = null;
     if (pre != null) _useCustomer(pre);
     final pct = src?.taxPct ?? cfg.taxPct;
     tax.text = pct == 0 ? '' : (pct % 1 == 0 ? pct.toInt().toString() : pct.toString());
@@ -772,8 +786,10 @@ class _InvoiceEditorState extends State<InvoiceEditor> {
       if (c.address.isNotEmpty) c.address,
       if (c.taxNo.isNotEmpty) 'VAT/BR: ${c.taxNo}',
     ].join('\n');
-    if (c.payDays > 0 && widget.existing == null && widget.kind == InvoiceKind.invoice) {
-      due = DateTime(issue.year, issue.month, issue.day + c.payDays);
+    if (widget.existing == null && widget.kind == InvoiceKind.invoice) {
+      final cfg = context.read<AppState>().config!;
+      billToBill = c.payDays == Customer.billToBill || (c.payDays == 0 && cfg.billToBill);
+      due = billToBill ? null : DateTime(issue.year, issue.month, issue.day + (c.payDays > 0 ? c.payDays : cfg.dueDays));
     }
     final was = tier;
     tier = context.read<AppState>().features.wholesale ? c.priceTier : 'retail';
@@ -914,6 +930,7 @@ class _InvoiceEditorState extends State<InvoiceEditor> {
         id: widget.existing?.id, kind: widget.kind, customerId: customerId, customerName: name.text, customerPhone: phone.text,
         customerEmail: email.text, customerAddress: address.text, issueDate: issue, dueDate: due, lines: lines,
         discountCents: discountCents, taxPct: taxPct, notes: notes.text.trim(), staffId: app.staff!.id,
+        details: {...details, if (billToBill) howToPay: 'Bill to bill'},
         paidWith: paidWith.method, paidRef: paidWith.reference, shiftId: app.shift?.id,
       );
       if (takesAdvance && first > 0) {
@@ -1001,9 +1018,11 @@ class _InvoiceEditorState extends State<InvoiceEditor> {
           ),
           const SizedBox(height: 10),
         ],
-        TextField(controller: name, textCapitalization: TextCapitalization.words, decoration: InputDecoration(labelText: tr(widget.kind == InvoiceKind.purchaseOrder ? 'Supplier name *' : 'Customer or shop name *'), prefixIcon: const Icon(Icons.person)), onChanged: (_) => customerId = null),
+        TextField(controller: name, textCapitalization: TextCapitalization.words, decoration: InputDecoration(labelText: tr(widget.kind == InvoiceKind.purchaseOrder ? 'Supplier name *' : 'Customer or shop name *'), prefixIcon: const Icon(Icons.person)), onChanged: (_) => setState(() => customerId = null)),
         const SizedBox(height: 10),
         TextField(controller: phone, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: tr('Phone (to send it to them)'), prefixIcon: Icon(Icons.phone))),
+        if (widget.kind == InvoiceKind.invoice || widget.kind == InvoiceKind.salesOrder) Padding(padding: const EdgeInsets.only(top: 6), child: OldBillsCard(app: app, customerId: customerId, before: widget.existing)),
+        if (fields.isNotEmpty) ...[const SizedBox(height: 12), DetailFields(fields: fields, values: details)],
         const SizedBox(height: 22),
         _head(widget.kind == InvoiceKind.salesOrder ? 'What do they want?' : 'What is on it?'),
         for (final l in lines)
@@ -1044,7 +1063,18 @@ class _InvoiceEditorState extends State<InvoiceEditor> {
           child: TextButton.icon(onPressed: addCustom, icon: const Icon(Icons.edit_note), label: const Text('Type something else')),
         ),
         const SizedBox(height: 8),
-        if (widget.kind.dueLabel != null) ...[
+        if (widget.kind == InvoiceKind.invoice && (billToBill || app.features.supplierSide))
+          SwitchListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+            title: const Text('Bill to bill', style: TextStyle(fontWeight: FontWeight.w600)),
+            subtitle: const Text('They pay this bill when you bring the next one'),
+            value: billToBill,
+            onChanged: (v) => setState(() {
+              billToBill = v;
+              due = v ? null : DateTime(issue.year, issue.month, issue.day + app.config!.dueDays);
+            }),
+          ),
+        if (widget.kind.dueLabel != null && !billToBill) ...[
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50), backgroundColor: Colors.white),
             onPressed: () => pickDate(true),

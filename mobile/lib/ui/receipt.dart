@@ -10,6 +10,7 @@ import 'package:share_plus/share_plus.dart';
 import '../data/models.dart';
 import '../state/app_state.dart';
 import 'common.dart';
+import 'detail_fields.dart' show detailLines;
 import 'design_screen.dart';
 import 'send.dart';
 
@@ -56,6 +57,7 @@ String receiptText(ReceiptData r, {bool copy = false, int width = 32}) {
   if (r.staffName.isNotEmpty) b.writeln('Cashier: ${r.staffName}');
   if (r.customerName != null) b.writeln('Customer: ${r.customerName}');
   if (r.originalBillNo != null) b.writeln('For bill ${r.originalBillNo}');
+  detailLines(r.sale.details).forEach(b.writeln);
   b.writeln(line);
   for (final it in r.items) {
     b.writeln(it.name);

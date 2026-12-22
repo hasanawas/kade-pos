@@ -117,9 +117,10 @@ class _CustomerFormState extends State<CustomerForm> {
   late final taxNo = TextEditingController(text: c?.taxNo);
   late final route = TextEditingController(text: c?.route);
   late final limit = TextEditingController(text: c == null || c!.creditLimitCents == 0 ? '' : fromCents(c!.creditLimitCents));
-  late final payDays = TextEditingController(text: c == null || c!.payDays == 0 ? '' : '${c!.payDays}');
+  late final payDays = TextEditingController(text: c == null || c!.payDays <= 0 ? '' : '${c!.payDays}');
   late final note = TextEditingController(text: c?.note);
   late bool shop;
+  late bool billToBill = c?.payDays == Customer.billToBill || ((c?.payDays ?? 0) == 0 && context.read<AppState>().config!.billToBill);
 
   @override
   void initState() {
@@ -134,7 +135,7 @@ class _CustomerFormState extends State<CustomerForm> {
     await app.repo.saveCustomer(
       id: c?.id, name: name.text.trim(), phone: phone.text.trim(), email: email.text.trim(), address: address.text.trim(),
       creditLimitCents: toCents(limit.text), priceTier: shop ? 'wholesale' : 'retail', route: route.text.trim(),
-      contactPerson: contact.text.trim(), taxNo: taxNo.text.trim(), payDays: int.tryParse(payDays.text.trim()) ?? 0, note: note.text.trim(),
+      contactPerson: contact.text.trim(), taxNo: taxNo.text.trim(), payDays: billToBill ? Customer.billToBill : (int.tryParse(payDays.text.trim()) ?? (app.config!.billToBill ? app.config!.dueDays : 0)), note: note.text.trim(),
     );
     app.changed();
     if (mounted) Navigator.pop(context);
@@ -183,10 +184,18 @@ class _CustomerFormState extends State<CustomerForm> {
         ] else
           field(taxNo, 'VAT / BR number (if a business)', Icons.badge),
         section('Credit'),
+        if (supplier)
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: billToBill,
+            onChanged: (v) => setState(() => billToBill = v),
+            title: const Text('Bill to bill'),
+            subtitle: const Text('Pays the last bill when you bring the next one'),
+          ),
         Row(children: [
           Expanded(child: field(limit, 'Credit limit', Icons.account_balance_wallet, type: const TextInputType.numberWithOptions(decimal: true), hint: 'Empty = no limit')),
-          const SizedBox(width: 12),
-          Expanded(child: field(payDays, 'Days to pay', Icons.event, type: TextInputType.number, hint: 'Default ${app.config!.dueDays}')),
+          if (!billToBill) const SizedBox(width: 12),
+          if (!billToBill) Expanded(child: field(payDays, 'Days to pay', Icons.event, type: TextInputType.number, hint: 'Default ${app.config!.dueDays}')),
         ]),
         section('Notes'),
         field(note, 'Notes', Icons.notes, lines: 3, hint: 'Delivery times, preferred items, anything to remember'),
@@ -299,9 +308,10 @@ class _Details extends StatelessWidget {
       if (c.address.isNotEmpty) (Icons.place, c.address),
       if (c.taxNo.isNotEmpty) (Icons.badge, 'VAT/BR ${c.taxNo}'),
       if (c.route.isNotEmpty) (Icons.route, '${c.route} route'),
-      if (c.creditLimitCents > 0 || c.payDays > 0)
+      if (c.creditLimitCents > 0 || c.payDays != 0)
         (Icons.account_balance_wallet, [
           if (c.creditLimitCents > 0) 'Credit limit ${context.read<AppState>().money(c.creditLimitCents)}',
+          if (c.payDays == Customer.billToBill) 'pays bill to bill',
           if (c.payDays > 0) 'pays in ${c.payDays} days',
         ].join(' · ')),
       if (c.note.isNotEmpty) (Icons.notes, c.note),

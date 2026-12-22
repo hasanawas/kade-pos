@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../data/industries.dart';
 import '../data/models.dart';
 import '../state/app_state.dart';
 
@@ -22,13 +23,19 @@ class InvoiceDoc {
   final String notes, status, taxLabel;
   final List<({String label, int cents, DateTime at})> payments;
 
+  /// What this kind of business writes on a bill, such as the vehicle number.
+  final Map<String, String> details;
+
+  /// Bill to bill: what is still to pay for older bills when this one is given.
+  final int oldBillsCents;
+
   /// Product photos by product id, shown next to the items.
   final Map<String, Uint8List> photos;
   InvoiceDoc({
     required this.kind, required this.number, this.titleOverride, required this.date, this.dueDate, required this.customerName,
     this.customerPhone = '', this.customerEmail = '', this.customerAddress = '', required this.lines,
     required this.subtotalCents, this.discountCents = 0, this.taxCents = 0, this.taxPct = 0, required this.totalCents,
-    this.paidCents = 0, this.notes = '', this.status = '', this.payments = const [], this.taxLabel = '', this.photos = const {},
+    this.paidCents = 0, this.notes = '', this.status = '', this.payments = const [], this.taxLabel = '', this.photos = const {}, this.details = const {}, this.oldBillsCents = 0,
   });
   String get title => titleOverride ?? kind.label;
   int get balanceCents => totalCents - paidCents;
@@ -69,6 +76,10 @@ Object _describe(InvoiceDoc d, int i, bool photos, double size, double fs) {
     pw.Expanded(child: pw.Text(_clean(l.description), style: pw.TextStyle(fontSize: fs))),
   ]);
 }
+
+/// The owner's terms. A bill to bill invoice has no days to pay, so the ready-made sentence about them changes.
+String _termsFor(ShopConfig cfg, InvoiceDoc d) =>
+    d.details[howToPay] == 'Bill to bill' ? cfg.invoiceTerms.replaceAll(RegExp(r'Payment due within \d+ days\.?'), 'Please pay this bill when the next one is delivered.') : cfg.invoiceTerms;
 
 Future<Uint8List> invoicePdf(ShopConfig cfg, InvoiceDoc d, {Uint8List? logo}) async {
   final st = cfg.style;
@@ -263,6 +274,7 @@ Future<Uint8List> invoicePdf(ShopConfig cfg, InvoiceDoc d, {Uint8List? logo}) as
           child: pw.Column(children: [
             kv('Date', df.format(d.date)),
             if (d.dueDate != null && dueLabel != null) kv(dueLabel, df.format(d.dueDate!)),
+            for (final e in d.details.entries) kv(e.key, _clean(detailText(e.key, e.value))),
             if (prices) kv(showBalance && d.balanceCents != d.totalCents ? 'Balance due' : 'Amount', '${cfg.currency} ${m(showBalance ? d.balanceCents : d.totalCents)}', bold: true, color: PdfColors.black),
           ]),
         ),
@@ -315,6 +327,7 @@ Future<Uint8List> invoicePdf(ShopConfig cfg, InvoiceDoc d, {Uint8List? logo}) as
                   color: side ? brand : simple || elegant ? null : (d.balanceCents > 0 ? PdfColors.amber50 : PdfColor.fromInt(0xFFE6F7F5)),
                   child: kv('Balance due', '${cfg.currency} ${m(d.balanceCents)}', bold: true, color: side ? onBrand : PdfColors.black, size: fs + 3),
                 ),
+              if (d.oldBillsCents > 0) pw.Padding(padding: const pw.EdgeInsets.only(top: 4), child: kv('Last bill, to pay now', '${cfg.currency} ${m(d.oldBillsCents)}', bold: true, color: PdfColors.black)),
             ]),
           ),
         ]),
@@ -334,7 +347,7 @@ Future<Uint8List> invoicePdf(ShopConfig cfg, InvoiceDoc d, {Uint8List? logo}) as
             ],
             if (st.showTerms && cfg.invoiceTerms.isNotEmpty && d.kind != InvoiceKind.receipt && d.kind != InvoiceKind.delivery) ...[
               label('Terms'),
-              pw.Text(_clean(cfg.invoiceTerms), style: pw.TextStyle(fontSize: fs)),
+              pw.Text(_clean(_termsFor(cfg, d)), style: pw.TextStyle(fontSize: fs)),
             ],
           ]),
         ),

@@ -3,10 +3,12 @@ import 'dart:typed_data';
 import 'ui.dart';
 import 'package:provider/provider.dart';
 
+import '../data/industries.dart';
 import '../data/models.dart';
 import '../data/repo.dart';
 import '../state/app_state.dart';
 import 'common.dart';
+import 'detail_fields.dart';
 import 'photos.dart';
 import 'production_screen.dart';
 import 'scan_screen.dart';
@@ -146,9 +148,10 @@ class _ProductsScreenState extends State<ProductsScreen> {
                             if (app.features.stock && p.trackStock) st <= 0 ? 'none left' : '${qtyText(st, p.unit)} left${low ? ', running low' : ''}',
                             if (p.isMaterial) 'material',
                             if (!p.active && !p.isMaterial) 'hidden',
-                          ].join(' · '), style: TextStyle(color: low ? Colors.red.shade700 : null)),
+                            if (freshText(p) != null) freshText(p)!,
+                          ].join(' · '), style: TextStyle(color: low || (p.daysFresh ?? 99) < 0 ? Colors.red.shade700 : null)),
                           trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
-                            Text(p.isMaterial ? 'cost ${app.money(p.costCents)}' : '${app.money(p.priceCents)}${p.soldByWeight ? ' /kg' : ''}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                            Text(p.isMaterial ? 'cost ${app.money(p.costCents)}' : '${app.money(p.priceCents)}${perUnit(p.unit)}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
                             if (app.features.wholesale && p.wholesaleCents > 0) Text('for shops ${amount(p.wholesaleCents)}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
                           ]),
                           onTap: () => edit(p),
@@ -178,7 +181,7 @@ class ProductForm extends StatefulWidget {
 }
 
 class _ProductFormState extends State<ProductForm> {
-  late final name = TextEditingController(text: widget.product?.name ?? widget.name);
+  late final name = TextEditingController(text: widget.product == null ? widget.name : nameWithoutDetails(widget.product!.name, widget.product!.details));
   late final local = TextEditingController(text: widget.product?.nameLocal);
   late final barcode = TextEditingController(text: widget.product?.barcode ?? widget.barcode);
   late final price = TextEditingController(text: widget.product == null ? '' : fromCents(widget.product!.priceCents));
@@ -186,17 +189,36 @@ class _ProductFormState extends State<ProductForm> {
   late final reorder = TextEditingController(text: numText(widget.product?.reorderLevel ?? context.read<AppState>().config?.lowStockDefault ?? 0));
   final opening = TextEditingController();
   late String? cat = widget.product?.categoryId;
-  late bool weight = widget.product?.soldByWeight ?? false;
   // Food and things made to order are not counted, unless a number is typed or the switch is on.
   late final madeToOrder = {BusinessType.home, BusinessType.restaurant, BusinessType.services}.contains(context.read<AppState>().config?.type);
   late bool track = widget.product?.trackStock ?? !madeToOrder;
   late bool active = widget.product?.active ?? true;
   late bool material = widget.product?.isMaterial ?? false;
-  late String unit = widget.product?.unit ?? 'each';
+  late final line = context.read<AppState>().config!.line;
+  late String unit = widget.product?.unit ?? line.units.first;
+  bool allUnits = false;
+  late final details = Map.of(widget.product?.details ?? const <String, String>{});
+
+  /// The boxes of this kind of business, and any filled in before it was changed.
+  late final fields = [...line.details, for (final k in details.keys) if (!line.details.any((d) => d.label == k)) Detail(k)];
+
+  /// How many of each, when several sizes are added at once.
+  final counts = <String, TextEditingController>{};
   late final wholesale = TextEditingController(text: (widget.product?.wholesaleCents ?? 0) > 0 ? fromCents(widget.product!.wholesaleCents) : '');
   Uint8List? photo;
   bool photoChanged = false;
   List<Category> cats = [];
+
+  /// Every item this form adds: one, or one for each size and colour typed with commas.
+  List<Map<String, String>> get kinds {
+    var out = [Map.of(details)];
+    if (widget.product != null || material) return out;
+    for (final d in line.details.where((d) => d.many)) {
+      final all = {for (final v in (details[d.label] ?? '').split(',')) if (v.trim().isNotEmpty) v.trim()};
+      if (all.length > 1) out = [for (final o in out) for (final v in all) {...o, d.label: v}];
+    }
+    return out;
+  }
 
   @override
   void initState() {
@@ -211,6 +233,9 @@ class _ProductFormState extends State<ProductForm> {
     final app = context.watch<AppState>();
     final f = app.features;
     const gap = SizedBox(height: 12);
+    final each = unit == 'each';
+    final many = kinds;
+    final units = {...line.units, unit, if (allUnits) ...everyUnit};
     Widget money(TextEditingController c, String label) => TextField(
           controller: c,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -284,38 +309,45 @@ class _ProductFormState extends State<ProductForm> {
             ),
           ),
         ],
-        // A haircut has no weight, so salons are not asked.
-        if (!material && (weight || app.config!.type != BusinessType.services)) ...[
+        if (!material && units.length > 1) ...[
           gap,
-          Row(children: [
-            const Text('Sold by', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Padding(padding: EdgeInsets.only(top: 12), child: Text('Sold by', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15))),
             const SizedBox(width: 14),
             Expanded(
-              child: SegmentedButton<bool>(
-                showSelectedIcon: false,
-                segments: const [ButtonSegment(value: false, label: Text('Piece')), ButtonSegment(value: true, label: Text('kg'))],
-                selected: {weight},
-                onSelectionChanged: (v) => setState(() => weight = v.first),
-              ),
+              child: Wrap(spacing: 8, children: [
+                for (final u in units) ChoiceChip(showCheckmark: false, label: Text(unitName(u), style: const TextStyle(fontSize: 15)), padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9), selected: unit == u, onSelected: (_) => setState(() => unit = u)),
+                if (!allUnits) ActionChip(label: const Text('Other', style: TextStyle(fontSize: 15)), padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 9), onPressed: () => setState(() => allUnits = true)),
+              ]),
             ),
           ]),
         ],
         gap,
-        if (!material) money(price, weight ? 'Price for 1 kg *' : 'Selling price *'),
-        if (f.wholesale && !material) ...[gap, money(wholesale, weight ? 'Price for shops, 1 kg' : 'Price for shops')],
+        if (!material) money(price, each ? 'Selling price *' : 'Price for 1 $unit *'),
+        if (f.wholesale && !material) ...[gap, money(wholesale, each ? 'Price for shops' : 'Price for shops, 1 $unit')],
         if (material) ...[
           DropdownButtonFormField<String>(
             initialValue: unit,
             decoration: InputDecoration(labelText: tr('Measured in')),
-            items: [for (final u in {'each', 'kg', 'g', 'L', 'ml', 'm', 'pack', 'roll', unit}) DropdownMenuItem(value: u, child: Text(u))],
+            items: [for (final u in {'each', 'kg', 'g', 'L', 'ml', 'm', 'sq ft', 'pack', 'roll', 'bag', unit}) DropdownMenuItem(value: u, child: Text(unitName(u)))],
             onChanged: (v) => setState(() => unit = v ?? 'each'),
           ),
         ],
         gap,
-        money(cost, material ? 'What you pay for one' : (weight ? 'What 1 kg costs you (to see your profit)' : 'What it costs you (to see your profit)')),
+        money(cost, material ? 'What you pay for one' : (each ? 'What it costs you (to see your profit)' : 'What 1 $unit costs you (to see your profit)')),
+        if (!material && fields.isNotEmpty) ...[gap, DetailFields(fields: fields, values: details, many: widget.product == null, onChanged: () => setState(() {}))],
         if (f.stock && (track || madeToOrder) && widget.product == null) ...[
           gap,
-          TextField(controller: opening, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: tr(weight && !material ? 'How many kg do you have now?' : 'How many do you have now?'), helperText: madeToOrder ? tr('Leave empty if you make it when it is ordered') : null)),
+          if (many.length == 1)
+            TextField(controller: opening, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: tr(each || material ? 'How many do you have now?' : 'How many ${unitWord(2, unit)} do you have now?'), helperText: madeToOrder ? tr('Leave empty if you make it when it is ordered') : null))
+          else ...[
+            const Text('How many do you have of each?', style: TextStyle(fontWeight: FontWeight.w600)),
+            for (final k in many)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: TextField(controller: counts.putIfAbsent(nameWithDetails('', k), TextEditingController.new), keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: nameWithDetails(name.text.trim(), k).trim())),
+              ),
+          ],
         ],
         if (f.production && !material && widget.product != null) ...[
           gap,
@@ -345,7 +377,7 @@ class _ProductFormState extends State<ProductForm> {
               if (f.localNames) ...[gap, TextField(controller: local, decoration: InputDecoration(labelText: tr('Name in Sinhala or Tamil')))],
               if (f.stock) ...[
                 SwitchListTile(contentPadding: EdgeInsets.zero, value: track, onChanged: (v) => setState(() => track = v), title: const Text('Count how many are left')),
-                if (track) TextField(controller: reorder, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: tr(weight && !material ? 'Warn me when this many kg are left' : 'Warn me when this many are left'))),
+                if (track) TextField(controller: reorder, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: tr(each || material ? 'Warn me when this many are left' : 'Warn me when this many ${unitWord(2, unit)} are left'))),
               ],
               if (!material && f.retail) SwitchListTile(contentPadding: EdgeInsets.zero, value: active, onChanged: (v) => setState(() => active = v), title: const Text('Show on the sale screen')),
             ],
@@ -360,28 +392,36 @@ class _ProductFormState extends State<ProductForm> {
   Future<void> save(AppState app) async {
     if (name.text.trim().isEmpty) return toast(context, 'Enter a name', error: true);
     if (!material && toCents(price.text) <= 0) return toast(context, 'Enter a selling price', error: true);
-    final p = Product(
-      id: widget.product?.id ?? newId(),
-      name: name.text.trim(),
-      nameLocal: local.text.trim(),
-      barcode: barcode.text.trim(),
-      categoryId: cat,
-      unit: material ? unit : (weight ? 'kg' : ((widget.product?.isMaterial ?? false) || (widget.product?.soldByWeight ?? false) ? 'each' : (widget.product?.unit ?? 'each'))),
-      soldByWeight: weight && !material,
-      costCents: toCents(cost.text),
-      priceCents: toCents(price.text),
-      trackStock: track || (double.tryParse(opening.text) ?? 0) > 0,
-      reorderLevel: double.tryParse(reorder.text) ?? 0,
-      active: material ? false : active,
-      createdAt: widget.product?.createdAt ?? nowIso(),
-      isMaterial: material,
-      wholesaleCents: material ? 0 : toCents(wholesale.text),
-    );
+    final all = kinds;
     try {
-      await app.repo.saveProduct(p, openingStock: double.tryParse(opening.text) ?? 0);
-      if (photoChanged) await app.repo.saveProductPhoto(p.id, photo);
+      Product? first;
+      for (final k in all) {
+        final count = double.tryParse((all.length == 1 ? opening : counts[nameWithDetails('', k)])?.text ?? '') ?? 0;
+        final p = Product(
+          id: widget.product?.id ?? newId(),
+          name: material ? name.text.trim() : nameWithDetails(name.text.trim(), k),
+          nameLocal: local.text.trim(),
+          // One barcode cannot stand for several sizes.
+          barcode: all.length == 1 ? barcode.text.trim() : '',
+          categoryId: cat,
+          unit: unit,
+          soldByWeight: !material && measuredUnits.contains(unit),
+          costCents: toCents(cost.text),
+          priceCents: toCents(price.text),
+          trackStock: track || count > 0,
+          reorderLevel: double.tryParse(reorder.text) ?? 0,
+          active: material ? false : active,
+          createdAt: widget.product?.createdAt ?? nowIso(),
+          isMaterial: material,
+          wholesaleCents: material ? 0 : toCents(wholesale.text),
+          details: material ? const {} : k,
+        );
+        await app.repo.saveProduct(p, openingStock: count);
+        if (photoChanged) await app.repo.saveProductPhoto(p.id, photo);
+        first ??= p;
+      }
       app.changed();
-      if (mounted) Navigator.pop(context, p);
+      if (mounted) Navigator.pop(context, first);
     } catch (e) {
       if (mounted) toast(context, e.toString(), error: true);
     }

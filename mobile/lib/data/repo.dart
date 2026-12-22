@@ -7,6 +7,7 @@ import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 
 import 'db.dart';
+import 'industries.dart';
 import 'models.dart';
 
 const _uuid = Uuid();
@@ -169,6 +170,12 @@ class Repo {
     return out;
   }
 
+  /// Items still in stock whose best before date is at most [days] away, the soonest first.
+  Future<List<Product>> goingOutOfDate(int days) async {
+    final left = await stockLevels();
+    return (await products()).where((p) => (p.daysFresh ?? days + 1) <= days && (!p.trackStock || (left[p.id] ?? 0) > 0)).toList()..sort((a, b) => a.daysFresh!.compareTo(b.daysFresh!));
+  }
+
   /// Sets "Low stock at" for many items at once.
   Future<void> setReorderLevels(Iterable<String> productIds, double level) async {
     await db.transaction((t) async {
@@ -271,7 +278,7 @@ class Repo {
         'id': saleId, 'bill_no': await _nextBillNo(t), 'created_at': when, 'staff_id': staffId, 'shift_id': shiftId,
         'customer_id': cart.customerId, 'table_name': cart.tableName, 'order_type': cart.tableName.isEmpty ? '' : 'table',
         'subtotal_cents': cart.subtotalCents, 'discount_cents': cart.discountCents, 'service_cents': cart.serviceCents(servicePct),
-        'total_cents': total, 'status': 'completed', 'original_sale_id': null, 'void_reason': null, 'approved_by': null, 'note': '',
+        'total_cents': total, 'status': 'completed', 'original_sale_id': null, 'void_reason': null, 'approved_by': null, 'note': encodeDetails(cart.details),
       };
       await t.insert('sales', saleRow);
       var lineNo = 1;
@@ -510,6 +517,36 @@ class Repo {
       .map(Expense.new)
       .toList();
 
+  // Costs that come every month, one amount for each. They count in the month they are for, whatever day they are typed.
+
+  static String _monthKey(DateTime m) => 'monthly:${m.year}-${m.month.toString().padLeft(2, '0')}:';
+
+  /// What was typed for each monthly cost in the month of [m].
+  Future<Map<String, int>> monthlyCosts(DateTime m) async {
+    final k = _monthKey(m);
+    final rows = await db.query('expenses', where: 'substr(id, 1, ?) = ?', whereArgs: [k.length, k]);
+    return {for (final r in rows) (r['id'] as String).substring(k.length): r['amount_cents'] as int};
+  }
+
+  /// Saves the amounts for the month of [m]. An amount of 0 takes that cost away.
+  Future<void> saveMonthlyCosts(DateTime m, Map<String, int> amounts, String staffId) => db.transaction((t) async {
+        final at = DateTime(m.year, m.month, 1, 12).toUtc().toIso8601String();
+        for (final e in amounts.entries) {
+          final id = '${_monthKey(m)}${e.key}';
+          final old = (await t.query('expenses', where: 'id = ?', whereArgs: [id])).firstOrNull;
+          if ((old?['amount_cents'] ?? 0) == e.value) continue;
+          if (e.value <= 0) {
+            await t.delete('expenses', where: 'id = ?', whereArgs: [id]);
+          } else {
+            await t.insert('expenses', {
+              'id': id, 'created_at': at, 'category': e.key, 'description': '', 'amount_cents': e.value,
+              'method': 'cash', 'shift_id': null, 'supplier_id': null, 'staff_id': staffId,
+            }, conflictAlgorithm: ConflictAlgorithm.replace);
+          }
+          await _audit(t, staffId, null, 'expense', '${e.key} ${fromCents(e.value)} for ${m.month}/${m.year}');
+        }
+      });
+
   Future<void> deleteExpense(String id, String staffId) => db.transaction((t) async {
         await t.delete('expenses', where: 'id = ?', whereArgs: [id]);
         await _audit(t, staffId, null, 'expense_deleted', id);
@@ -565,7 +602,7 @@ class Repo {
   Future<Invoice> saveInvoice({
     String? id, required InvoiceKind kind, String? customerId, required String customerName, String customerPhone = '',
     String customerEmail = '', String customerAddress = '', required DateTime issueDate, DateTime? dueDate,
-    required List<InvoiceLine> lines, int discountCents = 0, double taxPct = 0, String notes = '', required String staffId, String? fromQuote, String paidWith = 'cash', String paidRef = '', String? shiftId,
+    required List<InvoiceLine> lines, int discountCents = 0, double taxPct = 0, String notes = '', Map<String, String> details = const {}, required String staffId, String? fromQuote, String paidWith = 'cash', String paidRef = '', String? shiftId,
   }) async {
     if (customerName.trim().isEmpty) throw PosException('Enter the customer name');
     if (lines.isEmpty) throw PosException('Add at least one item');
@@ -593,7 +630,7 @@ class Repo {
         'customer_name': customerName.trim(), 'customer_phone': customerPhone.trim(), 'customer_email': customerEmail.trim(),
         'customer_address': customerAddress.trim(), 'issue_date': _date(issueDate), 'due_date': dueDate == null ? null : _date(dueDate),
         'subtotal_cents': t0.subtotal, 'discount_cents': discountCents, 'tax_pct': taxPct, 'tax_cents': t0.tax, 'total_cents': t0.total,
-        'notes': notes, 'converted_to': old?['converted_to'], 'from_quote': old?['from_quote'] ?? fromQuote, 'staff_id': staffId,
+        'notes': notes, 'details': encodeDetails(details), 'converted_to': old?['converted_to'], 'from_quote': old?['from_quote'] ?? fromQuote, 'staff_id': staffId,
         'created_at': old?['created_at'] ?? now, 'updated_at': now,
       };
       if (old != null) await _reverseMoves(t, invId, 'invoice_edit', number);
@@ -680,6 +717,31 @@ class Repo {
     });
   }
 
+  /// How many days this customer gets to pay, or [Customer.billToBill].
+  Future<int> payDaysFor(String? customerId, int usual) async {
+    final own = customerId == null ? 0 : (await customers()).where((c) => c.id == customerId).firstOrNull?.payDays ?? 0;
+    if (own != 0) return own;
+    return ((await config())?.billToBill ?? false) ? Customer.billToBill : usual;
+  }
+
+  /// A customer's invoices that are not fully paid, oldest first. [before] leaves out that invoice and later ones.
+  Future<List<Invoice>> unpaidBills(String customerId, {Invoice? before}) async => (await invoices(kind: InvoiceKind.invoice))
+      .where((i) => i.customerId == customerId && !i.cancelled && i.balanceCents > 0 && i.id != before?.id && (before == null || before.kind != InvoiceKind.invoice || (i.m['created_at'] as String).compareTo(before.m['created_at'] as String) < 0))
+      .toList()
+    ..sort((a, b) => (a.m['created_at'] as String).compareTo(b.m['created_at'] as String));
+
+  /// Takes one payment for several old bills, the oldest first.
+  Future<void> payOldBills(List<Invoice> bills, int cents, {required String method, String note = '', String? shiftId, required String staffId}) async {
+    if (cents <= 0) throw PosException('Enter an amount');
+    if (cents > bills.fold(0, (s, b) => s + b.balanceCents)) throw PosException('That is more than they have to pay');
+    for (final b in bills) {
+      if (cents <= 0) return;
+      final part = min(cents, b.balanceCents);
+      await addInvoicePayment(b.id, method: method, amountCents: part, note: note, shiftId: shiftId, staffId: staffId);
+      cents -= part;
+    }
+  }
+
   /// Makes an invoice from an accepted quotation.
   Future<Invoice> convertQuotation(Invoice q, String staffId, int dueDays) async {
     if (q.kind != InvoiceKind.quotation && q.kind != InvoiceKind.proforma && q.kind != InvoiceKind.salesOrder) {
@@ -687,11 +749,13 @@ class Repo {
     }
     if (q.convertedTo != null) throw PosException('This already has an invoice');
     final today = DateTime.now();
+    final days = await payDaysFor(q.customerId, dueDays);
     final inv = await saveInvoice(
       kind: InvoiceKind.invoice, customerId: q.customerId, customerName: q.customerName, customerPhone: q.customerPhone,
       customerEmail: q.customerEmail, customerAddress: q.customerAddress, issueDate: today,
-      dueDate: DateTime(today.year, today.month, today.day + dueDays), lines: await invoiceLines(q.id),
+      dueDate: days == Customer.billToBill ? null : DateTime(today.year, today.month, today.day + days), lines: await invoiceLines(q.id),
       discountCents: q.discountCents, taxPct: q.taxPct, notes: q.notes, staffId: staffId, fromQuote: q.id,
+      details: {...q.details, if (days == Customer.billToBill) howToPay: 'Bill to bill'},
     );
     await db.transaction((t) async {
       await t.update('invoices', {'converted_to': inv.id, 'updated_at': nowIso()}, where: 'id = ?', whereArgs: [q.id]);
@@ -1358,7 +1422,7 @@ class Repo {
   }
 
   /// Counts the Home screen needs for its getting-started guide and alerts.
-  Future<({int products, int sales, int docs, int lowStock})> dashboardCounts() async {
+  Future<({int products, int sales, int docs, int lowStock, int expenses})> dashboardCounts() async {
     Future<int> n(String sql) async => Sqflite.firstIntValue(await db.rawQuery(sql)) ?? 0;
     final ps = (await products()).where((p) => p.active || p.isMaterial).toList();
     final levels = await stockLevels();
@@ -1369,6 +1433,7 @@ class Repo {
       products: ps.length,
       sales: await n("SELECT COUNT(*) FROM sales WHERE status != 'voided'"),
       docs: await n('SELECT COUNT(*) FROM invoices'),
+      expenses: await n('SELECT COUNT(*) FROM expenses'),
       lowStock: low,
     );
   }

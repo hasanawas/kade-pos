@@ -182,7 +182,7 @@ class _MoreScreenState extends State<MoreScreen> {
       if (manager) ('Money', [
         go(Icons.bar_chart, 'Business stats', const StatsScreen(), 'graphs charts best sellers busy'),
         go(Icons.insights, 'Money report', const AccountsScreen(), 'accounts profit loss money in out sales report staff'),
-        if (f.expenses) go(Icons.account_balance_wallet, 'Expenses', const ExpensesScreen(), 'rent electricity wages'),
+        if (f.expenses) go(Icons.account_balance_wallet, 'Expenses', const ExpensesScreen(), 'rent electricity wages monthly costs'),
         go(Icons.fact_check, 'Cheques', const AccountsScreen(initialTab: 3), 'bank cleared bounced'),
         go(Icons.call_made, 'Owed', const AccountsScreen(initialTab: 2), 'you owe suppliers owe you collect'),
         Shortcut(Icons.summarize, "Today's summary", () => shareDaySummary(context, app), hint: 'send whatsapp report'),

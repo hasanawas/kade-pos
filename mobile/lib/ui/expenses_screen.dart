@@ -1,10 +1,13 @@
 import 'ui.dart';
 import 'package:provider/provider.dart';
 
+import '../data/industries.dart';
 import '../data/models.dart';
 import '../data/repo.dart';
 import '../state/app_state.dart';
 import 'common.dart';
+import 'dashboard.dart';
+import 'monthly_costs.dart';
 import 'payment_picker.dart';
 
 /// Money going out: rent, bills, salaries, supplier payments.
@@ -45,12 +48,25 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
               ),
             ]),
             Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Kpi('Spent this month', app.money(total))),
+            if (app.isManager)
+              FlatCard(
+                margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+                color: mint,
+                border: const Color(0xFFCFE6E3),
+                child: ListTile(
+                  leading: const Icon(Icons.event_repeat, color: inkTeal),
+                  title: Text(list.any((e) => e.id.startsWith('monthly:')) ? 'Change monthly costs' : 'Fill in monthly costs', style: const TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text([for (final n in app.config!.costNames.take(3)) tr(n)].join(', ')),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MonthlyCostsScreen(month: month))),
+                ),
+              ),
             if (byCat.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                 child: Wrap(spacing: 6, runSpacing: 6, children: [
                   for (final e in (byCat.entries.toList()..sort((a, b) => b.value.compareTo(a.value))))
-                    Chip(label: Text('${e.key}  ${amount(e.value)}'), visualDensity: VisualDensity.compact),
+                    Chip(label: Text('${tr(e.key)}  ${amount(e.value)}'), visualDensity: VisualDensity.compact),
                 ]),
               ),
             if (list.isEmpty) const EmptyState(Icons.receipt_outlined, 'No expenses this month.'),
@@ -58,7 +74,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
               ListTile(
                 leading: const CircleAvatar(child: Icon(Icons.south_west, size: 18)),
                 title: Text(e.description.isEmpty ? e.category : '${e.category} · ${e.description}'),
-                subtitle: Text('${uiDate('d MMM, h:mm a').format(e.createdAt)} · ${paymentLabels[e.method] ?? e.method}'),
+                subtitle: Text(e.id.startsWith('monthly:') ? 'Monthly cost' : '${uiDate('d MMM, h:mm a').format(e.createdAt)} · ${paymentLabels[e.method] ?? e.method}'),
                 trailing: Text(amount(e.amountCents), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                 onLongPress: () async {
                   if (!await confirm(context, 'Delete this expense?', '${e.category} ${app.money(e.amountCents)}', ok: 'Delete', danger: true)) return;
@@ -90,7 +106,7 @@ Future<void> addExpense(BuildContext context, AppState app, {Supplier? supplier}
             DropdownButtonFormField<String>(
               initialValue: cat,
               decoration: InputDecoration(labelText: tr('What for')),
-              items: [for (final c in expenseCategories) DropdownMenuItem(value: c, child: Text(c))],
+              items: [for (final c in {...expenseCategories, ...app.config!.costNames}) DropdownMenuItem(value: c, child: Text(c))],
               onChanged: (v) => set(() => cat = v!),
             ),
             const SizedBox(height: 12),
