@@ -30,6 +30,7 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int tab = 0;
   Portal? _portal;
+  String _label = 'Home';
   final _opened = <String>{};
   late final AppLifecycleListener _life;
 
@@ -63,11 +64,15 @@ class _HomeShellState extends State<HomeShell> {
       ('More', Icons.menu, const MoreScreen()),
     ];
     if (portal != _portal) {
+      // Switching between the supplier and shop portals keeps you on the same page (More stays More);
+      // a page the other portal doesn't have (Sell, Orders) opens its Home.
+      final keep = _portal == null ? -1 : pages.indexWhere((p) => p.$1 == _label);
       _portal = portal;
-      tab = 0;
+      tab = keep < 0 ? 0 : keep;
       _opened.clear();
     }
     if (tab >= pages.length) tab = 0;
+    _label = pages[tab].$1;
     _opened.add(pages[tab].$1);
     return Scaffold(
       // A tab is built the first time it is opened, not at start-up, so the app opens faster.

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../data/models.dart';
 import '../state/app_state.dart';
 import 'common.dart';
+import 'send.dart';
 import 'invoices_screen.dart';
 import 'payment_picker.dart';
 
@@ -90,46 +91,110 @@ class _CustomersScreenState extends State<CustomersScreen> {
   Future<void> edit(AppState app, Customer? c) => editCustomer(context, app, c);
 }
 
-Future<void> editCustomer(BuildContext context, AppState app, Customer? c) async {
-  final name = TextEditingController(text: c?.name);
-  final phone = TextEditingController(text: c?.phone);
-  final email = TextEditingController(text: c?.email);
-  final address = TextEditingController(text: c?.address);
-  final limit = TextEditingController(text: c == null || c.creditLimitCents == 0 ? '' : fromCents(c.creditLimitCents));
-  final route = TextEditingController(text: c?.route);
-  var shop = c?.isShop ?? app.features.wholesale;
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (d) => StatefulBuilder(builder: (d, setD) => AlertDialog(
-      title: Text(c == null ? 'New customer' : 'Edit customer'),
-      content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        TextField(controller: name, autofocus: true, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Name')),
-        const SizedBox(height: 12),
-        TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Phone')),
-        const SizedBox(height: 12),
-        TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email (for invoices)')),
-        const SizedBox(height: 12),
-        TextField(controller: address, maxLines: 2, minLines: 1, decoration: const InputDecoration(labelText: 'Address (for invoices)')),
-        const SizedBox(height: 12),
-        TextField(controller: limit, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Credit limit (empty = no limit)')),
+Future<void> editCustomer(BuildContext context, AppState app, Customer? c) =>
+    Navigator.push(context, MaterialPageRoute(builder: (_) => CustomerForm(customer: c)));
+
+/// Everything about a customer or a shop you supply: contact, address, VAT number, credit terms.
+/// It all goes on their invoices, so it is typed once.
+class CustomerForm extends StatefulWidget {
+  final Customer? customer;
+  const CustomerForm({super.key, this.customer});
+  @override
+  State<CustomerForm> createState() => _CustomerFormState();
+}
+
+class _CustomerFormState extends State<CustomerForm> {
+  late final c = widget.customer;
+  late final name = TextEditingController(text: c?.name);
+  late final contact = TextEditingController(text: c?.contactPerson);
+  late final phone = TextEditingController(text: c?.phone);
+  late final email = TextEditingController(text: c?.email);
+  late final address = TextEditingController(text: c?.address);
+  late final taxNo = TextEditingController(text: c?.taxNo);
+  late final route = TextEditingController(text: c?.route);
+  late final limit = TextEditingController(text: c == null || c!.creditLimitCents == 0 ? '' : fromCents(c!.creditLimitCents));
+  late final payDays = TextEditingController(text: c == null || c!.payDays == 0 ? '' : '${c!.payDays}');
+  late final note = TextEditingController(text: c?.note);
+  late bool shop;
+
+  @override
+  void initState() {
+    super.initState();
+    final app = context.read<AppState>();
+    shop = c?.isShop ?? (app.features.wholesale && app.portal == Portal.supplier);
+  }
+
+  Future<void> save() async {
+    final app = context.read<AppState>();
+    if (name.text.trim().isEmpty) return toast(context, 'Enter the name', error: true);
+    await app.repo.saveCustomer(
+      id: c?.id, name: name.text.trim(), phone: phone.text.trim(), email: email.text.trim(), address: address.text.trim(),
+      creditLimitCents: toCents(limit.text), priceTier: shop ? 'wholesale' : 'retail', route: route.text.trim(),
+      contactPerson: contact.text.trim(), taxNo: taxNo.text.trim(), payDays: int.tryParse(payDays.text.trim()) ?? 0, note: note.text.trim(),
+    );
+    app.changed();
+    if (mounted) Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    final supplier = app.portal == Portal.supplier || app.features.wholesale;
+    Widget field(TextEditingController ctl, String label, IconData icon, {TextInputType? type, int lines = 1, String? hint, bool words = false}) => Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: TextField(
+            controller: ctl,
+            keyboardType: type,
+            maxLines: lines,
+            minLines: 1,
+            textCapitalization: words ? TextCapitalization.words : TextCapitalization.none,
+            decoration: InputDecoration(labelText: label, hintText: hint, prefixIcon: Icon(icon)),
+          ),
+        );
+    Widget section(String title) => Padding(
+          padding: const EdgeInsets.fromLTRB(2, 10, 0, 10),
+          child: Text(title, style: const TextStyle(fontWeight: FontWeight.w800, color: brandPrimary, fontSize: 15)),
+        );
+    return Scaffold(
+      appBar: AppBar(title: Text(c == null ? (supplier ? 'New customer or shop' : 'New customer') : 'Edit ${c!.name}')),
+      body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 100), children: [
+        section('Contact'),
+        field(name, supplier ? 'Shop or customer name *' : 'Name *', Icons.storefront, words: true),
+        if (supplier || shop) field(contact, 'Contact person', Icons.person, words: true, hint: 'Owner or buyer you deal with'),
+        field(phone, 'Phone / WhatsApp', Icons.phone, type: TextInputType.phone),
+        field(email, 'Email (for invoices)', Icons.email, type: TextInputType.emailAddress),
+        field(address, 'Address (for invoices and delivery)', Icons.place, lines: 3, words: true),
         if (app.features.wholesale) ...[
+          section('Business'),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             value: shop,
-            onChanged: (v) => setD(() => shop = v),
+            onChanged: (v) => setState(() => shop = v),
             title: const Text('Shop or business'),
             subtitle: const Text('Gets wholesale prices'),
           ),
-          TextField(controller: route, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Route or area (optional)', hintText: 'e.g. Kandy')),
-        ],
-      ])),
-      actions: [TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Save'))],
-    )),
-  );
-  if (ok != true || name.text.trim().isEmpty) return;
-  await app.repo.saveCustomer(id: c?.id, name: name.text.trim(), phone: phone.text.trim(), email: email.text.trim(), address: address.text.trim(), creditLimitCents: toCents(limit.text),
-      priceTier: shop ? 'wholesale' : 'retail', route: route.text.trim());
-  app.changed();
+          const SizedBox(height: 8),
+          field(taxNo, 'VAT / BR number', Icons.badge, hint: 'Printed on their invoices'),
+          field(route, 'Route or area', Icons.route, words: true, hint: 'e.g. Kandy'),
+        ] else
+          field(taxNo, 'VAT / BR number (if a business)', Icons.badge),
+        section('Credit'),
+        Row(children: [
+          Expanded(child: field(limit, 'Credit limit', Icons.account_balance_wallet, type: const TextInputType.numberWithOptions(decimal: true), hint: 'Empty = no limit')),
+          const SizedBox(width: 12),
+          Expanded(child: field(payDays, 'Days to pay', Icons.event, type: TextInputType.number, hint: 'Default ${app.config!.dueDays}')),
+        ]),
+        section('Notes'),
+        field(note, 'Notes', Icons.notes, lines: 3, hint: 'Delivery times, preferred items, anything to remember'),
+      ]),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: FilledButton.icon(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)), onPressed: save, icon: const Icon(Icons.check), label: const Text('Save')),
+        ),
+      ),
+    );
+  }
 }
 
 class CustomerDetail extends StatelessWidget {
@@ -149,7 +214,9 @@ class CustomerDetail extends StatelessWidget {
           var run = 0;
           final withBal = [for (final r in rows) (r, run += r['amount_cents'] as int)].reversed.toList();
           return ListView(children: [
-            Padding(padding: const EdgeInsets.all(8), child: Kpi('Owes the shop', app.money(run), color: run > 0 ? Colors.orange.shade50 : null)),
+            Padding(padding: const EdgeInsets.all(8), child: Kpi(app.features.invoices ? 'Credit book balance' : 'Owes the shop', app.money(run), color: run > 0 ? Colors.orange.shade50 : null)),
+            _Details(customer),
+            _Remind(customer, creditCents: run),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
               child: FilledButton.icon(
@@ -210,6 +277,73 @@ class CustomerDetail extends StatelessWidget {
           ]);
         },
       ),
+    );
+  }
+}
+
+
+/// Contact details, VAT number and credit terms at the top of a customer's page.
+class _Details extends StatelessWidget {
+  final Customer c;
+  const _Details(this.c);
+  @override
+  Widget build(BuildContext context) {
+    final rows = <(IconData, String)>[
+      if (c.contactPerson.isNotEmpty) (Icons.person, c.contactPerson),
+      if (c.phone.isNotEmpty) (Icons.phone, c.phone),
+      if (c.email.isNotEmpty) (Icons.email, c.email),
+      if (c.address.isNotEmpty) (Icons.place, c.address),
+      if (c.taxNo.isNotEmpty) (Icons.badge, 'VAT/BR ${c.taxNo}'),
+      if (c.route.isNotEmpty) (Icons.route, '${c.route} route'),
+      if (c.creditLimitCents > 0 || c.payDays > 0)
+        (Icons.account_balance_wallet, [
+          if (c.creditLimitCents > 0) 'Credit limit ${context.read<AppState>().money(c.creditLimitCents)}',
+          if (c.payDays > 0) 'pays in ${c.payDays} days',
+        ].join(' · ')),
+      if (c.note.isNotEmpty) (Icons.notes, c.note),
+    ];
+    if (rows.isEmpty) return const SizedBox.shrink();
+    return Card(
+      margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Column(children: [
+          for (final (icon, text) in rows)
+            ListTile(dense: true, visualDensity: VisualDensity.compact, leading: Icon(icon, size: 20), title: Text(text)),
+        ]),
+      ),
+    );
+  }
+}
+
+/// "Remind on WhatsApp" when the customer owes money on invoices or the credit book.
+class _Remind extends StatelessWidget {
+  final Customer c;
+  final int creditCents;
+  const _Remind(this.c, {required this.creditCents});
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    return FutureBuilder<List<Invoice>>(
+      future: app.repo.invoices(kind: InvoiceKind.invoice),
+      builder: (_, snap) {
+        final unpaid = (snap.data ?? []).where((i) => i.customerId == c.id && !i.cancelled && i.balanceCents > 0).toList();
+        final total = creditCents + unpaid.fold<int>(0, (s, i) => s + i.balanceCents);
+        if (total <= 0) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+          child: OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF128C7E), minimumSize: const Size.fromHeight(46)),
+            icon: const Icon(Icons.chat),
+            label: Text('Remind on WhatsApp: owes ${app.money(total)}'),
+            onPressed: () async {
+              final phone = c.phone.isNotEmpty ? c.phone : await askPhone(context, title: "${c.name}'s WhatsApp number");
+              if (phone == null || !context.mounted) return;
+              await whatsappTo(context, phone, reminderText(app, c, creditCents: creditCents, unpaid: unpaid));
+            },
+          ),
+        );
+      },
     );
   }
 }

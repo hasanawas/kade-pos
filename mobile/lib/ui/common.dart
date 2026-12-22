@@ -72,7 +72,7 @@ Future<bool> confirm(BuildContext context, String title, String body, {String ok
 }
 
 /// Asks for one value. Returns null if cancelled.
-Future<String?> askText(BuildContext context, String title, {String label = '', String initial = '', bool number = false, String? hint, String? message}) {
+Future<String?> askText(BuildContext context, String title, {String label = '', String initial = '', bool number = false, String? hint, String? message, TextInputType? keyboard}) {
   final ctl = TextEditingController(text: initial);
   return showDialog<String>(
     context: context,
@@ -83,7 +83,7 @@ Future<String?> askText(BuildContext context, String title, {String label = '', 
         TextField(
           controller: ctl,
           autofocus: true,
-          keyboardType: number ? const TextInputType.numberWithOptions(decimal: true) : TextInputType.text,
+          keyboardType: keyboard ?? (number ? const TextInputType.numberWithOptions(decimal: true) : TextInputType.text),
           decoration: InputDecoration(labelText: label, hintText: hint),
           onSubmitted: (v) => Navigator.pop(c, v),
         ),

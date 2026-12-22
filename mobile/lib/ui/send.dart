@@ -1,0 +1,117 @@
+import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../data/models.dart';
+import '../state/app_state.dart';
+import 'bills_screen.dart';
+import 'common.dart';
+import 'invoices_screen.dart';
+import 'receipt.dart';
+
+/// Opens WhatsApp with [text] ready to send to [phone] (Sri Lankan 07… numbers work as typed).
+Future<void> whatsappTo(BuildContext context, String phone, String text) async {
+  final url = Uri.parse('https://wa.me/${waNumber(phone)}?text=${Uri.encodeComponent(text)}');
+  if (!await launchUrl(url, mode: LaunchMode.externalApplication) && context.mounted) toast(context, 'WhatsApp is not installed', error: true);
+}
+
+/// Asks for a phone number, filled in with [initial]. Returns null if cancelled.
+Future<String?> askPhone(BuildContext context, {String initial = '', String title = "Customer's WhatsApp number"}) async {
+  final v = await askText(context, title, label: 'Phone, e.g. 077 123 4567', initial: initial, keyboard: TextInputType.phone);
+  if (v == null || v.replaceAll(RegExp(r'[^0-9]'), '').length < 9) return null;
+  return v;
+}
+
+/// Sends a till bill to the customer: WhatsApp, PDF invoice, plain text or the printer.
+Future<void> sendBill(BuildContext context, AppState app, ReceiptData r) async {
+  final text = receiptText(r);
+  final choice = await showModalBottomSheet<String>(
+    context: context,
+    showDragHandle: true,
+    builder: (c) => SafeArea(
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Padding(padding: const EdgeInsets.only(bottom: 4), child: Text('Send bill ${r.sale.billNo}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
+        ListTile(
+          leading: const Icon(Icons.chat, color: Color(0xFF25D366)),
+          title: const Text('WhatsApp the customer'),
+          subtitle: Text(r.customerPhone.isEmpty ? 'Type their number, the bill goes as a message' : 'To ${r.customerName ?? ''} ${r.customerPhone}'),
+          onTap: () => Navigator.pop(c, 'whatsapp'),
+        ),
+        ListTile(
+          leading: const Icon(Icons.picture_as_pdf, color: Color(0xFFDC2626)),
+          title: const Text('Send as a PDF invoice'),
+          subtitle: const Text('With your logo, on WhatsApp, email or print'),
+          onTap: () => Navigator.pop(c, 'pdf'),
+        ),
+        ListTile(leading: const Icon(Icons.share), title: const Text('Share as text'), subtitle: const Text('SMS, Viber, email and other apps'), onTap: () => Navigator.pop(c, 'text')),
+        ListTile(leading: const Icon(Icons.print), title: const Text('Print the slip'), subtitle: const Text('Phone print service or your printer app'), onTap: () => Navigator.pop(c, 'print')),
+        const SizedBox(height: 8),
+      ]),
+    ),
+  );
+  if (choice == null || !context.mounted) return;
+  switch (choice) {
+    case 'whatsapp':
+      final phone = r.customerPhone.isNotEmpty ? r.customerPhone : await askPhone(context);
+      if (phone == null || !context.mounted) return;
+      // Triple backticks keep the columns lined up in WhatsApp.
+      await whatsappTo(context, phone, 'Thank you for shopping at ${r.cfg.shopName}!\n```\n$text\n```');
+    case 'pdf':
+      await printOrSharePdf(context, app, billAsDoc(r));
+    case 'text':
+      await SharePlus.instance.share(ShareParams(text: text, subject: 'Bill ${r.sale.billNo} from ${r.cfg.shopName}'));
+    case 'print':
+      await shareOrPrint(context, 'Bill ${r.sale.billNo}', text, printOnly: true);
+  }
+}
+
+/// A polite reminder of what a customer or shop owes, with the unpaid invoices and bank details.
+String reminderText(AppState app, Customer c, {required int creditCents, required List<Invoice> unpaid}) {
+  final cfg = app.config!;
+  final total = creditCents + unpaid.fold<int>(0, (s, i) => s + i.balanceCents);
+  final b = StringBuffer('Hello ${c.name},\n\nA friendly reminder from ${cfg.shopName}: your balance is ${app.money(total)}.');
+  if (unpaid.isNotEmpty) {
+    b.write('\n');
+    for (final i in unpaid) {
+      b.write('\n• ${i.number} (${DateFormat('d MMM').format(i.issueDate)}): ${app.money(i.balanceCents)}');
+      if (i.dueDate != null && i.dueDate!.isBefore(DateTime.now())) b.write(', was due ${DateFormat('d MMM').format(i.dueDate!)}');
+    }
+  }
+  if (creditCents > 0) b.write('\n• Credit book: ${app.money(creditCents)}');
+  if (cfg.bankDetails.isNotEmpty) b.write('\n\nPayment details:\n${cfg.bankDetails}');
+  b.write('\n\nThank you!\n${cfg.shopName}${cfg.phone.isEmpty ? '' : '\n${cfg.phone}'}');
+  return b.toString();
+}
+
+/// Today's numbers in a short message, to send to yourself, a partner or the owner.
+Future<String> daySummaryText(AppState app, {DateTime? day}) async {
+  final d = day ?? DateTime.now();
+  final from = DateTime(d.year, d.month, d.day), to = DateTime(d.year, d.month, d.day + 1);
+  final a = await app.repo.accounts(from, to);
+  final top = await app.repo.topProducts(from, to, limit: 3);
+  final methods = {...a.moneyIn.keys, ...a.moneyOut.keys}.toList()..sort((x, y) => payMethods.indexOf(x).compareTo(payMethods.indexOf(y)));
+  final b = StringBuffer('${app.config!.shopName}: ${DateFormat('EEE d MMM yyyy').format(d)}\n')
+    ..write('\nSales: ${app.money(a.income + a.vat)}')
+    ..write('\nProfit after expenses: ${app.money(a.netProfit)}')
+    ..write('\nMoney in: ${app.money(a.inTotal)} · out: ${app.money(a.outTotal)}');
+  for (final m in methods) {
+    b.write('\n  ${paymentLabels[m] ?? m}: in ${app.money(a.moneyIn[m] ?? 0)}');
+    if ((a.moneyOut[m] ?? 0) > 0) b.write(', out ${app.money(a.moneyOut[m]!)}');
+  }
+  if (a.expenseTotal > 0) b.write('\nExpenses: ${app.money(a.expenseTotal)}');
+  if (top.isNotEmpty) {
+    b.write('\n\nBest sellers today:');
+    for (final (name, cents) in top) {
+      b.write('\n  $name: ${app.money(cents)}');
+    }
+  }
+  b.write('\n\nStill to collect: ${app.money(a.toCollect)}');
+  if (a.toPay > 0) b.write('\nWe owe suppliers: ${app.money(a.toPay)}');
+  return b.toString();
+}
+
+Future<void> shareDaySummary(BuildContext context, AppState app) async {
+  final text = await daySummaryText(app);
+  await SharePlus.instance.share(ShareParams(text: text, subject: "Today's summary"));
+}

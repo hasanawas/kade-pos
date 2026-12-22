@@ -369,10 +369,45 @@ void main() {
     await t.tap(find.text('Supplier'));
     await settle(t, 20);
     expect(app.portal, Portal.supplier);
-    expect(find.text('Orders to deliver'), findsOneWidget, reason: 'switching opens Home of the other portal');
+    expect(find.text('Production and recipes'), findsOneWidget, reason: 'switching keeps you on More');
+    expect(find.text('Orders to deliver'), findsNothing);
+    await t.tap(find.text('My shop'));
+    await settle(t, 20);
+    expect(app.portal, Portal.shop);
+    expect(find.text('Bills and returns'), findsOneWidget, reason: 'still on More, now the shop list');
+  });
+
+  testWidgets('shop: every bill type, full customer form, WhatsApp reminder', (t) async {
+    final app = await boot(t, BusinessType.grocery);
+    await tapVisible(t, find.text('All bill types'));
+    await settle(t);
+    for (final k in ['Invoice', 'Cash receipt', 'Quotation', 'Proforma invoice', 'Delivery note', 'Credit note']) {
+      expect(find.text(k), findsWidgets, reason: k);
+    }
+    await snap('28-bill-types');
+    await t.tap(find.text('Proforma invoice'));
+    await settle(t, 20);
+    expect(app.config!.docKinds, contains(InvoiceKind.proforma), reason: 'switched on when first used');
+    await t.pageBack();
+    await settle(t);
+
     await t.tap(find.widgetWithText(NavigationDestination, 'More'));
     await settle(t);
-    expect(find.text('Production and recipes'), findsOneWidget);
+    await t.tap(find.text('Customers and credit book'));
+    await settle(t, 20);
+    await t.tap(find.byType(FloatingActionButton));
+    await settle(t, 20);
+    await t.enterText(find.widgetWithText(TextField, 'Name *'), 'Hotel Blue Lagoon');
+    await t.enterText(find.widgetWithText(TextField, 'Phone / WhatsApp'), '077 555 1212');
+    await t.enterText(find.widgetWithText(TextField, 'VAT / BR number (if a business)'), 'PV 4455');
+    await t.enterText(find.widgetWithText(TextField, 'Days to pay'), '45');
+    await settle(t);
+    await snap('29-customer-form');
+    await t.tap(find.text('Save'));
+    await settle(t, 20);
+    final c = (await t.runAsync(() => app.repo.customers()))!.firstWhere((x) => x.name == 'Hotel Blue Lagoon');
+    expect(c.taxNo, 'PV 4455');
+    expect(c.payDays, 45);
   });
 
   testWidgets('first run: pick supplier', (t) async {

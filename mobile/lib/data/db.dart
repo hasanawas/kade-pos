@@ -3,7 +3,7 @@ import 'package:sqflite/sqflite.dart';
 
 /// The whole shop lives in one SQLite file on the phone. No server is needed.
 class AppDb {
-  static const version = 4;
+  static const version = 5;
 
   /// Opens (and creates on first run) the database. Tests pass an in-memory factory.
   static Future<Database> open({DatabaseFactory? factory, String? path}) async {
@@ -16,7 +16,7 @@ class AppDb {
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
         onCreate: (db, _) async {
           final batch = db.batch();
-          for (final s in [...schema, ...customerColumns, ...schemaV2, ...schemaV3, ...schemaV4]) {
+          for (final s in [...schema, ...customerColumns, ...schemaV2, ...schemaV3, ...schemaV4, ...schemaV5]) {
             batch.execute(s);
           }
           await batch.commit(noResult: true);
@@ -37,6 +37,11 @@ class AppDb {
               await db.execute(s);
             }
           }
+          if (from < 5) {
+            for (final s in schemaV5) {
+              await db.execute(s);
+            }
+          }
         },
       ),
     );
@@ -48,6 +53,14 @@ class AppDb {
     'sales', 'sale_items', 'payments', 'stock_movements', 'customer_ledger', 'open_orders', 'audit_log',
     'expenses', 'invoices', 'invoice_items', 'invoice_payments',
     'purchases', 'purchase_items', 'purchase_payments', 'cheques', 'recipe_items', 'production_runs', 'product_photos',
+  ];
+
+  /// Added in version 5: fuller customer details (for suppliers' shop customers and for invoices).
+  static const schemaV5 = [
+    "ALTER TABLE customers ADD COLUMN contact_person TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE customers ADD COLUMN tax_no TEXT NOT NULL DEFAULT ''",
+    'ALTER TABLE customers ADD COLUMN pay_days INTEGER NOT NULL DEFAULT 0',
+    "ALTER TABLE customers ADD COLUMN note TEXT NOT NULL DEFAULT ''",
   ];
 
   /// Added in version 4: manufacturers and suppliers (wholesale prices, raw materials, recipes, production).
