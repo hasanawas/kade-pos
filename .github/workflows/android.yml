@@ -77,6 +77,6 @@ jobs:
           TAG="android-${{ github.run_number }}"
           gh release create "$TAG" kade-pos.apk kade-pos-older-phones.apk \
             --repo "${{ github.repository }}" \
-            --title "Kadé POS for Android (build ${{ github.run_number }})" \
+            --title "Mudalali for Android (build ${{ github.run_number }})" \
             --notes "Download kade-pos.apk on your Android phone and open it to install. Allow 'install unknown apps' if asked. If it says the app isn't compatible, use kade-pos-older-phones.apk." \
             --latest

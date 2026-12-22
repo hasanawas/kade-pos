@@ -36,20 +36,19 @@
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="Kadé POS">
+  <meta name="apple-mobile-web-app-title" content="Mudalali">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>Kadé POS</title>
+  <title>Mudalali</title>
   <link rel="manifest" href="manifest.json">
   <style>
     html, body { margin: 0; height: 100%; background: linear-gradient(135deg, #0F2438, #15304B 55%, #1B5E70); }
     #kade-loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
       font-family: system-ui, -apple-system, Roboto, sans-serif; color: #fff; }
-    #kade-loading .mark { width: 88px; height: 88px; border-radius: 25px; background: linear-gradient(135deg, #2DD4BF, #0D9488);
-      display: flex; align-items: center; justify-content: center; font-size: 50px; font-weight: 800; box-shadow: 0 8px 26px rgba(0,0,0,.3); }
+    #kade-loading .mark { width: 88px; height: 88px; }
     #kade-loading .name { font-size: 30px; font-weight: 800; margin-top: 18px; }
     #kade-loading .sub { opacity: .7; margin-top: 4px; }
     #kade-loading .spin { width: 22px; height: 22px; margin-top: 28px; border: 3px solid rgba(20,184,166,.25); border-top-color: #14B8A6;
@@ -59,7 +58,7 @@
 </head>
 <body>
   <!-- Shown while the app downloads; removed when the app draws its first frame. -->
-  <div id="kade-loading"><div class="mark">K</div><div class="name">Kadé</div><div class="sub">POS and ERP for your business</div><div class="spin"></div></div>
+  <div id="kade-loading"><svg class="mark" viewBox="0 0 288 288" aria-hidden="true"><path fill="#14B8A6" d="M0 5h72v86a36 36 0 0 1-72 0z"/><path fill="#fff" d="M72 5h72v86a36 36 0 0 1-72 0z"/><path fill="#14B8A6" d="M144 5h72v86a36 36 0 0 1-72 0z"/><path fill="#fff" d="M216 5h72v86a36 36 0 0 1-72 0z"/><path fill="none" stroke="#fff" stroke-width="40" stroke-linecap="round" stroke-linejoin="round" d="M36 263V167l108 68 108-68v96"/></svg><div class="name">Mudalali</div><div class="sub">Be the boss of your business</div><div class="spin"></div></div>
   <script>
     window.addEventListener('flutter-first-frame', function () { var e = document.getElementById('kade-loading'); if (e) e.remove(); });
   </script>

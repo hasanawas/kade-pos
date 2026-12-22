@@ -55,7 +55,7 @@ class _BootState extends State<Boot> {
   }
 }
 
-/// The navy splash with the Kadé mark. Matches the Android launch screen, so the change is not seen.
+/// The navy splash with the Mudalali mark. Matches the Android launch screen, so the change is not seen.
 class SplashScreen extends StatelessWidget {
   final Object? error;
   const SplashScreen({super.key, this.error});
@@ -65,11 +65,11 @@ class SplashScreen extends StatelessWidget {
           decoration: const BoxDecoration(gradient: brandGradient),
           alignment: Alignment.center,
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const KadeMark(size: 88),
+            const BrandMark(size: 88),
             const SizedBox(height: 18),
-            const Text('Kadé', style: TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: 0.5)),
+            const Text('Mudalali', style: TextStyle(color: Colors.white, fontFamily: 'PlusJakartaSans', fontSize: 34, fontWeight: FontWeight.w800, letterSpacing: -1)),
             const SizedBox(height: 4),
-            Text('POS and ERP for your business', style: TextStyle(color: Colors.white.withValues(alpha: 0.7))),
+            Text('Be the boss of your business', style: TextStyle(color: Colors.white.withValues(alpha: 0.7))),
             const SizedBox(height: 28),
             if (error == null)
               const SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: brandSecondary))
@@ -86,7 +86,7 @@ class KadePosApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Kadé POS',
+      title: 'Mudalali',
       debugShowCheckedModeBanner: false,
       theme: kadeTheme(),
       home: const Root(),

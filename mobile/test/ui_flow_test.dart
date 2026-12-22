@@ -28,6 +28,7 @@ Future<void> loadFonts() async {
   const mf = '/opt/sdk/flutter/bin/cache/artifacts/material_fonts';
   await load('Roboto', ['$mf/Roboto-Regular.ttf', '$mf/Roboto-Medium.ttf', '$mf/Roboto-Bold.ttf', '/usr/share/fonts/truetype/noto/NotoSansSinhala-Regular.ttf']);
   await load('MaterialIcons', ['$mf/MaterialIcons-Regular.otf']);
+  await load('PlusJakartaSans', ['assets/fonts/PlusJakartaSans-ExtraBold.ttf']);
   await load('monospace', ['/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf']);
 }
 
@@ -173,7 +174,7 @@ void main() {
 
   testWidgets('first run: business details, invoice, payment, second business', (t) async {
     final app = await boot(t, null);
-    expect(find.text('Welcome to Kadé'), findsOneWidget);
+    expect(find.text('Welcome to Mudalali'), findsOneWidget);
     await snap('10-setup');
     await t.enterText(find.widgetWithText(TextField, 'Business name *'), 'Perera Hardware');
     await t.enterText(find.widgetWithText(TextField, 'Owner name'), 'Nimal Perera');
@@ -357,8 +358,8 @@ void main() {
     expect(find.widgetWithText(NavigationDestination, 'Orders'), findsNothing);
     expect(find.text('Orders to deliver'), findsNothing);
     await snap('27-both-shop');
-    await t.scrollUntilVisible(find.text("Supplier's Kadé bill"), 200, scrollable: find.byType(Scrollable).first);
-    expect(find.text("Supplier's Kadé bill"), findsOneWidget);
+    await t.scrollUntilVisible(find.text("Supplier's Mudalali bill"), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.text("Supplier's Mudalali bill"), findsOneWidget);
 
     await t.tap(find.widgetWithText(NavigationDestination, 'More'));
     await settle(t);

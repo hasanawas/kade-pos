@@ -12,7 +12,7 @@ ThemeData kadeTheme() {
       primary: brandPrimary,
       onPrimary: Colors.white,
       secondary: brandSecondary,
-      onSecondary: Colors.white,
+      onSecondary: brandPrimary,
       secondaryContainer: brandSecondary.withValues(alpha: 0.18),
       onSecondaryContainer: brandText,
       tertiary: brandAccent,
@@ -54,7 +54,7 @@ ThemeData kadeTheme() {
     dividerTheme: const DividerThemeData(color: Color(0xFFE3E9F0), space: 1),
     floatingActionButtonTheme: const FloatingActionButtonThemeData(
       backgroundColor: brandSecondary,
-      foregroundColor: Colors.white,
+      foregroundColor: brandPrimary,
       elevation: 3,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(18))),
     ),
@@ -96,20 +96,42 @@ ThemeData kadeTheme() {
   );
 }
 
-/// The Kadé mark: a white K on a teal rounded square, as on the app icon.
-class KadeMark extends StatelessWidget {
+/// The Mudalali mark: a shop awning over a letter M, as on the app icon. Made for navy backgrounds.
+class BrandMark extends StatelessWidget {
   final double size;
-  const KadeMark({super.key, this.size = 64});
+  const BrandMark({super.key, this.size = 64});
   @override
-  Widget build(BuildContext context) => Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF2DD4BF), Color(0xFF0D9488)]),
-          borderRadius: BorderRadius.circular(size * 0.28),
-          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: size * 0.3, offset: Offset(0, size * 0.08))],
-        ),
-        alignment: Alignment.center,
-        child: Text('K', style: TextStyle(color: Colors.white, fontSize: size * 0.56, fontWeight: FontWeight.w800, height: 1)),
-      );
+  Widget build(BuildContext context) => CustomPaint(size: Size.square(size), painter: const _MarkPainter());
+}
+
+class _MarkPainter extends CustomPainter {
+  const _MarkPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // Drawn on a 288 x 288 grid, the same shapes as ic_launcher_foreground.xml.
+    canvas.scale(size.width / 288);
+    for (var i = 0; i < 4; i++) {
+      final stripe = RRect.fromLTRBAndCorners(i * 72, 5, i * 72 + 72, 127, bottomLeft: const Radius.circular(36), bottomRight: const Radius.circular(36));
+      canvas.drawRRect(stripe, Paint()..color = i.isEven ? brandSecondary : Colors.white);
+    }
+    final m = Path()
+      ..moveTo(36, 263)
+      ..lineTo(36, 167)
+      ..lineTo(144, 235)
+      ..lineTo(252, 167)
+      ..lineTo(252, 263);
+    canvas.drawPath(
+      m,
+      Paint()
+        ..color = Colors.white
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 40
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_MarkPainter oldDelegate) => false;
 }

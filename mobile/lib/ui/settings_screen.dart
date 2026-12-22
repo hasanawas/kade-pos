@@ -36,7 +36,7 @@ class SettingsScreen extends StatelessWidget {
           ListTile(leading: const Icon(Icons.history), title: const Text('Audit log'), subtitle: const Text('Voids, returns, stock changes'), onTap: () => open(const AuditScreen())),
         ] else
           const ListTile(leading: Icon(Icons.lock), title: Text('Only the owner can change settings')),
-        ListTile(leading: const Icon(Icons.info_outline), title: const Text('About'), subtitle: const Text('Kadé POS 1.0 · all data stays on this phone')),
+        ListTile(leading: const Icon(Icons.info_outline), title: const Text('About'), subtitle: const Text('Mudalali 1.0 · all data stays on this phone')),
       ]),
     );
   }
@@ -357,8 +357,8 @@ class BackupSettings extends StatelessWidget {
           label: const Text('Back up to Google Drive or iCloud'),
           onPressed: () async {
             final json = await app.repo.exportBackup();
-            final name = 'kade-pos-backup-${DateFormat('yyyy-MM-dd-HHmm').format(DateTime.now())}.json';
-            final r = await SharePlus.instance.share(ShareParams(files: [XFile.fromData(utf8.encode(json), name: name, mimeType: 'application/json')], fileNameOverrides: [name], subject: 'Kadé POS backup · ${app.config!.shopName}'));
+            final name = 'mudalali-backup-${DateFormat('yyyy-MM-dd-HHmm').format(DateTime.now())}.json';
+            final r = await SharePlus.instance.share(ShareParams(files: [XFile.fromData(utf8.encode(json), name: name, mimeType: 'application/json')], fileNameOverrides: [name], subject: 'Mudalali backup · ${app.config!.shopName}'));
             if (r.status != ShareResultStatus.dismissed) await app.markBackedUp();
           },
         ),

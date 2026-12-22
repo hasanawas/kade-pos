@@ -1,4 +1,4 @@
-# Kadé POS — Android app
+# Mudalali — Android app
 
 A point of sale and invoicing app for small Sri Lankan businesses: grocery
 shops, hotels and restaurants, retail shops, salons, repair shops and home
