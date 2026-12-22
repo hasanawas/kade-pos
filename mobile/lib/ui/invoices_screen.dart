@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:convert';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -1117,7 +1118,7 @@ class _InvoiceEditorState extends State<InvoiceEditor> {
               _sum('Total', app.money(t.total), bold: true),
               if (paidNow > 0) ...[
                 _sum('Paid now', '-${amount(paidNow)}'),
-                _sum('Still to pay', app.money((t.total - paidNow).clamp(0, 1 << 52)), bold: true),
+                _sum('Still to pay', app.money(max(0, t.total - paidNow)), bold: true),
               ],
             ]),
           ),

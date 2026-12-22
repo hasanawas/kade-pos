@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -1181,7 +1182,7 @@ class Repo {
       r['m'] == 'cash' ? cash += r['c'] as int : other += r['c'] as int;
     }
     final total = (sums.first['t'] as num).toInt();
-    return (total: total, cash: cash, other: other, unpaid: (total - cash - other).clamp(0, 1 << 52));
+    return (total: total, cash: cash, other: other, unpaid: max(0, total - cash - other));
   }
 
   /// True when some till sales were only a typed price, so their cost is not known.

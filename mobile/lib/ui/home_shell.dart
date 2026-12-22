@@ -158,7 +158,7 @@ class _MoreScreenState extends State<MoreScreen> {
 
     final groups = <(String, List<Shortcut>)>[
       ('Sell', [
-        if (f.retail && (shop || app.portal == Portal.home)) go(Icons.point_of_sale, 'New bill', const SellScreen(), 'sell sale till calculator'),
+        if (f.retail && (shop || app.portal == Portal.home)) go(Icons.point_of_sale, 'New bill', const SellScreen(), 'sell sale till'),
         if (f.invoices) docs(InvoiceKind.invoice, 'Invoices', 'bill unpaid'),
         if (f.orders) go(Icons.assignment, 'Orders', const InvoicesScreen(initialKind: InvoiceKind.salesOrder, kindLocked: true), 'deliver'),
         if (f.invoices && cfg.docKinds.contains(InvoiceKind.quotation)) docs(InvoiceKind.quotation, 'Quotations', 'price offer estimate'),

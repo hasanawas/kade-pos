@@ -21,13 +21,11 @@ class SellScreen extends StatefulWidget {
   State<SellScreen> createState() => _SellScreenState();
 }
 
-/// Three ways to fill a bill: type a price like on a calculator, tap items, or scan.
-enum _Way { type, pick }
+/// The items to choose from, or what is on the bill so far.
+enum _View { items, bill }
 
 class _SellScreenState extends State<SellScreen> {
-  /// A calculator first. Places with a menu start on their menu.
-  late _Way way = context.read<AppState>().features.menuGrid ? _Way.pick : _Way.type;
-  String typed = '';
+  _View view = _View.items;
   bool busy = false;
   final search = TextEditingController();
   final searchFocus = FocusNode();
@@ -36,7 +34,9 @@ class _SellScreenState extends State<SellScreen> {
   Map<String, double> left = {};
   List<Category> cats = [];
   String? cat;
-  int openCount = 0;
+
+  /// Bills on standby, and table orders.
+  List<Map<String, Object?>> open = [];
   int loadedRev = -1;
 
   Future<void> load(AppState app) async {
@@ -52,7 +52,7 @@ class _SellScreenState extends State<SellScreen> {
       photos = ph;
       left = l;
       cats = c;
-      openCount = o.length;
+      open = o;
     });
   }
 
@@ -107,36 +107,30 @@ class _SellScreenState extends State<SellScreen> {
               style: TextButton.styleFrom(foregroundColor: Colors.white),
               onPressed: () => openTables(app),
               icon: const Icon(Icons.table_restaurant),
-              label: Text('Tables${openCount > 0 ? ' ($openCount)' : ''}'),
+              label: Text('Tables${open.isNotEmpty ? ' (${open.length})' : ''}'),
             ),
           PopupMenuButton<String>(
             tooltip: 'More choices',
-            icon: Badge(isLabelVisible: !f.tables && openCount > 0, label: Text('$openCount'), child: const Icon(Icons.more_vert)),
-            onSelected: (v) => switch (v) { 'hold' => holdOrSave(app), 'held' => openHeld(app), 'pay' => pay(app), _ => clear(app) },
+            icon: const Icon(Icons.more_vert),
+            onSelected: (v) => switch (v) { 'hold' => saveTable(app), 'name' => nameBill(app), 'pay' => pay(app), _ => clear(app) },
             itemBuilder: (_) => [
               PopupMenuItem(value: 'pay', enabled: !c.isEmpty, child: const Text('Card, cheque or work out change')),
-              PopupMenuItem(value: 'hold', enabled: !c.isEmpty, child: Text(f.tables ? 'Save order' : 'Keep this bill for later')),
-              if (!f.tables) PopupMenuItem(value: 'held', enabled: openCount > 0, child: Text('Bills kept for later${openCount > 0 ? ' ($openCount)' : ''}')),
+              if (f.tables) PopupMenuItem(value: 'hold', enabled: !c.isEmpty, child: const Text('Save order')) else const PopupMenuItem(value: 'name', child: Text('Name this bill')),
               PopupMenuItem(value: 'clear', enabled: !c.isEmpty, child: const Text('Clear this bill')),
             ],
           ),
         ],
       ),
-      body: Column(children: [
-        _ways(app),
-        if (way == _Way.type)
-          Expanded(
-            child: Focus(
-              autofocus: true,
-              onKeyEvent: (_, e) => _hardKey(app, e),
-              child: Column(children: [
-                Expanded(child: _lines(app)),
-                if (f.discounts && !c.isEmpty) _discountRow(app),
-                _Keypad(typed: typed, currency: app.config!.currency, onKey: (k) => press(app, k)),
-              ]),
-            ),
-          )
-        else ...[
+      body: Focus(
+        autofocus: true,
+        onKeyEvent: (_, e) => _hardKey(e),
+        child: Column(children: [
+        if (!f.tables) _bills(app),
+        _views(app),
+        if (view == _View.bill) ...[
+          Expanded(child: _lines(app)),
+          if (f.discounts && !c.isEmpty) _discountRow(app),
+        ] else ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
             child: TextField(
@@ -166,11 +160,84 @@ class _SellScreenState extends State<SellScreen> {
           Expanded(child: searching ? _results(app) : _grid(app)),
         ],
         if (MediaQuery.viewInsetsOf(context).bottom == 0) _bottomBar(app),
+      ])),
+    );
+  }
+
+  // ---------------- Many bills at a time ----------------
+
+  /// The name of the bill on screen: its own, or the first free number.
+  String _billName(Cart c) {
+    if (c.name.isNotEmpty) return c.name;
+    final used = {for (final o in _others(c)) o['label']};
+    var n = 1;
+    while (used.contains('Bill $n')) {
+      n++;
+    }
+    return 'Bill $n';
+  }
+
+  List<Map<String, Object?>> _others(Cart c) => open.where((o) => o['id'] != c.openOrderId).toList();
+
+  /// Every open bill in a row. Tap one to go on with it; the one on screen waits on standby.
+  Widget _bills(AppState app) {
+    final c = app.cart;
+    final service = app.config!.servicePct;
+    Widget chip(String name, int total, bool on, VoidCallback? onTap) => Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: ChoiceChip(
+            showCheckmark: false,
+            avatar: Icon(on ? Icons.receipt_long : Icons.pause_circle_outline, size: 18, color: on ? inkTeal : inkSoft),
+            label: Text(total > 0 ? '$name · ${app.money(total)}' : name),
+            selected: on,
+            onSelected: (_) => onTap?.call(),
+          ),
+        );
+    return SizedBox(
+      height: 52,
+      child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.fromLTRB(12, 8, 12, 0), children: [
+        chip(_billName(c), c.totalCents(service), true, null),
+        for (final o in _others(c)) chip(o['label'] as String, Cart.decode(o['cart_json'] as String).totalCents(service), false, () => switchBill(app, o)),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: ActionChip(avatar: const Icon(Icons.add, size: 18, color: inkTeal), label: const Text('Another bill'), onPressed: c.isEmpty ? null : () => switchBill(app, null)),
+        ),
       ]),
     );
   }
 
-  Widget _ways(AppState app) {
+  /// Puts the bill on screen on standby and opens [order], or a new bill.
+  Future<void> switchBill(AppState app, Map<String, Object?>? order) async {
+    if (busy) return;
+    busy = true;
+    try {
+      final c = app.cart;
+      if (c.isEmpty) {
+        if (c.openOrderId != null) await app.repo.deleteOpenOrder(c.openOrderId!);
+      } else {
+        c.name = _billName(c);
+        c.openOrderId = await app.repo.saveOpenOrder(c, label: c.name);
+      }
+      final o = await app.repo.openOrders();
+      if (!mounted) return;
+      open = o;
+      view = order == null ? _View.items : _View.bill;
+      app.setCart(order == null ? Cart() : (Cart.decode(order['cart_json'] as String, openOrderId: order['id'] as String)..name = order['label'] as String));
+      app.changed();
+    } finally {
+      busy = false;
+    }
+  }
+
+  Future<void> nameBill(AppState app) async {
+    final v = await askText(context, 'Name this bill', label: 'Name', initial: app.cart.name, hint: 'e.g. lady in blue');
+    if (v == null || v.trim().isEmpty) return;
+    app.cart.name = v.trim();
+    app.cartChanged();
+  }
+
+  Widget _views(AppState app) {
+    final n = app.cart.itemCount;
     Widget part(IconData icon, String label, bool on, VoidCallback onTap) => Expanded(
           child: Material(
             color: on ? Colors.white : Colors.transparent,
@@ -196,103 +263,44 @@ class _SellScreenState extends State<SellScreen> {
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(color: const Color(0xFFE6ECF2), borderRadius: BorderRadius.circular(12)),
       child: Row(children: [
-        part(Icons.dialpad, 'Type price', way == _Way.type, () => setState(() => way = _Way.type)),
-        part(Icons.touch_app, 'Pick items', way == _Way.pick, () => setState(() => way = _Way.pick)),
+        part(Icons.inventory_2_outlined, 'Items', view == _View.items, () => setState(() => view = _View.items)),
+        part(Icons.receipt_long, n == 0 ? 'This bill' : 'This bill (${numText(n)})', view == _View.bill, () => setState(() => view = _View.bill)),
         if (app.features.barcode) part(Icons.qr_code_scanner, 'Scan', false, scan),
       ]),
     );
   }
 
-  // ---------------- Typing a price ----------------
-
-  /// "120" is a price, "120×3" is three of them.
-  (int, double)? get _typedValue {
-    final parts = typed.split('×');
-    final cents = toCents(parts.first);
-    final n = parts.length == 1 || parts[1].isEmpty ? 1.0 : (double.tryParse(parts[1]) ?? 0);
-    return cents <= 0 || n <= 0 ? null : (cents, round3(n));
-  }
-
-  void press(AppState app, String k) {
-    if (k == 'add') {
-      if (!addTyped(app)) toast(context, 'Type a price first', error: true);
-      return;
-    }
-    setState(() {
-      final part = typed.split('×').last;
-      if (k == 'back') {
-        if (typed.isNotEmpty) typed = typed.substring(0, typed.length - 1);
-      } else if (k == '×') {
-        if (part.isNotEmpty && !typed.contains('×')) typed += k;
-      } else if (k == '.') {
-        if (!part.contains('.')) typed += part.isEmpty ? '0.' : '.';
-      } else {
-        if (part.contains('.') && part.length - part.indexOf('.') + k.length > 3) return; // two decimals
-        if (part.length + k.length > 9) return;
-        if (part == '0' || (part.isEmpty && k == '00')) {
-          if (part == '0') typed = typed.substring(0, typed.length - 1);
-          typed += k == '00' ? '0' : k;
-        } else {
-          typed += k;
-        }
-      }
-    });
-  }
-
-  /// A Bluetooth scanner or a real keyboard: long numbers ending in Enter are barcodes, short ones are prices.
+  /// A Bluetooth or USB scanner types the barcode and presses Enter.
   String _keys = '';
-  KeyEventResult _hardKey(AppState app, KeyEvent e) {
-    if (e is! KeyDownEvent) return KeyEventResult.ignored;
+  KeyEventResult _hardKey(KeyEvent e) {
+    if (e is! KeyDownEvent || searchFocus.hasFocus) return KeyEventResult.ignored;
     if (e.logicalKey == LogicalKeyboardKey.enter || e.logicalKey == LogicalKeyboardKey.numpadEnter) {
       final code = _keys;
       _keys = '';
-      if (code.length >= 6 && !code.contains('.')) {
-        setState(() => typed = '');
-        lookup(code);
-      } else if (code.isNotEmpty) {
-        press(app, 'add');
-      } else {
-        return KeyEventResult.ignored;
-      }
-      return KeyEventResult.handled;
-    }
-    if (e.logicalKey == LogicalKeyboardKey.backspace) {
-      if (_keys.isNotEmpty) _keys = _keys.substring(0, _keys.length - 1);
-      press(app, 'back');
+      if (code.length < 4) return KeyEventResult.ignored;
+      lookup(code);
       return KeyEventResult.handled;
     }
     final ch = e.character ?? '';
-    if (!RegExp(r'^[0-9.]$').hasMatch(ch)) return KeyEventResult.ignored;
+    if (!RegExp(r'^[0-9A-Za-z-]$').hasMatch(ch)) return KeyEventResult.ignored;
     _keys += ch;
-    press(app, ch);
     return KeyEventResult.handled;
   }
 
-  /// Puts the typed price on the bill. Returns false when there is nothing to add.
-  bool addTyped(AppState app) {
-    final v = _typedValue;
-    if (v == null) return false;
+  /// Something that is not in the items: its price, how many, and a name if they want one.
+  Future<void> addOther(AppState app) async {
+    final v = await showDialog<({String name, int cents, double qty})>(context: context, builder: (_) => const _OtherItem());
+    if (v == null || !mounted) return;
     final id = newId();
-    app.cart.lines.add(CartLine(key: id, productId: '$typedPrefix$id', name: 'Typed price', unit: 'each', qty: v.$2, unitPriceCents: v.$1));
-    setState(() => typed = '');
+    app.cart.lines.add(CartLine(key: id, productId: '$typedPrefix$id', name: v.name.isEmpty ? 'Other item' : v.name, unit: 'each', qty: v.qty, unitPriceCents: v.cents));
     app.cartChanged();
-    return true;
   }
 
   Widget _lines(AppState app) {
     if (!app.cart.isEmpty) {
       return FlatCard(child: CartLinesView(onChanged: app.cartChanged));
     }
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 40),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('Type the price of each thing', textAlign: TextAlign.center, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: brandText)),
-          const SizedBox(height: 4),
-          Text('Tap Add after each one. For three of the same, type 120 × 3.', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey.shade700, fontSize: 14)),
-        ]),
-      ),
-    );
+    return EmptyState(Icons.receipt_long, 'Nothing on this bill yet.', action: 'Choose items', onAction: () => setState(() => view = _View.items));
   }
 
   Widget _discountRow(AppState app) => DiscountRow(
@@ -321,13 +329,13 @@ class _SellScreenState extends State<SellScreen> {
   Widget _grid(AppState app) {
     final shown = products.where((p) => cat == null || p.categoryId == cat).toList();
     if (products.isEmpty) return _noItems(app);
-    if (shown.isEmpty) return const EmptyState(Icons.inventory_2, 'Nothing in this group yet.');
     final inCart = {for (final l in app.cart.lines) l.productId: (app.cart.lines.where((x) => x.productId == l.productId).fold(0.0, (s, x) => s + x.qty))};
     return GridView.builder(
       padding: const EdgeInsets.all(8),
-      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 170, mainAxisExtent: app.features.stock ? 106 : 92, crossAxisSpacing: 8, mainAxisSpacing: 8),
-      itemCount: shown.length,
+      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 170, mainAxisExtent: app.features.stock ? 140 : 122, crossAxisSpacing: 8, mainAxisSpacing: 8),
+      itemCount: shown.length + 1,
       itemBuilder: (_, i) {
+        if (i == shown.length) return _otherTile(app);
         final p = shown[i];
         final n = inCart[p.id];
         return Material(
@@ -350,10 +358,9 @@ class _SellScreenState extends State<SellScreen> {
                   ]),
                 const Spacer(),
                 if (app.features.stock && p.trackStock) _leftNote(p),
-                Row(children: [
-                  Expanded(child: Text(app.money(p.priceCents), style: const TextStyle(color: brandPrimary, fontWeight: FontWeight.w600))),
-                  if (n != null) CircleAvatar(radius: 12, backgroundColor: brandPrimary, child: Text(qtyText(n, 'each'), style: const TextStyle(fontSize: 11, color: Colors.white))),
-                ]),
+                Text('${app.money(p.priceCents)}${p.soldByWeight ? ' /kg' : ''}', maxLines: 1, style: const TextStyle(color: brandPrimary, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 6),
+                _PlusMinus(count: n == null ? null : leftText(n, p.unit), onPlus: () => add(p), onMinus: () => takeOne(app, p)),
               ]),
             ),
           ),
@@ -362,27 +369,55 @@ class _SellScreenState extends State<SellScreen> {
     );
   }
 
+  /// One less of [p]. Weighed items go off one weighing at a time.
+  void takeOne(AppState app, Product p) {
+    final l = app.cart.lines.where((l) => l.productId == p.id).lastOrNull;
+    if (l == null) return;
+    if (l.soldByWeight || l.qty <= 1) {
+      app.cart.lines.remove(l);
+    } else {
+      l.qty = round3(l.qty - 1);
+    }
+    app.cartChanged();
+  }
+
+  Widget _otherTile(AppState app) => Material(
+        color: mint,
+        borderRadius: BorderRadius.circular(10),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: () => addOther(app),
+          child: const Padding(
+            padding: EdgeInsets.all(10),
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Icon(Icons.edit_note, color: inkTeal, size: 30),
+              SizedBox(height: 6),
+              Text('Something not in the list', textAlign: TextAlign.center, style: TextStyle(color: inkTeal, fontWeight: FontWeight.w700)),
+            ]),
+          ),
+        ),
+      );
+
   Widget _leftNote(Product p) {
     final n = left[p.id] ?? 0;
     return Text(n <= 0 ? 'None left' : '${leftText(n, p.unit)} left', style: TextStyle(fontSize: 12.5, color: n <= p.reorderLevel ? inkRed : inkSoft));
   }
 
-  Widget _noItems(AppState app) => EmptyState(
-        Icons.inventory_2,
-        app.isManager ? 'Add what you sell first. Then you can sell it from here.' : 'No items yet. Ask the owner to add them.',
-        action: app.isManager ? 'Add your first item' : null,
-        onAction: addItem,
-      );
+  Widget _noItems(AppState app) => ListView(children: [
+        EmptyState(
+          Icons.inventory_2,
+          app.isManager ? 'Add what you sell first. Then you can sell it from here.' : 'No items yet. Ask the owner to add them.',
+          action: app.isManager ? 'Add your first item' : null,
+          onAction: addItem,
+        ),
+        Center(child: TextButton.icon(style: TextButton.styleFrom(foregroundColor: inkTeal), onPressed: () => addOther(app), icon: const Icon(Icons.edit_note), label: const Text('Or just type a price'))),
+      ]);
 
   Widget _bottomBar(AppState app) {
     final c = app.cart;
     final f = app.features;
-    final pending = _typedValue;
-    final extra = pending == null ? 0 : (pending.$1 * pending.$2).round();
-    // The total counts the price being typed too, so nothing is missed.
-    final service = app.config!.servicePct;
-    final total = c.totalCents(service) + (extra * (1 - c.billDiscountPct / 100) * (1 + service / 100)).round();
-    final ready = !busy && (!c.isEmpty || extra > 0);
+    final total = c.totalCents(app.config!.servicePct);
+    final ready = !busy && !c.isEmpty;
     return Material(
       color: Colors.white,
       child: SafeArea(
@@ -392,16 +427,11 @@ class _SellScreenState extends State<SellScreen> {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Row(children: [
-              if (way == _Way.pick && !c.isEmpty) ...[
-                OutlinedButton(
-                  onPressed: () => showModalBottomSheet(context: context, isScrollControlled: true, showDragHandle: true, builder: (_) => const CartSheet()),
-                  child: Text('${qtyText(c.itemCount, 'each')} ${c.itemCount == 1 ? 'item' : 'items'}'),
-                ),
-                const SizedBox(width: 8),
+              if (!c.isEmpty) ...[
                 if (f.kitchenTickets) IconButton.outlined(tooltip: 'Send to kitchen', onPressed: () => sendToKitchen(app), icon: const Icon(Icons.soup_kitchen)),
-                if (f.discounts) TextButton(onPressed: () => billDiscount(app), child: Text(c.billDiscountCents > 0 ? '-${amount(c.billDiscountCents)}' : 'Discount', style: const TextStyle(color: inkTeal, fontWeight: FontWeight.w700))),
+                if (f.discounts && view == _View.items) TextButton(onPressed: () => billDiscount(app), child: Text(c.billDiscountCents > 0 ? '-${amount(c.billDiscountCents)}' : 'Discount', style: const TextStyle(color: inkTeal, fontWeight: FontWeight.w700))),
               ],
-              if (way == _Way.type || c.isEmpty) Text(c.discountCents > 0 ? 'Total after ${amount(c.discountCents)} off' : 'Total', style: const TextStyle(color: inkSoft, fontSize: 15)),
+              if (view == _View.bill || c.isEmpty) Text(c.discountCents > 0 ? 'Total after ${amount(c.discountCents)} off' : 'Total', style: const TextStyle(color: inkSoft, fontSize: 15)),
               const SizedBox(width: 8),
               Expanded(
                 child: FittedBox(
@@ -467,7 +497,6 @@ class _SellScreenState extends State<SellScreen> {
   /// One tap to finish: all of it in cash, or all of it in the credit book.
   Future<void> quickPay(AppState app, String method) async {
     if (busy) return;
-    addTyped(app);
     final c = app.cart;
     final total = c.totalCents(app.config!.servicePct);
     if (method == 'credit') {
@@ -500,6 +529,7 @@ class _SellScreenState extends State<SellScreen> {
   Future<void> _done(AppState app, Sale sale) async {
     app.setCart(Cart());
     app.changed();
+    setState(() => view = _View.items);
     await Navigator.push(context, MaterialPageRoute(builder: (_) => ReceiptScreen(saleId: sale.id, justPaid: true)));
   }
 
@@ -515,19 +545,11 @@ class _SellScreenState extends State<SellScreen> {
     app.cartChanged();
   }
 
-  Future<void> holdOrSave(AppState app) async {
-    final c = app.cart;
-    String? label;
-    if (!app.features.tables) {
-      final now = TimeOfDay.now().format(context);
-      label = await askText(context, 'Hold this bill', label: 'Name (optional)', hint: 'e.g. lady in blue');
-      if (label == null) return;
-      if (label.trim().isEmpty) label = 'Held $now';
-    }
-    await app.repo.saveOpenOrder(c, label: label);
+  Future<void> saveTable(AppState app) async {
+    await app.repo.saveOpenOrder(app.cart);
     app.setCart(Cart());
     app.changed();
-    if (mounted) toast(context, app.features.tables ? 'Order saved' : 'Bill on hold');
+    if (mounted) toast(context, 'Order saved');
   }
 
   Future<void> clear(AppState app) async {
@@ -550,39 +572,9 @@ class _SellScreenState extends State<SellScreen> {
   }
 
   Future<void> pay(AppState app) async {
-    addTyped(app);
     final sale = await Navigator.push<Sale>(context, MaterialPageRoute(builder: (_) => const PayScreen()));
     if (sale == null || !mounted) return;
     await _done(app, sale);
-  }
-
-  Future<void> openHeld(AppState app) async {
-    final orders = await app.repo.openOrders();
-    if (!mounted) return;
-    final id = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      builder: (c) => ListView(shrinkWrap: true, children: [
-        const ListTile(title: Text('Bills on hold', style: TextStyle(fontWeight: FontWeight.bold))),
-        for (final o in orders)
-          ListTile(
-            title: Text(o['label'] as String),
-            subtitle: Text(app.money(Cart.decode(o['cart_json'] as String).totalCents(app.config!.servicePct))),
-            trailing: IconButton(icon: const Icon(Icons.delete_outline), onPressed: () async {
-              await app.repo.deleteOpenOrder(o['id'] as String);
-              app.changed();
-              if (c.mounted) Navigator.pop(c);
-            }),
-            onTap: () => Navigator.pop(c, o['id'] as String),
-          ),
-      ]),
-    );
-    if (id == null) return;
-    if (!app.cart.isEmpty) await app.repo.saveOpenOrder(app.cart, label: 'Held ${DateTime.now().hour}:${DateTime.now().minute.toString().padLeft(2, '0')}');
-    final o = orders.firstWhere((x) => x['id'] == id);
-    await app.repo.deleteOpenOrder(id);
-    app.setCart(Cart.decode(o['cart_json'] as String));
-    app.changed();
   }
 
   Future<void> openTables(AppState app) async {
@@ -636,64 +628,83 @@ class DiscountRow extends StatelessWidget {
       );
 }
 
-/// The calculator: big keys, with the price being typed above them.
-class _Keypad extends StatelessWidget {
-  final String typed, currency;
-  final void Function(String key) onKey;
-  const _Keypad({required this.typed, required this.currency, required this.onKey});
+/// Minus, how many, plus. Only a wide plus while there are none on the bill.
+class _PlusMinus extends StatelessWidget {
+  final String? count;
+  final VoidCallback onPlus, onMinus;
+  const _PlusMinus({required this.count, required this.onPlus, required this.onMinus});
+  @override
+  Widget build(BuildContext context) {
+    Widget button(IconData icon, String name, VoidCallback onTap, {bool strong = false}) => Semantics(
+          button: true,
+          label: name,
+          child: Material(
+            color: strong ? brandSecondary : Colors.white,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9), side: BorderSide(color: strong ? brandSecondary : const Color(0xFFC9D4E0))),
+            child: InkWell(borderRadius: BorderRadius.circular(9), onTap: onTap, child: SizedBox(height: 34, width: 38, child: Icon(icon, size: 20, color: brandPrimary))),
+          ),
+        );
+    if (count == null) return Row(children: [Expanded(child: button(Icons.add, 'Add one', onPlus))]);
+    return Row(children: [
+      button(Icons.remove, 'Take one off', onMinus),
+      Expanded(child: FittedBox(fit: BoxFit.scaleDown, child: Text(' $count ', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: brandText)))),
+      button(Icons.add, 'Add one', onPlus, strong: true),
+    ]);
+  }
+}
+
+/// Asks for the price of something that is not saved as an item, with the phone's own keyboard.
+class _OtherItem extends StatefulWidget {
+  const _OtherItem();
+  @override
+  State<_OtherItem> createState() => _OtherItemState();
+}
+
+class _OtherItemState extends State<_OtherItem> {
+  final name = TextEditingController(), price = TextEditingController(), qty = TextEditingController(text: '1');
+
+  @override
+  void dispose() {
+    name.dispose();
+    price.dispose();
+    qty.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    // Smaller keys on short phones, so the bill stays in sight.
-    final h = MediaQuery.sizeOf(context).height < 720 ? 42.0 : 50.0;
-    Widget key(String k, {Widget? face, bool side = false, double? height, String? name}) => Padding(
-          padding: const EdgeInsets.all(4),
-          child: Semantics(
-            label: name,
-            button: true,
-            child: Material(
-              color: side ? mint : Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: side ? const Color(0xFFCFE6E3) : hairline)),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(12),
-                onTap: () => onKey(k),
-                child: SizedBox(height: height ?? h, child: Center(child: face ?? Text(k, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: side ? inkTeal : brandText)))),
-              ),
+    final cents = toCents(price.text), n = double.tryParse(qty.text.trim()) ?? 0;
+    final ok = cents > 0 && n > 0;
+    void done() => Navigator.pop(context, (name: name.text.trim(), cents: cents, qty: round3(n)));
+    const number = TextInputType.numberWithOptions(decimal: true);
+    return AlertDialog(
+      title: const Text('Something not in the list'),
+      scrollable: true,
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        const SizedBox(height: 6),
+        TextField(controller: name, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(labelText: 'What is it? (optional)')),
+        const SizedBox(height: 12),
+        Row(children: [
+          Expanded(
+            flex: 3,
+            child: TextField(
+              controller: price,
+              autofocus: true,
+              keyboardType: number,
+              inputFormatters: moneyInput,
+              decoration: InputDecoration(labelText: 'Price', prefixText: '${context.read<AppState>().config!.currency} '),
+              onChanged: (_) => setState(() {}),
+              onSubmitted: (_) => ok ? done() : null,
             ),
           ),
-        );
-    Widget col(List<Widget> c) => Expanded(child: Column(children: c));
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
-      child: Column(children: [
-        Container(
-          margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          height: 50,
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: brandSecondary, width: 2)),
-          child: Row(children: [
-            Text(typed.isEmpty ? 'Type a price' : currency, style: const TextStyle(color: inkSoft, fontSize: 15)),
-            Expanded(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerRight,
-                child: Text(typed.isEmpty ? '0' : typed.replaceAll('×', ' × '), key: const ValueKey('typed'), style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: typed.isEmpty ? Colors.black26 : brandText)),
-              ),
-            ),
-          ]),
-        ),
-        const SizedBox(height: 4),
-        Row(children: [
-          col([key('1'), key('4'), key('7'), key('00')]),
-          col([key('2'), key('5'), key('8'), key('0')]),
-          col([key('3'), key('6'), key('9'), key('.')]),
-          col([
-            key('back', side: true, name: 'Delete', face: const Icon(Icons.backspace_outlined, color: inkTeal, size: 22)),
-            key('×', side: true, name: 'Times'),
-            key('add', side: true, height: h * 2 + 8, face: const Text('Add', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: inkTeal))),
-          ]),
+          const SizedBox(width: 10),
+          Expanded(flex: 2, child: TextField(controller: qty, keyboardType: number, decoration: const InputDecoration(labelText: 'How many'), onChanged: (_) => setState(() {}), onSubmitted: (_) => ok ? done() : null)),
         ]),
       ]),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        FilledButton(onPressed: ok ? done : null, child: const Text('Add')),
+      ],
     );
   }
 }
@@ -744,32 +755,6 @@ class CartLinesView extends StatelessWidget {
           onTap: () => editLine(context, app, l, onChanged),
         );
       },
-    );
-  }
-}
-
-class CartSheet extends StatelessWidget {
-  const CartSheet({super.key});
-  @override
-  Widget build(BuildContext context) {
-    final app = context.watch<AppState>();
-    final c = app.cart;
-    final svc = app.config!.servicePct;
-    return SizedBox(
-      height: MediaQuery.of(context).size.height * 0.7,
-      child: Column(children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(children: [
-            Text(c.tableName.isEmpty ? 'This bill' : c.tableName, style: Theme.of(context).textTheme.titleMedium),
-            const Spacer(),
-            Text(app.money(c.totalCents(svc)), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-          ]),
-        ),
-        if (svc > 0) Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Align(alignment: Alignment.centerRight, child: Text('includes service charge $svc%: ${amount(c.serviceCents(svc))}'))),
-        const Divider(),
-        Expanded(child: c.isEmpty ? const EmptyState(Icons.shopping_basket, 'Empty') : CartLinesView(onChanged: app.cartChanged)),
-      ]),
     );
   }
 }

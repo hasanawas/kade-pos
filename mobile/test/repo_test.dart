@@ -525,4 +525,12 @@ void main() {
     expect(low.suggestOrder, 50 + 2 * 30 - 40);
     expect((await repo.dashboardCounts()).lowStock, 2);
   });
+
+  test('no number tricks that break in the browser', () {
+    // In JavaScript a shift keeps only 32 bits, so 1 << 52 is 0. It once made every bill total Rs 0.00 on the web.
+    final shift = RegExp(r'\d\s*<<\s*(3[1-9]|[4-9]\d)');
+    for (final f in Directory('lib').listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.dart'))) {
+      expect(shift.hasMatch(f.readAsStringSync()), isFalse, reason: f.path);
+    }
+  });
 }

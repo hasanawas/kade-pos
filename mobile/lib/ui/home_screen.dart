@@ -341,7 +341,7 @@ class _Guide extends StatelessWidget {
     void open(Widget w) => Navigator.push(context, MaterialPageRoute(builder: (_) => w));
     final steps = <(String, String, bool, VoidCallback)>[
       app.portal == Portal.shop
-          ? ('Make your first bill', 'Type a price and tap Paid cash', counts.sales + counts.docs > 0, onSell)
+          ? ('Make your first bill', 'Choose items and tap Paid cash', counts.sales + counts.docs > 0, onSell)
           : ('Add your first order', 'Who it is for, what they want and when', counts.sales + counts.docs > 0, onSell),
       ('Add what you sell', 'Names and prices, so you can tap or scan them', counts.products > 0, () => open(const ProductsScreen())),
       ('Add your logo, phone and address', 'For a detailed bill or receipt', app.logo != null || cfg.phone.isNotEmpty, () => open(const BusinessSettings())),

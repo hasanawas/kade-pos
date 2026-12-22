@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 /// Money is always whole cents (int) so totals never drift.
 int toCents(String s) => ((double.tryParse(s.trim().replaceAll(',', '')) ?? 0) * 100).round();
@@ -453,10 +454,14 @@ class Cart {
   double billDiscountPct;
   String? customerId;
   String tableName;
+
+  /// What the shop calls this bill while it is open, such as "Bill 2" or "lady in blue".
+  String name;
+
   /// The open order this cart came from, so it can be closed when paid.
   String? openOrderId;
 
-  Cart({List<CartLine>? lines, int billDiscountCents = 0, this.billDiscountPct = 0, this.customerId, this.tableName = '', this.openOrderId})
+  Cart({List<CartLine>? lines, int billDiscountCents = 0, this.billDiscountPct = 0, this.customerId, this.tableName = '', this.name = '', this.openOrderId})
       : lines = lines ?? [],
         _discountFixed = billDiscountCents;
 
@@ -473,12 +478,12 @@ class Cart {
   int get lineDiscountCents => lines.fold(0, (s, l) => s + l.discountCents);
   int get discountCents => lineDiscountCents + billDiscountCents;
   int serviceCents(double pct) => pct <= 0 ? 0 : (((subtotalCents - discountCents) * pct) / 100).round();
-  int totalCents(double servicePct) => (subtotalCents - discountCents + serviceCents(servicePct)).clamp(0, 1 << 52);
+  int totalCents(double servicePct) => max(0, subtotalCents - discountCents + serviceCents(servicePct));
   double get itemCount => lines.fold(0.0, (s, l) => s + (l.soldByWeight ? 1 : l.qty));
 
   String encode() => jsonEncode({
         'lines': lines.map((l) => l.toJson()).toList(), 'billDiscountCents': _discountFixed, 'billDiscountPct': billDiscountPct,
-        'customerId': customerId, 'tableName': tableName,
+        'customerId': customerId, 'tableName': tableName, 'name': name,
       });
 
   factory Cart.decode(String s, {String? openOrderId}) {
@@ -489,6 +494,7 @@ class Cart {
       billDiscountPct: ((j['billDiscountPct'] ?? 0) as num).toDouble(),
       customerId: j['customerId'] as String?,
       tableName: (j['tableName'] ?? '') as String,
+      name: (j['name'] ?? '') as String,
       openOrderId: openOrderId,
     );
   }
