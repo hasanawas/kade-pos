@@ -65,11 +65,7 @@ class SplashScreen extends StatelessWidget {
           decoration: const BoxDecoration(gradient: brandGradient),
           alignment: Alignment.center,
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const BrandMark(size: 88),
-            const SizedBox(height: 18),
-            const Text('Mudalali', style: TextStyle(color: Colors.white, fontFamily: 'PlusJakartaSans', fontSize: 34, fontWeight: FontWeight.w800, letterSpacing: -1)),
-            const SizedBox(height: 4),
-            Text('Be the boss of your business', style: TextStyle(color: Colors.white.withValues(alpha: 0.7))),
+            const BrandMark(size: 104),
             const SizedBox(height: 28),
             if (error == null)
               const SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: brandSecondary))

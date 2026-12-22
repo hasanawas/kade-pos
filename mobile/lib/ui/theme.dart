@@ -96,42 +96,54 @@ ThemeData kadeTheme() {
   );
 }
 
-/// The Mudalali mark: a shop awning over a letter M, as on the app icon. Made for navy backgrounds.
+/// The Mudalali logo: a white moustache that reads as an M, on a navy to teal box, as on the app icon.
 class BrandMark extends StatelessWidget {
   final double size;
   const BrandMark({super.key, this.size = 64});
   @override
-  Widget build(BuildContext context) => CustomPaint(size: Size.square(size), painter: const _MarkPainter());
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [0.1, 1], colors: [brandPrimary, brandSecondary]),
+          borderRadius: BorderRadius.circular(size * 0.23),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: size * 0.3, offset: Offset(0, size * 0.08))],
+        ),
+        // A faint edge, so the navy top still shows on navy pages.
+        foregroundDecoration: BoxDecoration(border: Border.all(color: Colors.white.withValues(alpha: 0.16)), borderRadius: BorderRadius.circular(size * 0.23)),
+        child: const CustomPaint(painter: _MoustachePainter()),
+      );
 }
 
-class _MarkPainter extends CustomPainter {
-  const _MarkPainter();
+class _MoustachePainter extends CustomPainter {
+  const _MoustachePainter();
+
+  /// The right half; the left half is its mirror. Same shape as ic_launcher_foreground.xml.
+  static final _half = Path()
+    ..moveTo(0, -40)
+    ..cubicTo(12, -92, 34, -122, 62, -122)
+    ..cubicTo(106, -122, 108, -40, 130, 8)
+    ..cubicTo(142, 34, 172, 32, 178, 8)
+    ..cubicTo(181, -8, 172, -19, 157, -22)
+    ..cubicTo(186, -38, 213, -12, 211, 26)
+    ..cubicTo(207, 80, 166, 106, 126, 104)
+    ..cubicTo(80, 102, 66, 42, 48, 4)
+    ..cubicTo(40, -10, 24, 10, 0, 34)
+    ..close();
 
   @override
   void paint(Canvas canvas, Size size) {
-    // Drawn on a 288 x 288 grid, the same shapes as ic_launcher_foreground.xml.
-    canvas.scale(size.width / 288);
-    for (var i = 0; i < 4; i++) {
-      final stripe = RRect.fromLTRBAndCorners(i * 72, 5, i * 72 + 72, 127, bottomLeft: const Radius.circular(36), bottomRight: const Radius.circular(36));
-      canvas.drawRRect(stripe, Paint()..color = i.isEven ? brandSecondary : Colors.white);
-    }
-    final m = Path()
-      ..moveTo(36, 263)
-      ..lineTo(36, 167)
-      ..lineTo(144, 235)
-      ..lineTo(252, 167)
-      ..lineTo(252, 263);
-    canvas.drawPath(
-      m,
-      Paint()
-        ..color = Colors.white
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 40
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round,
-    );
+    final k = size.width / 512 * 0.95;
+    final paint = Paint()..color = Colors.white;
+    canvas.translate(size.width / 2, size.height * 264 / 512);
+    canvas.scale(k);
+    canvas.drawPath(_half, paint);
+    canvas.scale(-1, 1);
+    canvas.drawPath(_half, paint);
+    // Hides the hairline where the two halves meet.
+    canvas.drawRect(const Rect.fromLTRB(-1, -36, 1, 32), paint);
   }
 
   @override
-  bool shouldRepaint(_MarkPainter oldDelegate) => false;
+  bool shouldRepaint(_MoustachePainter oldDelegate) => false;
 }
