@@ -273,10 +273,14 @@ Future<void> _loadSupplierDemo(Repo repo) async {
 
   final shops = <Customer>[];
   for (final c in [
-    ('Lanka Mini Mart', '0112 345 678', 'Colombo'), ('Perera & Sons', '0114 556 677', 'Colombo'), ('Kandy Super', '0812 223 344', 'Kandy'),
-    ('Sunil Stores', '0777 889 900', 'Kandy'), ('Galle Fresh Mart', '0912 233 445', 'Galle'),
+    ('Lanka Mini Mart', '0112 345 678', 'Colombo', 'Nimal Fernando', '45 Galle Road, Colombo 03', 'PV 12345'),
+    ('Perera & Sons', '0114 556 677', 'Colombo', 'Ruwan Perera', '12 Main Street, Maharagama', ''),
+    ('Kandy Super', '0812 223 344', 'Kandy', 'Fathima Rizwan', '88 Peradeniya Road, Kandy', 'PV 67890'),
+    ('Sunil Stores', '0777 889 900', 'Kandy', 'Sunil Bandara', '3 Temple Road, Katugastota', ''),
+    ('Galle Fresh Mart', '0912 233 445', 'Galle', 'Kamal Silva', '21 Wakwella Road, Galle', ''),
   ]) {
-    shops.add(await repo.saveCustomer(name: c.$1, phone: c.$2, address: '${c.$3} route', priceTier: 'wholesale', route: c.$3, creditLimitCents: 25000000));
+    shops.add(await repo.saveCustomer(name: c.$1, phone: c.$2, address: c.$5, priceTier: 'wholesale', route: c.$3, creditLimitCents: 25000000,
+        contactPerson: c.$4, taxNo: c.$6, payDays: 30, note: c.$3 == 'Kandy' ? 'Deliver on Tuesdays' : ''));
   }
   await repo.saveCustomer(name: 'Walk-in buyer', priceTier: 'retail');
 

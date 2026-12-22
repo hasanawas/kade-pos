@@ -105,28 +105,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
     });
   }
 
-  Future<void> newDoc(AppState app) async {
-    final kinds = app.config!.docKinds;
-    final k = kinds.length == 1
-        ? kinds.first
-        : await showModalBottomSheet<InvoiceKind>(
-            context: context,
-            showDragHandle: true,
-            isScrollControlled: true,
-            builder: (c) => SafeArea(
-              child: SingleChildScrollView(
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  const Padding(padding: EdgeInsets.only(bottom: 4), child: Text('What do you want to make?', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
-                  for (final k in kinds)
-                    ListTile(leading: Icon(docIcon(k), color: brandPrimary), title: Text(k.label), subtitle: Text(k.hint), onTap: () => Navigator.pop(c, k)),
-                  const SizedBox(height: 8),
-                ]),
-              ),
-            ),
-          );
-    if (k == null || !mounted) return;
-    Navigator.push(context, MaterialPageRoute(builder: (_) => InvoiceEditor(kind: k)));
-  }
+  Future<void> newDoc(AppState app) => startNewDoc(context, app);
 
   @override
   Widget build(BuildContext context) {
@@ -625,7 +604,6 @@ class _InvoiceEditorState extends State<InvoiceEditor> {
     final cfg = context.read<AppState>().config!;
     customerId = src?.customerId;
     final pre = widget.customer;
-    if (pre != null) _useCustomer(pre);
     if (pre == null && customerId != null) {
       context.read<AppState>().repo.customers().then((all) {
         final c = all.where((x) => x.id == customerId).firstOrNull;
@@ -642,6 +620,7 @@ class _InvoiceEditorState extends State<InvoiceEditor> {
       _ => null,
     };
     due = widget.existing != null ? widget.existing!.dueDate : (days == null ? null : DateTime(issue.year, issue.month, issue.day + days));
+    if (pre != null) _useCustomer(pre);
     final pct = src?.taxPct ?? cfg.taxPct;
     tax.text = pct == 0 ? '' : (pct % 1 == 0 ? pct.toInt().toString() : pct.toString());
   }
@@ -684,7 +663,15 @@ class _InvoiceEditorState extends State<InvoiceEditor> {
     name.text = c.name;
     phone.text = c.phone;
     email.text = c.email;
-    address.text = c.address;
+    // The address block on the invoice also carries the contact person and VAT number.
+    address.text = [
+      if (c.contactPerson.isNotEmpty) 'Attn: ${c.contactPerson}',
+      if (c.address.isNotEmpty) c.address,
+      if (c.taxNo.isNotEmpty) 'VAT/BR: ${c.taxNo}',
+    ].join('\n');
+    if (c.payDays > 0 && widget.existing == null && widget.kind == InvoiceKind.invoice) {
+      due = DateTime(issue.year, issue.month, issue.day + c.payDays);
+    }
     final was = tier;
     tier = context.read<AppState>().features.wholesale ? c.priceTier : 'retail';
     if (was != tier && lines.isNotEmpty) {
@@ -921,4 +908,55 @@ class _InvoiceEditorState extends State<InvoiceEditor> {
           Text(v, style: TextStyle(fontWeight: bold ? FontWeight.bold : null, fontSize: bold ? 17 : null)),
         ]),
       );
+}
+
+
+/// The kinds of document each portal offers, most used first.
+List<InvoiceKind> docKindsFor(AppState app) {
+  final supplier = app.portal == Portal.supplier;
+  return [
+    InvoiceKind.invoice,
+    if (supplier || app.features.orders) InvoiceKind.salesOrder,
+    InvoiceKind.receipt,
+    InvoiceKind.quotation,
+    InvoiceKind.proforma,
+    InvoiceKind.delivery,
+    InvoiceKind.creditNote,
+    InvoiceKind.purchaseOrder,
+  ];
+}
+
+/// "What do you want to make?": every document type, then opens the editor.
+/// A type that was switched off is switched on when it is first used, so it shows in the lists.
+Future<void> startNewDoc(BuildContext context, AppState app, {Customer? customer}) async {
+  final kinds = docKindsFor(app);
+  final k = await showModalBottomSheet<InvoiceKind>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (c) => SafeArea(
+      child: SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Padding(padding: EdgeInsets.only(bottom: 4), child: Text('What do you want to make?', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
+          for (final k in kinds)
+            ListTile(
+              leading: CircleAvatar(backgroundColor: brandSecondary.withValues(alpha: 0.14), child: Icon(docIcon(k), color: brandPrimary)),
+              title: Text(k.label, style: const TextStyle(fontWeight: FontWeight.w600)),
+              subtitle: Text(k.hint),
+              onTap: () => Navigator.pop(c, k),
+            ),
+          const SizedBox(height: 8),
+        ]),
+      ),
+    ),
+  );
+  if (k == null || !context.mounted) return;
+  final cfg = app.config!;
+  if (!cfg.docKinds.contains(k)) {
+    final c = (await app.repo.config())!;
+    c.enabledDocs = [...c.enabledDocs, k.name];
+    await app.saveConfig(c);
+  }
+  if (!context.mounted) return;
+  Navigator.push(context, MaterialPageRoute(builder: (_) => InvoiceEditor(kind: k, customer: customer)));
 }

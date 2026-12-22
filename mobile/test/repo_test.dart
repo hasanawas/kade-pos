@@ -408,4 +408,10 @@ void main() {
       expect((await r.config())!.portal, role == BusinessRole.supplier ? Portal.supplier : Portal.shop, reason: 'only "both" can switch');
     }
   });
+
+  test('customer details and reminder text', () async {
+    final c = await repo.saveCustomer(name: 'Kandy Super', phone: '0812 223 344', contactPerson: 'Fathima', taxNo: 'PV 1', payDays: 30, note: 'Tuesdays', route: 'Kandy', priceTier: 'wholesale');
+    final back = (await repo.customers()).firstWhere((x) => x.id == c.id);
+    expect((back.contactPerson, back.taxNo, back.payDays, back.note, back.route, back.isShop), ('Fathima', 'PV 1', 30, 'Tuesdays', 'Kandy', true));
+  });
 }

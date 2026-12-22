@@ -123,16 +123,23 @@ class Customer {
 
   /// Delivery route or area, for suppliers with vans and sales reps.
   final String route;
-  Customer({required this.id, required this.name, this.phone = '', this.email = '', this.address = '', this.creditLimitCents = 0, required this.createdAt, this.priceTier = 'retail', this.route = ''});
+
+  /// Who to talk to at a shop or business, its VAT/BR number, how many days it gets to pay (0 = the business default), and notes.
+  final String contactPerson, taxNo, note;
+  final int payDays;
+  Customer({required this.id, required this.name, this.phone = '', this.email = '', this.address = '', this.creditLimitCents = 0, required this.createdAt, this.priceTier = 'retail', this.route = '',
+      this.contactPerson = '', this.taxNo = '', this.payDays = 0, this.note = ''});
   bool get isShop => priceTier == 'wholesale';
   factory Customer.fromMap(Map<String, Object?> m) => Customer(
       id: m['id'] as String, name: m['name'] as String, phone: m['phone'] as String,
       email: (m['email'] as String?) ?? '', address: (m['address'] as String?) ?? '',
       creditLimitCents: m['credit_limit_cents'] as int, createdAt: m['created_at'] as String,
-      priceTier: (m['price_tier'] as String?) ?? 'retail', route: (m['route'] as String?) ?? '');
+      priceTier: (m['price_tier'] as String?) ?? 'retail', route: (m['route'] as String?) ?? '',
+      contactPerson: (m['contact_person'] as String?) ?? '', taxNo: (m['tax_no'] as String?) ?? '', payDays: (m['pay_days'] as int?) ?? 0, note: (m['note'] as String?) ?? '');
   Map<String, Object?> toMap() => {
         'id': id, 'name': name, 'phone': phone, 'email': email, 'address': address,
         'credit_limit_cents': creditLimitCents, 'created_at': createdAt, 'price_tier': priceTier, 'route': route,
+        'contact_person': contactPerson, 'tax_no': taxNo, 'pay_days': payDays, 'note': note,
       };
 }
 

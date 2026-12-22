@@ -18,6 +18,7 @@ import 'production_screen.dart';
 import 'products_screen.dart';
 import 'purchases_screen.dart';
 import 'settings_screen.dart';
+import 'send.dart';
 import 'setup_screen.dart';
 import 'stock_screen.dart';
 
@@ -46,6 +47,7 @@ class HomeScreen extends StatelessWidget {
       if (supplier && f.production && app.isManager) _Action('Production', Icons.precision_manufacturing, const Color(0xFF9333EA), () => open(const ProduceScreen())),
       if (f.invoices && cfg.docKinds.contains(InvoiceKind.invoice))
         _Action('Invoice', Icons.description, brandAccent, () => open(const InvoiceEditor(kind: InvoiceKind.invoice))),
+      if (f.invoices) _Action('All bill types', Icons.note_add, const Color(0xFF0D9488), () => startNewDoc(context, app)),
       if (shop && f.invoices && cfg.docKinds.contains(InvoiceKind.receipt))
         _Action('Cash receipt', Icons.receipt, const Color(0xFF16A34A), () => open(const InvoiceEditor(kind: InvoiceKind.receipt))),
       if (f.invoices && cfg.docKinds.contains(InvoiceKind.quotation))
@@ -60,6 +62,7 @@ class HomeScreen extends StatelessWidget {
       if (shop && f.retail) _Action('Bills', Icons.receipt_long, brandPrimary, () => open(const BillsScreen())),
       if (supplier && f.production && app.isManager) _Action('Made so far', Icons.history, brandPrimary, () => open(const ProductionScreen())),
       if (app.isManager) _Action('Accounts', Icons.insights, brandPrimary, () => open(const AccountsScreen())),
+      if (app.isManager) _Action("Today's summary", Icons.summarize, const Color(0xFF7C3AED), () => shareDaySummary(context, app)),
       if (app.isManager && f.suppliers) _Action('Purchases', Icons.local_shipping, brandPrimary, () => open(const PurchasesScreen())),
     ];
 

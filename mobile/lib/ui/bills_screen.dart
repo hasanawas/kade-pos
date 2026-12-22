@@ -8,6 +8,7 @@ import 'common.dart';
 import 'invoice_pdf.dart';
 import 'invoices_screen.dart';
 import 'receipt.dart';
+import 'send.dart';
 
 class BillsScreen extends StatefulWidget {
   const BillsScreen({super.key});
@@ -94,7 +95,7 @@ class _BillDetailScreenState extends State<BillDetailScreen> {
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
-                OutlinedButton.icon(onPressed: () => shareOrPrint(context, 'Bill ${r.sale.billNo}', text), icon: const Icon(Icons.print), label: const Text('Reprint / share')),
+                FilledButton.icon(onPressed: () => sendBill(context, app, r), icon: const Icon(Icons.send), label: const Text('Send bill')),
                 if (r.sale.status != 'voided')
                   OutlinedButton.icon(onPressed: () => printOrSharePdf(context, app, billAsDoc(r)), icon: const Icon(Icons.picture_as_pdf), label: const Text('A4 invoice')),
                 if (r.sale.status == 'completed') OutlinedButton.icon(onPressed: () => doReturn(app, r), icon: const Icon(Icons.undo), label: const Text('Return items')),

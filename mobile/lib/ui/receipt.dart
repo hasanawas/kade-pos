@@ -11,6 +11,7 @@ import 'package:share_plus/share_plus.dart';
 import '../data/models.dart';
 import '../state/app_state.dart';
 import 'common.dart';
+import 'send.dart';
 
 class ReceiptData {
   final ShopConfig cfg;
@@ -20,7 +21,8 @@ class ReceiptData {
   final String staffName;
   final String? customerName;
   final String? originalBillNo;
-  ReceiptData(this.cfg, this.sale, this.items, this.payments, this.staffName, this.customerName, this.originalBillNo);
+  final String customerPhone;
+  ReceiptData(this.cfg, this.sale, this.items, this.payments, this.staffName, this.customerName, this.originalBillNo, {this.customerPhone = ''});
 }
 
 Future<ReceiptData> loadReceipt(AppState app, String saleId) async {
@@ -28,7 +30,7 @@ Future<ReceiptData> loadReceipt(AppState app, String saleId) async {
   final staff = (await app.repo.staff()).where((x) => x.id == s.staffId).firstOrNull;
   final cust = s.customerId == null ? null : (await app.repo.customers()).where((x) => x.id == s.customerId).firstOrNull;
   final orig = s.originalSaleId == null ? null : await app.repo.sale(s.originalSaleId!);
-  return ReceiptData(app.config!, s, await app.repo.saleItems(saleId), await app.repo.salePayments(saleId), staff?.name ?? '', cust?.name, orig?.billNo);
+  return ReceiptData(app.config!, s, await app.repo.saleItems(saleId), await app.repo.salePayments(saleId), staff?.name ?? '', cust?.name, orig?.billNo, customerPhone: cust?.phone ?? '');
 }
 
 /// A plain-text receipt, 32 characters wide (fits a 58 mm printer and reads well on WhatsApp).
@@ -89,8 +91,8 @@ Future<Uint8List> receiptPdf(String text, {double widthMm = 58}) async {
   return doc.save();
 }
 
-Future<void> shareOrPrint(BuildContext context, String title, String text) async {
-  final choice = await showModalBottomSheet<String>(
+Future<void> shareOrPrint(BuildContext context, String title, String text, {bool printOnly = false}) async {
+  final choice = printOnly ? 'print' : await showModalBottomSheet<String>(
     context: context,
     showDragHandle: true,
     builder: (c) => Column(mainAxisSize: MainAxisSize.min, children: [
@@ -160,7 +162,7 @@ class ReceiptScreen extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Row(children: [
-                Expanded(child: OutlinedButton.icon(onPressed: () => shareOrPrint(context, 'Bill ${r.sale.billNo}', text), icon: const Icon(Icons.print), label: const Text('Print or share'))),
+                Expanded(child: OutlinedButton.icon(onPressed: () => sendBill(context, app, r), icon: const Icon(Icons.send), label: const Text('Send bill'))),
                 if (justPaid) ...[
                   const SizedBox(width: 12),
                   Expanded(child: FilledButton(onPressed: () => Navigator.pop(context), child: const Text('New sale'))),

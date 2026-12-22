@@ -172,9 +172,11 @@ class Repo {
   Future<List<Customer>> customers() async =>
       (await db.query('customers', where: 'deleted = 0', orderBy: 'name COLLATE NOCASE')).map(Customer.fromMap).toList();
 
-  Future<Customer> saveCustomer({String? id, required String name, String phone = '', String email = '', String address = '', int creditLimitCents = 0, String priceTier = 'retail', String route = ''}) async {
+  Future<Customer> saveCustomer({String? id, required String name, String phone = '', String email = '', String address = '', int creditLimitCents = 0, String priceTier = 'retail', String route = '',
+      String contactPerson = '', String taxNo = '', int payDays = 0, String note = ''}) async {
     final existing = id == null ? null : (await db.query('customers', where: 'id = ?', whereArgs: [id])).firstOrNull;
-    final c = Customer(id: id ?? newId(), name: name, phone: phone, email: email, address: address, creditLimitCents: creditLimitCents, createdAt: (existing?['created_at'] as String?) ?? nowIso(), priceTier: priceTier, route: route);
+    final c = Customer(id: id ?? newId(), name: name, phone: phone, email: email, address: address, creditLimitCents: creditLimitCents, createdAt: (existing?['created_at'] as String?) ?? nowIso(), priceTier: priceTier, route: route,
+        contactPerson: contactPerson, taxNo: taxNo, payDays: payDays, note: note);
     await db.insert('customers', {...c.toMap(), 'deleted': 0}, conflictAlgorithm: ConflictAlgorithm.replace);
     return c;
   }
