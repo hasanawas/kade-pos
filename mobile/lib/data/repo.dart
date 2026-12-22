@@ -1185,9 +1185,10 @@ class Repo {
     return (total: total, cash: cash, other: other, unpaid: max(0, total - cash - other));
   }
 
-  /// True when some till sales were only a typed price, so their cost is not known.
-  Future<bool> hasTypedSales(DateTime from, DateTime to) async => (await db.rawQuery(
-          "SELECT 1 FROM sale_items i JOIN sales s ON s.id = i.sale_id WHERE i.product_id LIKE '$typedPrefix%' AND s.status != 'voided' AND s.created_at >= ? AND s.created_at < ? LIMIT 1",
+  /// True when some till sales were a typed price or an item with no cost entered.
+  /// Work such as a haircut costs nothing to sell, so with [services] only typed lines count.
+  Future<bool> hasUnknownCosts(DateTime from, DateTime to, {bool services = false}) async => (await db.rawQuery(
+          "SELECT 1 FROM sale_items i JOIN sales s ON s.id = i.sale_id WHERE (i.product_id LIKE '$typedPrefix%'${services ? '' : ' OR i.cost_cents = 0'}) AND s.status != 'voided' AND s.created_at >= ? AND s.created_at < ? LIMIT 1",
           [from.toUtc().toIso8601String(), to.toUtc().toIso8601String()]))
       .isNotEmpty;
 

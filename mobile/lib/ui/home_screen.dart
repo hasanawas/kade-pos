@@ -20,6 +20,7 @@ import 'sell_screen.dart';
 import 'send.dart';
 import 'settings_screen.dart';
 import 'setup_screen.dart';
+import 'starter_list.dart';
 import 'stats_screen.dart';
 import 'stock_screen.dart';
 
@@ -63,7 +64,7 @@ class HomeScreen extends StatelessWidget {
         for (final e in credit.entries) if (e.value > 0) e.key,
         for (final i in unpaid) if (!i.cancelled && i.balanceCents > 0) i.customerId ?? i.customerName,
       }.length,
-      typed: shop && await repo.hasTypedSales(today.$1, today.$2),
+      typed: shop && await repo.hasUnknownCosts(today.$1, today.$2, services: app.config!.type == BusinessType.services),
     );
   }
 
@@ -86,7 +87,7 @@ class HomeScreen extends StatelessWidget {
       if (portal == Portal.supplier && f.orders) Shortcut(Icons.local_shipping, 'Deliver', orders),
       if (portal == Portal.supplier) Shortcut(Icons.payments, 'Collect', () => open(const InvoicesScreen(initialKind: InvoiceKind.invoice, initialStatus: 'owing'))),
       if (portal == Portal.shop && f.retail) Shortcut(Icons.point_of_sale, 'New bill', sell),
-      if (portal != Portal.supplier && app.isManager) Shortcut(portal == Portal.home ? Icons.cake : Icons.inventory_2, portal == Portal.home ? 'Products' : (menu ? 'Menu' : 'Items'), () => open(const ProductsScreen())),
+      if (portal != Portal.supplier && app.isManager) Shortcut(portal == Portal.home ? Icons.cake : Icons.inventory_2, cfg.itemsWord, () => open(const ProductsScreen())),
       Shortcut(Icons.send, 'Send bill', () => chooseBillToSend(context, app)),
       if (portal == Portal.shop && f.credit) Shortcut(Icons.menu_book, 'Credit book', () => open(const CustomersScreen(owing: true))),
       if (portal == Portal.shop && f.retail) Shortcut(Icons.receipt_long, 'Old bills', () => open(const BillsScreen())),
@@ -344,7 +345,7 @@ class _Guide extends StatelessWidget {
       app.portal == Portal.shop
           ? ('Make your first bill', 'Choose items and tap Paid cash', counts.sales + counts.docs > 0, onSell)
           : ('Add your first order', 'Who it is for, what they want and when', counts.sales + counts.docs > 0, onSell),
-      ('Add what you sell', 'Names and prices, so you can tap or scan them', counts.products > 0, () => open(const ProductsScreen())),
+      ('Add what you sell', 'Names and prices, so a bill takes a few taps', counts.products > 0, () => open(hasStarterList(cfg.type) ? const StarterList() : const ProductsScreen())),
       ('Add your logo, phone and address', 'For a detailed bill or receipt', app.logo != null || cfg.phone.isNotEmpty, () => open(const BusinessSettings())),
       if (app.features.invoices)
         ('Add bank details for invoices', 'So customers know where to pay', cfg.bankDetails.trim().isNotEmpty, () => open(const InvoiceSettings())),

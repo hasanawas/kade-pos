@@ -558,21 +558,23 @@ enum BusinessType { grocery, restaurant, retail, services, manufacturer, home }
 
 extension BusinessTypeX on BusinessType {
   String get label => switch (this) {
-        BusinessType.grocery => 'Grocery or mini mart',
-        BusinessType.restaurant => 'Hotel, restaurant or café',
-        BusinessType.retail => 'Other shop',
-        BusinessType.services => 'Salon, repairs or services',
-        BusinessType.manufacturer => 'Manufacturer, wholesaler or distributor',
+        BusinessType.grocery => 'Small shop',
+        BusinessType.restaurant => 'Small hotel',
+        BusinessType.retail => 'Something else',
+        BusinessType.services => 'Salon',
+        BusinessType.manufacturer => 'Supplier',
         BusinessType.home => 'Home business',
       };
   String get hint => switch (this) {
-        BusinessType.grocery => 'Barcodes, loose goods by weight, stock, credit book',
-        BusinessType.restaurant => 'Menu buttons, tables and open orders, kitchen tickets',
-        BusinessType.retail => 'Pharmacy, hardware, clothing, phone shop and more',
-        BusinessType.services => 'Service buttons, appointments paid later, invoices',
-        BusinessType.manufacturer => 'Production, price for shops, orders from shops, routes',
-        BusinessType.home => 'Orders with a date, advance payments, bills to send, profit on each thing you make',
+        BusinessType.restaurant => 'Rice and curry, tea, café',
+        BusinessType.services => 'Hair, beauty, bridal',
+        BusinessType.grocery => 'Eggs, chicken, vegetables',
+        BusinessType.manufacturer => 'Makes products for shops',
+        BusinessType.home => 'Cakes, sewing, crafts',
+        BusinessType.retail => 'Repairs, classes, any work',
       };
+  /// What this business calls the things it sells.
+  String get items => switch (this) { BusinessType.restaurant => 'Menu', BusinessType.services => 'Services', BusinessType.home || BusinessType.manufacturer => 'Products', _ => 'Items' };
   bool get isSupplier => this == BusinessType.manufacturer;
   bool get sellsServices => this == BusinessType.restaurant || this == BusinessType.services;
 }
@@ -581,20 +583,11 @@ extension BusinessTypeX on BusinessType {
 /// or makes things to order at home.
 enum BusinessRole { shop, supplier, both, home }
 
+/// The businesses Mudalali is made for, offered on the first page: few things to sell, run from a phone.
+const mainTypes = [BusinessType.restaurant, BusinessType.services, BusinessType.grocery, BusinessType.manufacturer, BusinessType.home, BusinessType.retail];
+
 extension BusinessRoleX on BusinessRole {
-  String get label => switch (this) {
-        BusinessRole.shop => 'I have a shop',
-        BusinessRole.supplier => 'I supply shops',
-        BusinessRole.both => 'I do both',
-        BusinessRole.home => 'I work from home',
-      };
-  String get short => switch (this) { BusinessRole.shop => 'Shop', BusinessRole.supplier => 'Supplier', BusinessRole.both => 'Both', BusinessRole.home => 'Home business' };
-  String get hint => switch (this) {
-        BusinessRole.shop => 'Grocery, pharmacy, hardware, salon',
-        BusinessRole.supplier => 'Take orders, deliver and collect',
-        BusinessRole.both => 'Supply shops and sell to the public too',
-        BusinessRole.home => 'Cakes, sewing, food, crafts and more',
-      };
+  String get short => switch (this) { BusinessRole.shop => 'Sell to customers', BusinessRole.supplier => 'Supply shops', BusinessRole.both => 'Both', BusinessRole.home => 'Home business' };
   bool get hasShop => this == BusinessRole.shop || this == BusinessRole.both;
   bool get hasSupplier => this == BusinessRole.supplier || this == BusinessRole.both;
 }
@@ -630,10 +623,10 @@ class Features {
 
   factory Features.preset(BusinessType t) => switch (t) {
         BusinessType.grocery => Features(weighed: true, localNames: true),
-        BusinessType.restaurant => Features(barcode: false, credit: false, tables: true, kitchenTickets: true, menuGrid: true, localNames: true),
+        BusinessType.restaurant => Features(barcode: false, menuGrid: true, localNames: true),
         BusinessType.retail => Features(),
         BusinessType.services => Features(barcode: false, stock: false, menuGrid: true),
-        BusinessType.manufacturer => Features(production: true, wholesale: true, orders: true, retail: false),
+        BusinessType.manufacturer => Features(barcode: false, production: true, wholesale: true, orders: true, retail: false),
         BusinessType.home => Features(orders: true, retail: false),
       };
 
@@ -693,6 +686,10 @@ class ShopConfig {
   InvoiceStyle style;
   Map<String, String> docNotes;
 
+  /// The owner's own word for what they sell, or '' for the usual one of this kind of business.
+  String itemsName;
+  String get itemsWord => itemsName.isEmpty ? type.items : itemsName;
+
   /// How till bills look: modern, table, elegant, big or plain.
   String billDesign;
 
@@ -703,7 +700,7 @@ class ShopConfig {
     this.ownerName = '', this.email = '', this.taxNo = '', this.invoicePrefix = 'INV-', this.quotePrefix = 'QT-',
     this.invoiceTerms = 'Payment due within 14 days.', this.bankDetails = '', this.taxPct = 0,
     this.nextInvoiceNo = 1, this.nextQuoteNo = 1, this.dueDays = 14, this.pinLock = false, this.lastBackupAt = '',
-    Map<String, String>? docPrefixes, Map<String, int>? docNext, List<String>? enabledDocs, InvoiceStyle? style, Map<String, String>? docNotes, this.billDesign = 'modern',
+    Map<String, String>? docPrefixes, Map<String, int>? docNext, List<String>? enabledDocs, InvoiceStyle? style, Map<String, String>? docNotes, this.billDesign = 'modern', this.itemsName = '',
   })  : docPrefixes = docPrefixes ?? {},
         docNext = docNext ?? {},
         enabledDocs = enabledDocs ?? ['invoice', 'quotation', 'receipt', 'delivery', 'creditNote'],
@@ -751,7 +748,7 @@ class ShopConfig {
 
   Map<String, Object?> toJson() => {
         'type': type.name, 'features': features.toJson(), 'shopName': shopName, 'address': address, 'phone': phone,
-        'receiptHeader': receiptHeader, 'receiptFooter': receiptFooter, 'currency': currency, 'country': country, 'billPrefix': billPrefix, 'billDesign': billDesign,
+        'receiptHeader': receiptHeader, 'receiptFooter': receiptFooter, 'currency': currency, 'country': country, 'billPrefix': billPrefix, 'billDesign': billDesign, 'itemsName': itemsName,
         'tableCount': tableCount, 'servicePct': servicePct, 'managerApproval': managerApproval, 'nextBillNo': nextBillNo,
         'ownerName': ownerName, 'email': email, 'taxNo': taxNo, 'invoicePrefix': invoicePrefix, 'quotePrefix': quotePrefix,
         'invoiceTerms': invoiceTerms, 'bankDetails': bankDetails, 'taxPct': taxPct, 'nextInvoiceNo': nextInvoiceNo,
@@ -776,6 +773,7 @@ class ShopConfig {
       billPrefix: (j['billPrefix'] ?? 'A') as String,
       // Businesses from before there was a choice keep the bill they know.
       billDesign: (j['billDesign'] ?? 'plain') as String,
+      itemsName: (j['itemsName'] ?? '') as String,
       tableCount: (j['tableCount'] ?? 0) as int,
       servicePct: ((j['servicePct'] ?? 0) as num).toDouble(),
       managerApproval: (j['managerApproval'] ?? true) as bool,

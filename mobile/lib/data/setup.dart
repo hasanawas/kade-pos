@@ -4,7 +4,7 @@ import 'models.dart';
 import 'repo.dart';
 
 /// First-run setup: creates the shop, its owner, and (optionally) sample products and sales.
-Future<void> setupShop(Repo repo, {required BusinessType type, required String shopName, String address = '', String phone = '', String email = '', String taxNo = '', String currency = 'Rs', String country = 'lk', required String ownerName, String? ownerPin, bool demo = false, BusinessRole? role}) async {
+Future<void> setupShop(Repo repo, {required BusinessType type, required String shopName, String address = '', String phone = '', String email = '', String taxNo = '', String currency = 'Rs', String country = 'lk', required String ownerName, String? ownerPin, bool demo = false, BusinessRole? role, bool barcodes = true}) async {
   await repo.wipe();
   // A supplier on its own is always the manufacturer type; a shop that also supplies keeps its shop type.
   if (role == BusinessRole.supplier) type = BusinessType.manufacturer;
@@ -12,6 +12,7 @@ Future<void> setupShop(Repo repo, {required BusinessType type, required String s
   if (role == BusinessRole.shop && (type == BusinessType.manufacturer || type == BusinessType.home)) type = BusinessType.retail;
   final features = Features.preset(type);
   if (role != null) features.applyRole(role);
+  if (!barcodes) features.barcode = false;
   await repo.saveConfig(ShopConfig(
     type: type,
     features: features,
@@ -123,11 +124,9 @@ const _services = <_Item>[
   ('Facial', '', 'Beauty', 'each', false, 600, 3500, 0),
   ('Manicure', '', 'Beauty', 'each', false, 200, 2000, 0),
   ('Threading', '', 'Beauty', 'each', false, 0, 400, 0),
+  ('Pedicure', '', 'Beauty', 'each', false, 250, 2500, 0),
+  ('Hair straightening', '', 'Hair', 'each', false, 2500, 12000, 0),
   ('Bridal dressing', '', 'Packages', 'each', false, 8000, 45000, 0),
-  ('Phone screen replacement', '', 'Repairs', 'each', false, 4500, 8500, 0),
-  ('Battery replacement', '', 'Repairs', 'each', false, 2200, 4000, 0),
-  ('Software service', '', 'Repairs', 'each', false, 0, 1500, 0),
-  ('Labour per hour', '', 'Repairs', 'each', false, 0, 1200, 0),
 ];
 
 Future<void> _loadDemo(Repo repo, BusinessType type) async {

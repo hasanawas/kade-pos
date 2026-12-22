@@ -14,6 +14,7 @@ import 'receipt.dart';
 import 'products_screen.dart';
 import 'scan_actions.dart';
 import 'shift_screen.dart';
+import 'starter_list.dart';
 
 class SellScreen extends StatefulWidget {
   const SellScreen({super.key});
@@ -263,7 +264,7 @@ class _SellScreenState extends State<SellScreen> {
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(color: const Color(0xFFE6ECF2), borderRadius: BorderRadius.circular(12)),
       child: Row(children: [
-        part(Icons.inventory_2_outlined, 'Items', view == _View.items, () => setState(() => view = _View.items)),
+        part(Icons.inventory_2_outlined, app.config!.itemsWord, view == _View.items, () => setState(() => view = _View.items)),
         part(Icons.receipt_long, n == 0 ? 'This bill' : 'This bill (${numText(n)})', view == _View.bill, () => setState(() => view = _View.bill)),
         if (app.features.barcode) part(Icons.qr_code_scanner, 'Scan', false, scan),
       ]),
@@ -407,8 +408,8 @@ class _SellScreenState extends State<SellScreen> {
         EmptyState(
           Icons.inventory_2,
           app.isManager ? 'Add what you sell first. Then you can sell it from here.' : 'No items yet. Ask the owner to add them.',
-          action: app.isManager ? 'Add your first item' : null,
-          onAction: addItem,
+          action: app.isManager ? (hasStarterList(app.config!.type) ? 'Choose from a ready list' : 'Add your first item') : null,
+          onAction: hasStarterList(app.config!.type) ? () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StarterList())) : addItem,
         ),
         Center(child: TextButton.icon(style: TextButton.styleFrom(foregroundColor: inkTeal), onPressed: () => addOther(app), icon: const Icon(Icons.edit_note), label: const Text('Or just type a price'))),
       ]);

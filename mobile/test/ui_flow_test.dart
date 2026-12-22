@@ -109,12 +109,14 @@ void main() {
   testWidgets('restaurant: table order, kitchen, pay, receipt', (t) async {
     final app = await boot(t, BusinessType.restaurant, pin: true);
     await snap('01-login');
+    // Tables and kitchen tickets are switched on by hotels that need them.
+    await t.runAsync(() => app.saveConfig(app.config!..features.tables = true..features.kitchenTickets = true..features.credit = false));
     await enterPin(t, '0000');
     // A hotel sees its bills and the bottles it counts. Cooked food is not counted.
     expect(find.text('Items you have'), findsOneWidget);
     expect(find.text('Ginger beer (bottle)', skipOffstage: false), findsOneWidget);
     await snap('02a-hotel-home');
-    await t.tap(find.text('Sell'));
+    await t.tap(find.widgetWithText(NavigationDestination, 'New bill'));
     await settle(t);
     expect(find.text('Takeaway'), findsWidgets);
 
@@ -709,7 +711,7 @@ void main() {
     await boot(t, BusinessType.manufacturer);
     await t.tap(find.widgetWithText(NavigationDestination, 'More'));
     await settle(t);
-    await t.tap(find.text('Items'));
+    await t.tap(find.text('Products'));
     await settle(t, 20);
     expect(find.textContaining('left'), findsWidgets);
     await snap('42-items');
@@ -774,7 +776,7 @@ void main() {
     final app = await boot(t, null);
     expect(find.text('What do you do?'), findsOneWidget);
     await snap('02-setup-role');
-    await t.tap(find.text('I supply shops'));
+    await t.tap(find.text('Supplier'));
     await settle(t);
     expect(find.text('What kind of shop is it?'), findsNothing);
     await t.enterText(find.widgetWithText(TextField, 'Business name'), 'Lanka Spices');
@@ -892,6 +894,53 @@ void main() {
     await settle(t);
     expect(app.config!.style.template, 'elegant');
     expect((await t.runAsync(() => app.repo.config()))!.billDesign, 'plain', reason: 'saved');
+  });
+
+  testWidgets('hotel, salon, small shop: first page, ready list, first bill', (t) async {
+    for (final (type, name, items) in [
+      (BusinessType.restaurant, 'Hotel Sampath', ['Plain tea', 'Chicken kottu', 'Water bottle']),
+      (BusinessType.services, 'Salon Nimali', ['Haircut (men)', 'Facial']),
+      (BusinessType.grocery, 'Sunil Farm Shop', ['Eggs', 'Chicken']),
+    ]) {
+      final k = type.name;
+      final app = await boot(t, null);
+      await t.enterText(find.byType(TextField).first, name);
+      await t.tap(find.text(type.label));
+      await settle(t);
+      if (type == BusinessType.restaurant) await snap('95-kinds');
+      await tapVisible(t, find.text('Start'));
+      await settle(t, 30);
+      expect(app.config!.type, type);
+      expect(find.text('Scan'), findsNothing, reason: 'no barcodes here');
+      await snap('95-new-$k');
+      await t.tap(find.widgetWithText(NavigationDestination, 'New bill'));
+      await settle(t);
+      await t.tap(find.text('Choose from a ready list'));
+      await settle(t);
+      for (final i in items) {
+        final row = find.ancestor(of: find.text(i), matching: find.byType(Row)).first;
+        await t.ensureVisible(row);
+        await t.enterText(find.descendant(of: row, matching: find.byType(TextField)).last, '100');
+        if (i == 'Water bottle' || type == BusinessType.grocery) await t.enterText(find.descendant(of: row, matching: find.byType(TextField)).first, '24');
+        await t.pump();
+      }
+      await snap('96-list-$k');
+      await t.tap(find.text('Save ${items.length}'));
+      await settle(t, 30);
+      expect((await t.runAsync(() => app.repo.products()))!.length, items.length);
+      await t.tap(find.text(items.first));
+      await settle(t);
+      await snap('97-bill-$k');
+      await t.tap(find.text('Paid cash'));
+      await settle(t, 20);
+      await t.tap(find.text('New sale'));
+      await settle(t);
+      await t.pageBack();
+      await settle(t, 20);
+      await snap('98-home-$k');
+      if (type == BusinessType.restaurant) expect((await t.runAsync(() => app.repo.stockLevels()))!.values, contains(24));
+      await t.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('language: chosen on the first page, changed from Home, remembered', (t) async {

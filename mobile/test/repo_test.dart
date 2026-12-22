@@ -414,7 +414,7 @@ void main() {
     expect((await repo.stockLevels()).keys.where(isTypedPrice), isEmpty);
     final n = DateTime.now();
     final from = DateTime(n.year, n.month, n.day), to = DateTime(n.year, n.month, n.day + 1);
-    expect(await repo.hasTypedSales(from, to), isTrue);
+    expect(await repo.hasUnknownCosts(from, to), isTrue);
     final split = await repo.salesSplit(from, to);
     expect((split.total, split.cash, split.unpaid), (39000, 39000, 0));
     expect((await repo.report(from, to)).top.length, 1, reason: 'typed prices are one line in the report');

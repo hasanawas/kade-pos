@@ -160,14 +160,14 @@ class FeatureSettings extends StatelessWidget {
         ListTile(
           title: const Text('What you do'),
           subtitle: Text(switch (c.role) {
-            BusinessRole.shop => 'Shop pages only',
-            BusinessRole.supplier => 'Supplier pages only',
-            BusinessRole.both => 'Shop and supplier: change between them at the top of Home',
+            BusinessRole.shop => 'Bills for your customers',
+            BusinessRole.supplier => 'Orders from shops, delivery and money to collect',
+            BusinessRole.both => 'Both: change between them at the top of Home',
             BusinessRole.home => 'Orders, bills and profit for things you make',
           }),
           trailing: DropdownButton<BusinessRole>(
             value: c.role,
-            items: [for (final r in BusinessRole.values) DropdownMenuItem(value: r, child: Text(r.short))],
+            items: [for (final r in {BusinessRole.shop, BusinessRole.supplier, BusinessRole.both, c.role}) DropdownMenuItem(value: r, child: Text(r.short))],
             onChanged: (r) => r == null || r == c.role
                 ? null
                 : set(() {
@@ -191,7 +191,7 @@ class FeatureSettings extends StatelessWidget {
           subtitle: Text('${c.type.label}. Changing it resets the switches below to suit that business.'),
           trailing: DropdownButton<BusinessType>(
             value: c.type,
-            items: [for (final t in BusinessType.values) DropdownMenuItem(value: t, child: Text(t.name[0].toUpperCase() + t.name.substring(1)))],
+            items: [for (final t in {...mainTypes, c.type}) DropdownMenuItem(value: t, child: Text(t.label))],
             onChanged: (t) => t == null
                 ? null
                 : set(() {
@@ -203,6 +203,15 @@ class FeatureSettings extends StatelessWidget {
                     if (t == BusinessType.restaurant && c.tableCount == 0) c.tableCount = 10;
                   }),
           ),
+        ),
+        ListTile(
+          title: const Text('What you call the things you sell'),
+          subtitle: Text(c.itemsWord),
+          trailing: const Icon(Icons.edit_outlined),
+          onTap: () async {
+            final v = await askText(context, 'What you call the things you sell', label: 'Name', initial: c.itemsName, hint: 'e.g. Menu, Services, Cakes, Classes');
+            if (v != null) await set(() => c.itemsName = v.trim());
+          },
         ),
         const Divider(),
         sw('Shop counter', 'Make bills at the counter: type prices, tap items or scan', f.retail, (v) => f.retail = v),

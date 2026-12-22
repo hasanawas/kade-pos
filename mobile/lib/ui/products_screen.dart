@@ -10,6 +10,7 @@ import 'common.dart';
 import 'photos.dart';
 import 'production_screen.dart';
 import 'scan_screen.dart';
+import 'starter_list.dart';
 
 class ProductsScreen extends StatefulWidget {
   const ProductsScreen({super.key});
@@ -26,14 +27,15 @@ class _ProductsScreenState extends State<ProductsScreen> {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    final menu = app.config!.type == BusinessType.restaurant;
     return Scaffold(
-      appBar: AppBar(title: Text(menu ? 'Menu items' : 'Items'), actions: [
+      appBar: AppBar(title: Text(app.config!.itemsWord), actions: [
         PopupMenuButton<String>(
           tooltip: tr('More choices'),
           onSelected: (v) {
             if (v == 'groups') {
               Navigator.push(context, MaterialPageRoute(builder: (_) => const CategoriesScreen()));
+            } else if (v == 'list') {
+              Navigator.push(context, MaterialPageRoute(builder: (_) => const StarterList()));
             } else if (v == 'hidden') {
               setState(() {
                 show = 'hidden';
@@ -48,6 +50,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
             CheckedPopupMenuItem(value: 'price', checked: sort == 'price', child: const Text('Highest price first')),
             if (app.features.stock) CheckedPopupMenuItem(value: 'stock', checked: sort == 'stock', child: const Text('Lowest stock first')),
             const PopupMenuDivider(),
+            if (hasStarterList(app.config!.type)) const PopupMenuItem(value: 'list', child: Text('Add from the ready list')),
             const PopupMenuItem(value: 'groups', child: Text('Groups of items')),
             const PopupMenuItem(value: 'hidden', child: Text('Show hidden items')),
           ],
@@ -124,7 +127,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
             ),
             Expanded(
               child: shown.isEmpty
-                  ? EmptyState(Icons.inventory_2, products.isEmpty ? 'Tap Add item to add the first thing you sell.' : 'Nothing found here.')
+                  ? products.isEmpty && hasStarterList(app.config!.type)
+                      ? EmptyState(Icons.checklist, 'Start from a ready list: type your prices and save.', action: 'Open the list', onAction: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StarterList())))
+                      : EmptyState(Icons.inventory_2, products.isEmpty ? 'Tap Add item to add the first thing you sell.' : 'Nothing found here.')
                   : ListView.separated(
                       padding: const EdgeInsets.only(bottom: 88),
                       itemCount: shown.length,
@@ -183,7 +188,7 @@ class _ProductFormState extends State<ProductForm> {
   late String? cat = widget.product?.categoryId;
   late bool weight = widget.product?.soldByWeight ?? false;
   // Food and things made to order are not counted, unless a number is typed or the switch is on.
-  late final madeToOrder = {BusinessType.home, BusinessType.restaurant}.contains(context.read<AppState>().config?.type);
+  late final madeToOrder = {BusinessType.home, BusinessType.restaurant, BusinessType.services}.contains(context.read<AppState>().config?.type);
   late bool track = widget.product?.trackStock ?? !madeToOrder;
   late bool active = widget.product?.active ?? true;
   late bool material = widget.product?.isMaterial ?? false;
