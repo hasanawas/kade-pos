@@ -13,6 +13,7 @@ import 'photos.dart';
 import 'production_screen.dart';
 import 'scan_screen.dart';
 import 'starter_list.dart';
+import '../data/pictures.dart';
 
 class ProductsScreen extends StatefulWidget {
   const ProductsScreen({super.key});
@@ -141,7 +142,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                         final st = levels[p.id] ?? 0;
                         final low = app.features.stock && p.trackStock && st <= p.reorderLevel;
                         return ListTile(
-                          leading: ProductThumb(photos[p.id], icon: p.isMaterial ? Icons.grain : Icons.inventory_2_outlined),
+                          leading: ProductThumb(photos[p.id], name: p.name, icon: p.isMaterial ? Icons.grain : Icons.inventory_2_outlined),
                           title: Text(p.name, style: TextStyle(fontWeight: FontWeight.w600, color: p.active || p.isMaterial ? null : Colors.grey)),
                           subtitle: Text([
                             if (p.nameLocal.isNotEmpty) p.nameLocal,
@@ -268,13 +269,13 @@ class _ProductFormState extends State<ProductForm> {
               });
             },
             child: Stack(children: [
-              ProductThumb(photo, size: 84, icon: Icons.add_a_photo_outlined),
-              if (photo == null)
+              ProductThumb(photo, name: name.text, size: 84, icon: Icons.add_a_photo_outlined),
+              if (photo == null && pictureFor(name.text) == null)
                 const Positioned(bottom: 6, left: 0, right: 0, child: Text('Photo', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Color(0xFF8DA2B5)))),
             ]),
           ),
           const SizedBox(width: 14),
-          Expanded(child: TextField(controller: name, autofocus: widget.product == null, decoration: InputDecoration(labelText: tr('Name *')))),
+          Expanded(child: TextField(controller: name, autofocus: widget.product == null, onChanged: (_) => setState(() {}), decoration: InputDecoration(labelText: tr('Name *')))),
         ]),
         if (f.production || app.config!.type == BusinessType.home) ...[
           gap,

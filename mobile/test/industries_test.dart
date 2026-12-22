@@ -1,9 +1,12 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kade_pos/data/industries.dart';
 import 'package:kade_pos/data/industry_list.dart';
 import 'package:kade_pos/data/models.dart';
+import 'package:kade_pos/data/picture_words.dart';
+import 'package:kade_pos/data/pictures.dart';
 import 'package:kade_pos/data/repo.dart';
 import 'package:kade_pos/data/db.dart';
 import 'package:kade_pos/data/setup.dart';
@@ -36,6 +39,9 @@ void main() {
     addTearDown(() => appLang = AppLang.en);
     for (final l in [AppLang.si, AppLang.ta]) {
       appLang = l;
+      for (final (g, _) in pictureWords) {
+        expect(tr(g), isNot(g), reason: '${l.name}: $g');
+      }
       for (final i in industries) {
         for (final w in [i.group, for (final (g, _) in i.readyList()) g, i.label, i.hint, ...usualCosts(i), for (final d in [...i.details, ...i.bill]) d.label]) {
           if (w == 'IMEI number') continue;
@@ -43,6 +49,37 @@ void main() {
         }
       }
     }
+  });
+
+  test('every ready item has a picture that is in the app', () {
+    for (final (_, pics) in pictureWords) {
+      for (final id in pics.keys) {
+        expect(File(pictureAsset(id)).existsSync(), isTrue, reason: id);
+      }
+    }
+    for (final i in industries) {
+      for (final (_, l) in i.readyList(materials: true)) {
+        for (final x in l) {
+          expect(pictureFor(x.name), isNotNull, reason: '${i.id} ${x.name}');
+        }
+      }
+    }
+    expect(pictureFor('Special fish bun'), pictureFor('Bun'), reason: 'the last word says what it is');
+    expect(pictureFor('Dog food'), pictureFor('Puppy'));
+    expect(pictureFor('Cup cakes (box of 12)'), pictureFor('Cup cake'));
+    expect(pictureFor('බිත්තර'), pictureFor('Eggs'), reason: 'typed in Sinhala');
+    expect(pictureFor('Qwerty'), isNull);
+  });
+
+  test('a changed ready list is kept, and another industry starts afresh', () {
+    final c = ShopConfig(type: BusinessType.retail, features: Features(), shopName: 'Test', industry: 'bakery');
+    final l = c.ownReadyList;
+    l.first.$2[0] = (name: 'Big loaf', local: '', unit: 'each', counted: true, material: false, photo: 'AAAA');
+    c.ownReadyList = l;
+    final back = ShopConfig.fromJson(jsonDecode(jsonEncode(c.toJson())) as Map<String, dynamic>);
+    expect(back.ownReadyList.first.$2.first, l.first.$2.first);
+    back.useIndustry(industryById('clothes'), BusinessRole.shop);
+    expect(back.readyList, isNull);
   });
 
   test('each one sets the app up its own way', () async {

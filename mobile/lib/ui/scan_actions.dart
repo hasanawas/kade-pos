@@ -74,7 +74,7 @@ Future<void> scanAnything(BuildContext context, AppState app, {required VoidCall
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                 child: Row(children: [
-                  ProductThumb(photo, size: 64),
+                  ProductThumb(photo, name: p.name, size: 64),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
