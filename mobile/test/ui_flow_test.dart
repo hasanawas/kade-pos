@@ -10,6 +10,7 @@ import 'package:kade_pos/main.dart';
 import 'package:kade_pos/ui/businesses_screen.dart';
 import 'package:kade_pos/ui/item_picker.dart';
 import 'package:kade_pos/ui/l10n.dart';
+import 'package:kade_pos/ui/settings_screen.dart';
 import 'package:kade_pos/ui/stats_screen.dart';
 import 'package:kade_pos/ui/bill_slip.dart';
 import 'package:kade_pos/ui/brand.dart';
@@ -82,6 +83,14 @@ Future<AppState> boot(WidgetTester t, BusinessType? type, {bool pin = false, Bus
   await t.pumpWidget(ChangeNotifierProvider.value(value: app, child: const KadePosApp()));
   await settle(t);
   return app;
+}
+
+/// The first pages: who they are, then the industry. The name page is next.
+Future<void> pickKind(WidgetTester t, String role, String industry) async {
+  await tapVisible(t, find.text(role));
+  await settle(t);
+  await tapVisible(t, find.text(industry));
+  await settle(t);
 }
 
 Future<void> enterPin(WidgetTester t, String pin) async {
@@ -344,6 +353,12 @@ void main() {
     expect(find.text('MUDALALI'), findsOneWidget);
     expect(find.text(brandCaption), findsOneWidget);
     await snap('10-setup');
+    expect(find.byType(TextField), findsNothing, reason: 'one question first');
+    for (final k in ['Shop owner', 'Supplier', 'Both']) {
+      expect(find.text(k), findsOneWidget);
+    }
+    await pickKind(t, 'Shop owner', 'Something else');
+    await snap('10a-name');
     expect(find.widgetWithText(TextField, 'Phone'), findsNothing, reason: 'only the name to start');
     await t.enterText(find.widgetWithText(TextField, 'Business name'), 'Perera Hardware');
     await tapVisible(t, find.text('Start'));
@@ -443,6 +458,8 @@ void main() {
     await settle(t);
     await t.tap(find.text('Add a business'));
     await settle(t);
+    await snap('14b-add-business');
+    await pickKind(t, 'Shop owner', 'Salon');
     await t.enterText(find.widgetWithText(TextField, 'Business name'), 'Nimal Salon');
     await settle(t, 20);
     await tapVisible(t, find.text('Create business'));
@@ -774,11 +791,24 @@ void main() {
 
   testWidgets('first run: pick supplier', (t) async {
     final app = await boot(t, null);
-    expect(find.text('What do you do?'), findsOneWidget);
-    await snap('02-setup-role');
+    await t.tap(find.text('Shop owner'));
+    await settle(t);
+    await snap('02-industry-shop');
+    expect(find.text('Salon'), findsOneWidget);
+    // Back to change the answer, with the arrow and with the phone's own back button.
+    await t.tap(find.byTooltip('Back'));
+    await settle(t);
+    await t.tap(find.text('Both'));
+    await settle(t);
+    await snap('02-industry-both');
+    await t.binding.handlePopRoute();
+    await settle(t);
     await t.tap(find.text('Supplier'));
     await settle(t);
-    expect(find.text('What kind of shop is it?'), findsNothing);
+    expect(find.text('Salon'), findsNothing);
+    await snap('02-industry-supplier');
+    await tapVisible(t, find.text('Distributor'));
+    await settle(t);
     await t.enterText(find.widgetWithText(TextField, 'Business name'), 'Lanka Spices');
     await tapVisible(t, find.text('Change'));
     await settle(t);
@@ -795,6 +825,8 @@ void main() {
     expect(app.money(150000), '₹ 1,500.00');
     expect(app.config!.role, BusinessRole.supplier);
     expect(app.config!.type, BusinessType.manufacturer);
+    expect(app.config!.industry, 'distributor');
+    expect(app.config!.features.production, isFalse, reason: 'a distributor does not make products');
     expect(find.widgetWithText(NavigationDestination, 'Orders'), findsOneWidget);
     expect(find.byType(SegmentedButton<Portal>), findsNothing);
   });
@@ -850,6 +882,14 @@ void main() {
     await settle(t);
     await snap('71-small-bill');
     expect(find.text('Paid cash').hitTestable(), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+    await boot(t, null);
+    t.view.physicalSize = const Size(720, 1280);
+    t.view.devicePixelRatio = 2;
+    await settle(t);
+    await snap('72-small-first');
+    await pickKind(t, 'Both', 'Drinks');
+    expect(find.text('Start').hitTestable(), findsOneWidget);
   });
 
   testWidgets('designs: five for bills, five for invoices, picked by picture', (t) async {
@@ -897,17 +937,15 @@ void main() {
   });
 
   testWidgets('hotel, salon, shop: first page, ready list, first bill', (t) async {
-    for (final (type, name, items) in [
-      (BusinessType.restaurant, 'Hotel Sampath', ['Plain tea', 'Chicken kottu', 'Water bottle']),
-      (BusinessType.services, 'Salon Nimali', ['Haircut (men)', 'Facial']),
-      (BusinessType.grocery, 'Sunil Farm Shop', ['Eggs', 'Chicken']),
+    for (final (type, industry, name, items) in [
+      (BusinessType.restaurant, 'Hotel or restaurant', 'Hotel Sampath', ['Plain tea', 'Chicken kottu', 'Water bottle']),
+      (BusinessType.services, 'Salon', 'Salon Nimali', ['Haircut (men)', 'Facial']),
+      (BusinessType.grocery, 'Food shop', 'Sunil Farm Shop', ['Eggs', 'Chicken']),
     ]) {
       final k = type.name;
       final app = await boot(t, null);
+      await pickKind(t, 'Shop owner', industry);
       await t.enterText(find.byType(TextField).first, name);
-      await t.tap(find.text(type.label));
-      await settle(t);
-      if (type == BusinessType.restaurant) await snap('95-kinds');
       await tapVisible(t, find.text('Start'));
       await settle(t, 30);
       expect(app.config!.type, type);
@@ -945,6 +983,7 @@ void main() {
 
   testWidgets('kg: add a product by weight, sell it, change it back to pieces', (t) async {
     final app = await boot(t, null);
+    await pickKind(t, 'Shop owner', 'Hotel or restaurant');
     await t.enterText(find.byType(TextField).first, 'Sampath Hotel');
     await tapVisible(t, find.text('Start'));
     await settle(t, 30);
@@ -974,18 +1013,38 @@ void main() {
     expect((q.unit, q.soldByWeight), ('each', false));
   });
 
+  testWidgets('both: a bakery gets both sides, and can change its industry later', (t) async {
+    final app = await boot(t, null);
+    await pickKind(t, 'Both', 'Bakery products');
+    await t.enterText(find.byType(TextField).first, 'Perera Bakery');
+    await tapVisible(t, find.text('Start'));
+    await settle(t, 30);
+    expect(app.config!.role, BusinessRole.both);
+    expect(find.byType(SegmentedButton<Portal>), findsOneWidget);
+    Navigator.push(t.element(find.byType(Scaffold).first), MaterialPageRoute<void>(builder: (_) => const FeatureSettings()));
+    await settle(t);
+    await snap('09a-industry-setting');
+    await t.tap(find.text('Bakery products'));
+    await settle(t);
+    await t.tap(find.text('Drinks').last);
+    await settle(t, 20);
+    expect((app.config!.industry, app.config!.role), ('drinks', BusinessRole.both));
+  });
+
   testWidgets('language: chosen on the first page, changed from Home, remembered', (t) async {
     addTearDown(() => appLang = AppLang.en);
     final first = await boot(t, null);
-    await t.enterText(find.byType(TextField).first, 'Nimal Stores');
     await t.tap(find.text('தமிழ்'));
     await settle(t);
     await snap('80-first-page-ta');
-    expect(find.text('Nimal Stores'), findsOneWidget, reason: 'what was typed stays');
+    expect(find.text('Which one are you?'), findsNothing);
     await t.tap(find.text('සිංහල'));
     await settle(t);
     await snap('81-first-page-si');
     expect(await t.runAsync(() => first.registry.setting('lang')), 'si');
+    await t.tap(find.text(tr('Shop owner')));
+    await settle(t);
+    await snap('81a-industry-si');
 
     for (final (lang, items) in [(AppLang.si, 'බඩු'), (AppLang.ta, 'பொருட்கள்')]) {
       final app = await boot(t, BusinessType.grocery, role: BusinessRole.shop);

@@ -16,7 +16,7 @@ class LoginScreen extends StatelessWidget {
         child: Center(
           child: SingleChildScrollView(
             child: Column(children: [
-              BrandAvatar(logo: app.logo, type: app.config!.type, size: 72),
+              BrandAvatar(logo: app.logo, config: app.config!, size: 72),
               const SizedBox(height: 8),
               Text(app.config!.shopName, style: Theme.of(context).textTheme.headlineSmall),
               const Text('Enter your PIN'),

@@ -408,8 +408,8 @@ class _SellScreenState extends State<SellScreen> {
         EmptyState(
           Icons.inventory_2,
           app.isManager ? 'Add what you sell first. Then you can sell it from here.' : 'No items yet. Ask the owner to add them.',
-          action: app.isManager ? (hasStarterList(app.config!.type) ? 'Choose from a ready list' : 'Add your first item') : null,
-          onAction: hasStarterList(app.config!.type) ? () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StarterList())) : addItem,
+          action: app.isManager ? (hasStarterList(app.config!) ? 'Choose from a ready list' : 'Add your first item') : null,
+          onAction: hasStarterList(app.config!) ? () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StarterList())) : addItem,
         ),
         Center(child: TextButton.icon(style: TextButton.styleFrom(foregroundColor: inkTeal), onPressed: () => addOther(app), icon: const Icon(Icons.edit_note), label: const Text('Or just type a price'))),
       ]);
