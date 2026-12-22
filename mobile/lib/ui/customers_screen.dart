@@ -1,5 +1,4 @@
-import 'package:intl/intl.dart';
-import 'package:material_ui/material_ui.dart';
+import 'ui.dart';
 import 'package:provider/provider.dart';
 
 import '../data/models.dart';
@@ -29,7 +28,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(widget.owing ? 'Credit book' : (wholesale ? 'Customers and shops' : 'Customers')), actions: [
         IconButton(
-          tooltip: byOwed ? 'Sort by name' : 'Who owes most first',
+          tooltip: tr(byOwed ? 'Sort by name' : 'Who owes most first'),
           icon: Icon(byOwed ? Icons.sort_by_alpha : Icons.trending_down),
           onPressed: () => setState(() => byOwed = !byOwed),
         ),
@@ -59,7 +58,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
           if (byOwed) shown.sort((a, b) => (bal[b.id] ?? 0).compareTo(bal[a.id] ?? 0));
           return ListView(children: [
             Padding(padding: const EdgeInsets.all(8), child: Kpi('Customers owe you', app.money(owed))),
-            Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Name or phone'), onChanged: (v) => setState(() => q = v))),
+            Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: TextField(decoration: InputDecoration(prefixIcon: Icon(Icons.search), hintText: tr('Name or phone')), onChanged: (v) => setState(() => q = v))),
             SizedBox(
               height: 48,
               child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 8), children: [
@@ -153,7 +152,7 @@ class _CustomerFormState extends State<CustomerForm> {
             maxLines: lines,
             minLines: 1,
             textCapitalization: words ? TextCapitalization.words : TextCapitalization.none,
-            decoration: InputDecoration(labelText: label, hintText: hint, prefixIcon: Icon(icon)),
+            decoration: InputDecoration(labelText: tr(label), hintText: hint == null ? null : tr(hint), prefixIcon: Icon(icon)),
           ),
         );
     Widget section(String title) => Padding(
@@ -261,7 +260,7 @@ class CustomerDetail extends StatelessWidget {
                         dense: true,
                         leading: Icon(docIcon(i.kind), color: brandPrimary),
                         title: Text('${i.number} · ${app.money(i.totalCents)}'),
-                        subtitle: Text(DateFormat('d MMM yyyy').format(i.issueDate)),
+                        subtitle: Text(uiDate('d MMM yyyy').format(i.issueDate)),
                         trailing: StatusChip(i.status),
                         onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => InvoiceDetail(id: i.id))),
                       ),
@@ -273,7 +272,7 @@ class CustomerDetail extends StatelessWidget {
               ListTile(
                 dense: true,
                 title: Text(r['note'] as String),
-                subtitle: Text(DateFormat('d MMM yyyy').format(DateTime.parse(r['created_at'] as String).toLocal())),
+                subtitle: Text(uiDate('d MMM yyyy').format(DateTime.parse(r['created_at'] as String).toLocal())),
                 trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
                   Text(amount(r['amount_cents'] as int), style: TextStyle(color: (r['amount_cents'] as int) < 0 ? brandPrimary : null, fontWeight: FontWeight.w600)),
                   Text('bal ${amount(bal)}', style: const TextStyle(fontSize: 11)),

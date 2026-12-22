@@ -1,10 +1,10 @@
-import 'package:intl/intl.dart';
-import 'package:material_ui/material_ui.dart';
+import 'ui.dart';
 import 'package:provider/provider.dart';
 
 import '../data/models.dart';
 import '../state/app_state.dart';
 import 'common.dart';
+import 'design_screen.dart';
 import 'dashboard.dart';
 import 'invoice_pdf.dart';
 import 'invoices_screen.dart';
@@ -22,7 +22,7 @@ class BillsHub extends StatelessWidget {
     return DefaultTabController(
       length: 2,
       child: Scaffold(
-        appBar: AppBar(title: const Text('Bills'), bottom: const TabBar(tabs: [Tab(text: 'Shop bills'), Tab(text: 'Invoices')])),
+        appBar: AppBar(title: const Text('Bills'), bottom: TabBar(tabs: [Tab(text: tr('Shop bills')), Tab(text: tr('Invoices'))])),
         body: const TabBarView(children: [BillsScreen(embedded: true), InvoicesScreen(embedded: true)]),
       ),
     );
@@ -52,7 +52,7 @@ class _BillsScreenState extends State<BillsScreen> {
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
           child: Row(children: [
-            Expanded(child: TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Find a bill number'), onChanged: (v) => setState(() => q = v.trim()))),
+            Expanded(child: TextField(decoration: InputDecoration(prefixIcon: Icon(Icons.search), hintText: tr('Find a bill number')), onChanged: (v) => setState(() => q = v.trim()))),
             const SizedBox(width: 8),
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48), backgroundColor: Colors.white),
@@ -82,7 +82,7 @@ class _BillsScreenState extends State<BillsScreen> {
                       LineRow(
                         first: b == bills.first,
                         title: 'Bill ${b.billNo}',
-                        sub: [DateFormat(q.isEmpty ? 'h:mm a' : 'd MMM, h:mm a').format(b.createdAt), if (b.tableName.isNotEmpty) b.tableName].join(' · '),
+                        sub: [uiDate(q.isEmpty ? 'h:mm a' : 'd MMM, h:mm a').format(b.createdAt), if (b.tableName.isNotEmpty) b.tableName].join(' · '),
                         value: app.money(b.totalCents),
                         status: switch (b.status) { 'voided' => 'Cancelled', 'return' => 'Return', _ => '' },
                         statusColor: inkRed,
@@ -116,12 +116,11 @@ class _BillDetailScreenState extends State<BillDetailScreen> {
       builder: (context, snap) {
         if (!snap.hasData) return const Scaffold(body: Center(child: CircularProgressIndicator()));
         final r = snap.data!;
-        final text = receiptText(r, copy: true);
         return Scaffold(
-          appBar: AppBar(title: Text('Bill ${r.sale.billNo}')),
+          appBar: AppBar(title: Text('Bill ${r.sale.billNo}'), actions: [if (app.isOwner) const DesignButton()]),
           body: ListView(padding: const EdgeInsets.all(16), children: [
             if (r.sale.voidReason != null) Card(color: Colors.orange.shade50, child: ListTile(title: Text(r.sale.status == 'voided' ? 'Cancelled' : 'Return'), subtitle: Text(r.sale.voidReason!))),
-            Card(child: Padding(padding: const EdgeInsets.all(16), child: SelectableText(text, style: const TextStyle(fontFamily: 'monospace', fontSize: 13)))),
+            BillPaper(r, copy: true),
           ]),
           bottomNavigationBar: SafeArea(
             child: Padding(
@@ -178,13 +177,13 @@ class _BillDetailScreenState extends State<BillDetailScreen> {
                         child: TextField(
                           enabled: left > 0,
                           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                          decoration: const InputDecoration(hintText: '0'),
+                          decoration: InputDecoration(hintText: tr('0')),
                           onChanged: (v) => qty[it.id] = double.tryParse(v) ?? 0,
                         ),
                       ),
                     );
                   }),
-                TextField(controller: reasonCtl, decoration: const InputDecoration(labelText: 'Reason', hintText: 'e.g. damaged packet')),
+                TextField(controller: reasonCtl, decoration: InputDecoration(labelText: tr('Reason'), hintText: tr('e.g. damaged packet'))),
               ]),
             ),
             actions: [

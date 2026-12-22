@@ -9,7 +9,11 @@ import 'package:kade_pos/data/models.dart';
 import 'package:kade_pos/main.dart';
 import 'package:kade_pos/ui/businesses_screen.dart';
 import 'package:kade_pos/ui/item_picker.dart';
+import 'package:kade_pos/ui/l10n.dart';
+import 'package:kade_pos/ui/stats_screen.dart';
+import 'package:kade_pos/ui/bill_slip.dart';
 import 'package:kade_pos/ui/brand.dart';
+import 'package:kade_pos/ui/design_screen.dart';
 import 'package:kade_pos/ui/invoice_pdf.dart';
 import 'package:kade_pos/ui/invoices_screen.dart';
 import 'package:kade_pos/state/app_state.dart';
@@ -29,7 +33,10 @@ Future<void> loadFonts() async {
   }
 
   const mf = '/opt/sdk/flutter/bin/cache/artifacts/material_fonts';
-  await load('Roboto', ['$mf/Roboto-Regular.ttf', '$mf/Roboto-Medium.ttf', '$mf/Roboto-Bold.ttf', '/usr/share/fonts/truetype/noto/NotoSansSinhala-Regular.ttf']);
+  await load('Roboto', ['$mf/Roboto-Regular.ttf', '$mf/Roboto-Medium.ttf', '$mf/Roboto-Bold.ttf']);
+  for (final l in ['Sinhala', 'Tamil']) {
+    await load('Noto Sans $l', ['/usr/share/fonts/truetype/noto/NotoSans$l-Regular.ttf', '/usr/share/fonts/truetype/noto/NotoSans$l-Bold.ttf']);
+  }
   await load('MaterialIcons', ['$mf/MaterialIcons-Regular.otf']);
   await load('Outfit', ['assets/fonts/Outfit-Bold.ttf']);
   await load('monospace', ['/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf']);
@@ -102,12 +109,14 @@ void main() {
   testWidgets('restaurant: table order, kitchen, pay, receipt', (t) async {
     final app = await boot(t, BusinessType.restaurant, pin: true);
     await snap('01-login');
+    // Tables and kitchen tickets are switched on by hotels that need them.
+    await t.runAsync(() => app.saveConfig(app.config!..features.tables = true..features.kitchenTickets = true..features.credit = false));
     await enterPin(t, '0000');
     // A hotel sees its bills and the bottles it counts. Cooked food is not counted.
     expect(find.text('Items you have'), findsOneWidget);
     expect(find.text('Ginger beer (bottle)', skipOffstage: false), findsOneWidget);
     await snap('02a-hotel-home');
-    await t.tap(find.text('Sell'));
+    await t.tap(find.widgetWithText(NavigationDestination, 'New bill'));
     await settle(t);
     expect(find.text('Takeaway'), findsWidgets);
 
@@ -146,23 +155,40 @@ void main() {
     }
     await snap('00-home');
 
-    // The calculator: type prices, three of the same, a percentage off, paid cash.
-    Future<void> keys(String s) async {
-      for (final k in s.split('')) {
-        await t.tap(find.descendant(of: find.byType(InkWell), matching: find.text(k)).last);
-        await t.pump();
-      }
+    // Two items from the list, and two things that are not in it, a percentage off, paid cash.
+    Future<void> other(String price, String n, {String name = ''}) async {
+      await tapVisible(t, find.text('Something not in the list'), within: find.byType(GridView));
+      await settle(t);
+      await t.enterText(find.widgetWithText(TextField, 'What is it? (optional)'), name);
+      await t.enterText(find.widgetWithText(TextField, 'Price'), price);
+      await t.enterText(find.widgetWithText(TextField, 'How many'), n);
+      await settle(t);
+      if (name.isNotEmpty) await snap('50-other-item');
+      await t.tap(find.widgetWithText(FilledButton, 'Add'));
+      await settle(t);
     }
 
     await t.tap(find.text('New bill'));
     await settle(t);
-    await snap('50-type-price');
-    await keys('120×3');
-    await t.tap(find.text('Add'));
+    await snap('52-pick-items');
+    for (final item in ['Bread loaf', 'Coconut', 'Coconut']) {
+      await t.tap(find.text(item));
+      await settle(t);
+    }
+    // Plus and minus on the item itself.
+    Finder on(String item, IconData icon) => find.descendant(of: find.ancestor(of: find.text(item), matching: find.byType(InkWell)).first, matching: find.byIcon(icon));
+    await t.tap(on('Coconut', Icons.add));
     await settle(t);
-    await keys('250');
-    await t.tap(find.text('Add'));
+    expect(app.cart.totalCents(0), 15000 + 3 * 14000);
+    await t.tap(on('Coconut', Icons.remove));
     await settle(t);
+    await snap('51-plus-minus');
+    await other('55', '3', name: 'Ice cream');
+    await other('100', '1');
+    await snap('51-new-bill');
+    await t.tap(find.text('This bill (7)'));
+    await settle(t);
+    expect(find.text('Rs 695.00'), findsOneWidget, reason: '150 + 2 × 140 + 3 × 55 + 100');
     await t.tap(find.text('Discount'));
     await settle(t);
     await t.tap(find.text('%'));
@@ -171,18 +197,52 @@ void main() {
     await settle(t);
     await t.tap(find.text('Apply'));
     await settle(t);
-    await keys('85');
-    await settle(t);
-    await snap('51-type-price-bill');
-    expect(find.text('Rs 625.50'), findsOneWidget, reason: '(360 + 250 + 85 still being typed) less 10%');
+    await snap('51-this-bill');
+    expect(find.text('Rs 625.50'), findsOneWidget, reason: '695 less 10%');
     await t.tap(find.text('Paid cash'));
     await settle(t, 20);
     expect(find.text('Paid'), findsOneWidget);
     await t.tap(find.text('New sale'));
     await settle(t, 20);
 
+    // Two more customers at once: each has a bill, and the others wait.
+    await t.tap(find.text('Bread loaf'));
+    await settle(t);
+    await t.tap(find.text('Another bill'));
+    await settle(t, 20);
+    expect(app.cart.isEmpty, isTrue);
+    await t.tap(find.text('Coconut'));
+    await settle(t);
+    await t.tap(find.text('Another bill'));
+    await settle(t, 20);
+    expect(find.text('Bill 3'), findsOneWidget);
+    await snap('52-many-bills');
+    await t.tap(find.textContaining('Bill 1 · '));
+    await settle(t, 20);
+    expect(app.cart.lines.single.name, 'Bread loaf');
+    await t.tap(find.textContaining('Bill 2 · '));
+    await settle(t, 20);
+    expect(app.cart.lines.single.name, 'Coconut');
+    expect((await t.runAsync(() => app.repo.openOrders()))!.length, 2);
+    await t.tap(find.text('Paid cash'));
+    await settle(t, 20);
+    await t.tap(find.text('New sale'));
+    await settle(t, 20);
+    expect(find.textContaining('Bill 2 · '), findsNothing, reason: 'paid, so it is closed');
+    await t.tap(find.textContaining('Bill 1 · '));
+    await settle(t, 20);
+    await t.tap(find.byTooltip('More choices'));
+    await settle(t);
+    await t.tap(find.text('Clear this bill'));
+    await settle(t);
+    await t.tap(find.widgetWithText(FilledButton, 'Clear'));
+    await settle(t, 20);
+    expect((await t.runAsync(() => app.repo.openOrders()))!, isEmpty);
+    await t.tap(find.text('Items'));
+    await settle(t);
+
     // On credit asks who, then goes in the credit book.
-    await keys('500');
+    await other('500', '1');
     await t.tap(find.text('On credit'));
     await settle(t);
     await t.tap(find.text('Mrs. Perera'));
@@ -192,11 +252,9 @@ void main() {
     await settle(t, 20);
     final latest = (await t.runAsync(() => app.repo.recentBills()))!;
     expect((latest[0].party, latest[0].status, latest[0].totalCents), ('Mrs. Perera', 'On credit', 50000));
-    expect((latest[1].status, latest[1].totalCents), ('Paid', 62550));
+    expect((latest[1].status, latest[1].totalCents), ('Paid', 14000));
+    expect((latest[2].status, latest[2].totalCents), ('Paid', 62550));
 
-    await t.tap(find.text('Pick items'));
-    await settle(t);
-    await snap('52-pick-items');
     await t.enterText(find.byType(TextField).first, 'samba');
     await settle(t);
     await t.tap(find.text('Samba rice'));
@@ -346,7 +404,7 @@ void main() {
     expect(doc.length, greaterThan(1000));
     if (shots) {
       File('test/screenshots/invoice-modern.pdf').writeAsBytesSync(doc);
-      for (final tpl in ['classic', 'simple']) {
+      for (final tpl in ['classic', 'side', 'elegant', 'simple']) {
         app.config!.style.template = tpl;
         File('test/screenshots/invoice-$tpl.pdf').writeAsBytesSync((await t.runAsync(() async => invoicePdf(app.config!, await loadInvoiceDoc(app, inv))))!);
       }
@@ -653,7 +711,7 @@ void main() {
     await boot(t, BusinessType.manufacturer);
     await t.tap(find.widgetWithText(NavigationDestination, 'More'));
     await settle(t);
-    await t.tap(find.text('Items'));
+    await t.tap(find.text('Products'));
     await settle(t, 20);
     expect(find.textContaining('left'), findsWidgets);
     await snap('42-items');
@@ -718,7 +776,7 @@ void main() {
     final app = await boot(t, null);
     expect(find.text('What do you do?'), findsOneWidget);
     await snap('02-setup-role');
-    await t.tap(find.text('I supply shops'));
+    await t.tap(find.text('Supplier'));
     await settle(t);
     expect(find.text('What kind of shop is it?'), findsNothing);
     await t.enterText(find.widgetWithText(TextField, 'Business name'), 'Lanka Spices');
@@ -780,7 +838,7 @@ void main() {
     await snap('64-home-orders');
   });
 
-  testWidgets('small phone: the calculator and Home fit', (t) async {
+  testWidgets('small phone: New bill and Home fit', (t) async {
     await boot(t, BusinessType.grocery);
     t.view.physicalSize = const Size(720, 1280);
     t.view.devicePixelRatio = 2;
@@ -788,11 +846,148 @@ void main() {
     await snap('70-small-home');
     await t.tap(find.text('New bill'));
     await settle(t);
-    for (final k in ['5', '0', 'Add']) {
-      await t.tap(find.descendant(of: find.byType(InkWell), matching: find.text(k)).last);
-      await settle(t, 3);
-    }
+    await t.tap(find.text('Bread loaf'));
+    await settle(t);
     await snap('71-small-bill');
     expect(find.text('Paid cash').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('designs: five for bills, five for invoices, picked by picture', (t) async {
+    final app = await boot(t, BusinessType.grocery, role: BusinessRole.shop);
+    await t.tap(find.text('More'));
+    await settle(t);
+    await tapVisible(t, find.text('Bill design'));
+    await settle(t);
+    await snap('90-bill-designs');
+    for (final (id, name, _) in billDesigns) {
+      await t.scrollUntilVisible(find.text(name), 150, scrollable: find.descendant(of: find.byType(TabBarView), matching: find.byType(Scrollable)).at(1));
+      await t.ensureVisible(find.text(name));
+      await settle(t);
+      await t.tap(find.text(name));
+      await settle(t);
+      expect(app.config!.billDesign, id);
+      await t.scrollUntilVisible(find.text('See it big'), 200, scrollable: find.descendant(of: find.byType(TabBarView), matching: find.byType(Scrollable)).at(1));
+      await t.tap(find.text('See it big'));
+      await settle(t);
+      await snap('91-bill-$id');
+      if (id == 'modern') {
+        // The picture that is sent or printed.
+        late Uint8List png;
+        final work = slipPicture(t.element(find.byType(BillSlip).last), billSlip(app, sampleBill(app.config!))).then((v) => png = v);
+        for (var i = 0; i < 5; i++) {
+          await settle(t, 4);
+        }
+        await t.runAsync(() => work);
+        expect(png.sublist(1, 4), 'PNG'.codeUnits);
+        expect((await t.runAsync(() => slipPdf(png)))!.length, greaterThan(1000));
+        if (shots) File('test/screenshots/91-picture.png').writeAsBytesSync(png);
+      }
+      await t.pageBack();
+      await settle(t);
+      await t.drag(find.byType(TabBarView), const Offset(0, 900));
+      await settle(t);
+    }
+    await t.tap(find.text('Invoices'));
+    await settle(t, 20);
+    await snap('92-invoice-designs');
+    await t.tap(find.text('Elegant'));
+    await settle(t);
+    expect(app.config!.style.template, 'elegant');
+    expect((await t.runAsync(() => app.repo.config()))!.billDesign, 'plain', reason: 'saved');
+  });
+
+  testWidgets('hotel, salon, shop: first page, ready list, first bill', (t) async {
+    for (final (type, name, items) in [
+      (BusinessType.restaurant, 'Hotel Sampath', ['Plain tea', 'Chicken kottu', 'Water bottle']),
+      (BusinessType.services, 'Salon Nimali', ['Haircut (men)', 'Facial']),
+      (BusinessType.grocery, 'Sunil Farm Shop', ['Eggs', 'Chicken']),
+    ]) {
+      final k = type.name;
+      final app = await boot(t, null);
+      await t.enterText(find.byType(TextField).first, name);
+      await t.tap(find.text(type.label));
+      await settle(t);
+      if (type == BusinessType.restaurant) await snap('95-kinds');
+      await tapVisible(t, find.text('Start'));
+      await settle(t, 30);
+      expect(app.config!.type, type);
+      expect(find.text('Scan'), findsNothing, reason: 'no barcodes here');
+      await snap('95-new-$k');
+      await t.tap(find.widgetWithText(NavigationDestination, 'New bill'));
+      await settle(t);
+      await t.tap(find.text('Choose from a ready list'));
+      await settle(t);
+      for (final i in items) {
+        final row = find.ancestor(of: find.text(i), matching: find.byType(Row)).first;
+        await t.ensureVisible(row);
+        await t.enterText(find.descendant(of: row, matching: find.byType(TextField)).last, '100');
+        if (i == 'Water bottle' || type == BusinessType.grocery) await t.enterText(find.descendant(of: row, matching: find.byType(TextField)).first, '24');
+        await t.pump();
+      }
+      await snap('96-list-$k');
+      await t.tap(find.text('Save ${items.length}'));
+      await settle(t, 30);
+      expect((await t.runAsync(() => app.repo.products()))!.length, items.length);
+      await t.tap(find.text(items.first));
+      await settle(t);
+      await snap('97-bill-$k');
+      await t.tap(find.text('Paid cash'));
+      await settle(t, 20);
+      await t.tap(find.text('New sale'));
+      await settle(t);
+      await t.pageBack();
+      await settle(t, 20);
+      await snap('98-home-$k');
+      if (type == BusinessType.restaurant) expect((await t.runAsync(() => app.repo.stockLevels()))!.values, contains(24));
+      await t.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('language: chosen on the first page, changed from Home, remembered', (t) async {
+    addTearDown(() => appLang = AppLang.en);
+    final first = await boot(t, null);
+    await t.enterText(find.byType(TextField).first, 'Nimal Stores');
+    await t.tap(find.text('தமிழ்'));
+    await settle(t);
+    await snap('80-first-page-ta');
+    expect(find.text('Nimal Stores'), findsOneWidget, reason: 'what was typed stays');
+    await t.tap(find.text('සිංහල'));
+    await settle(t);
+    await snap('81-first-page-si');
+    expect(await t.runAsync(() => first.registry.setting('lang')), 'si');
+
+    for (final (lang, items) in [(AppLang.si, 'බඩු'), (AppLang.ta, 'பொருட்கள்')]) {
+      final app = await boot(t, BusinessType.grocery, role: BusinessRole.shop);
+
+      await t.tap(find.byTooltip('Language'));
+      await settle(t);
+      await snap('82-choose-language');
+      await t.tap(find.text(lang.label));
+      await settle(t);
+      expect(find.text(tr('Items you have'), skipOffstage: false), findsWidgets);
+      await snap('83-home-${lang.name}');
+      await t.tap(find.text(tr('New bill')).first);
+      await settle(t, 20);
+      expect(find.text(items), findsWidgets);
+      await t.tap(find.text('Bread loaf'));
+      await settle(t);
+      await snap('84-new-bill-${lang.name}');
+      await t.tap(find.text(tr('Paid cash')));
+      await settle(t, 20);
+      await snap('85-paid-${lang.name}');
+      expect(app.cart.isEmpty, isTrue);
+      await t.tap(find.text(tr('New sale')));
+      await settle(t);
+      await t.pageBack();
+      await settle(t, 20);
+      await t.tap(find.text(tr('More')).last);
+      await settle(t);
+      await snap('86-more-${lang.name}');
+      Navigator.push(t.element(find.byType(Scaffold).first), MaterialPageRoute<void>(builder: (_) => const StatsScreen()));
+      await settle(t, 20);
+      await snap('87-stats-${lang.name}');
+      await t.runAsync(() => app.setLang(AppLang.en));
+      await t.pumpWidget(const SizedBox());
+    }
   });
 }

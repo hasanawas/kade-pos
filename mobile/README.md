@@ -1,6 +1,6 @@
 # Mudalali — Android app
 
-A point of sale and invoicing app for small Sri Lankan businesses: grocery
+A point of sale and invoicing app for Sri Lankan businesses: grocery
 shops, hotels and restaurants, retail shops, salons, repair shops and home
 businesses. Everything is stored on the phone in SQLite. No server, no
 account, no login, no internet needed. Several businesses can live on one phone.

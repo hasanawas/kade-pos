@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'ui.dart';
 
 import '../data/currencies.dart';
 
@@ -51,7 +51,7 @@ class _CurrencyFieldState extends State<CurrencyField> {
           isExpanded: true,
           menuMaxHeight: 420,
           borderRadius: BorderRadius.circular(16),
-          decoration: const InputDecoration(labelText: 'Currency'),
+          decoration: InputDecoration(labelText: tr('Currency')),
           items: [
             for (final c in countries)
               DropdownMenuItem(value: c.id, child: _row(c.id, c.name, c.symbol == c.code ? c.code : '${c.symbol}  ${c.code}')),
@@ -66,7 +66,7 @@ class _CurrencyFieldState extends State<CurrencyField> {
           const SizedBox(height: 12),
           TextField(
             controller: other,
-            decoration: const InputDecoration(labelText: 'Currency symbol', hintText: 'For example kr'),
+            decoration: InputDecoration(labelText: tr('Currency symbol'), hintText: tr('For example kr')),
             onChanged: (v) => widget.onChanged('', v.trim()),
           ),
         ],

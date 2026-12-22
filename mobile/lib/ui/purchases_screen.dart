@@ -1,8 +1,7 @@
 import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:intl/intl.dart';
-import 'package:material_ui/material_ui.dart';
+import 'ui.dart';
 import 'package:provider/provider.dart';
 
 import '../data/models.dart';
@@ -14,7 +13,7 @@ import 'common.dart';
 import 'invoices_screen.dart' show StatusChip;
 import 'payment_picker.dart';
 
-final _df = DateFormat('d MMM yyyy');
+DateFormat get _df => uiDate('d MMM yyyy');
 
 /// Goods bought from suppliers: stock goes up and unpaid bills are tracked.
 class PurchasesScreen extends StatefulWidget {
@@ -36,7 +35,7 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
     final app = context.watch<AppState>();
     return Scaffold(
       appBar: AppBar(title: Text(widget.supplier == null ? 'Goods you bought' : 'Purchases from ${widget.supplier!.name}'), actions: [
-        IconButton(tooltip: "Add a supplier's Mudalali invoice", icon: const Icon(Icons.file_open), onPressed: () => importInvoice(app)),
+        IconButton(tooltip: tr("Add a supplier's Mudalali invoice"), icon: const Icon(Icons.file_open), onPressed: () => importInvoice(app)),
       ]),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PurchaseEditor(supplier: widget.supplier))),
@@ -46,7 +45,7 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-          child: TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Supplier, bill number'), onChanged: (v) => setState(() => q = v)),
+          child: TextField(decoration: InputDecoration(prefixIcon: Icon(Icons.search), hintText: tr('Supplier, bill number')), onChanged: (v) => setState(() => q = v)),
         ),
         SizedBox(
           height: 44,
@@ -139,7 +138,7 @@ class PurchaseDetail extends StatelessWidget {
           appBar: AppBar(title: Text(pu.number), actions: [
             if (!pu.cancelled)
               IconButton(
-                tooltip: 'Cancel this',
+                tooltip: tr('Cancel this'),
                 icon: const Icon(Icons.delete_outline),
                 onPressed: () async {
                   if (!await confirm(context, 'Cancel ${pu.number}?', 'Use this if it was entered by mistake. Your count goes back down and its payments are removed.', ok: 'Cancel it', danger: true)) return;
@@ -294,7 +293,7 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
             builder: (_, sc) => Column(children: [
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: TextField(autofocus: true, decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search items'), onChanged: (v) => set(() => q = v)),
+                child: TextField(autofocus: true, decoration: InputDecoration(prefixIcon: Icon(Icons.search), hintText: tr('Search items')), onChanged: (v) => set(() => q = v)),
               ),
               Expanded(
                 child: ListView(controller: sc, children: [
@@ -338,12 +337,12 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
       builder: (d) => AlertDialog(
         title: Text(l.product?.name ?? (isNew ? 'Add a line' : 'Edit line')),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
-          if (l.product == null) TextField(controller: desc, autofocus: true, decoration: const InputDecoration(labelText: 'What was bought')),
+          if (l.product == null) TextField(controller: desc, autofocus: true, decoration: InputDecoration(labelText: tr('What was bought'))),
           if (l.product == null) const SizedBox(height: 12),
           Row(children: [
-            Expanded(child: TextField(controller: qty, autofocus: l.product != null, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: 'How many${l.unit == 'each' ? '' : ' (${l.unit})'}'))),
+            Expanded(child: TextField(controller: qty, autofocus: l.product != null, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: tr('How many${l.unit == 'each' ? '' : ' (${l.unit})'}')))),
             const SizedBox(width: 12),
-            Expanded(child: TextField(controller: cost, keyboardType: const TextInputType.numberWithOptions(decimal: true), inputFormatters: moneyInput, decoration: const InputDecoration(labelText: 'Cost each'))),
+            Expanded(child: TextField(controller: cost, keyboardType: const TextInputType.numberWithOptions(decimal: true), inputFormatters: moneyInput, decoration: InputDecoration(labelText: tr('Cost each')))),
           ]),
         ]),
         actions: [
@@ -410,14 +409,14 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
           controller: name,
           textCapitalization: TextCapitalization.words,
           decoration: InputDecoration(
-            labelText: 'Supplier *',
-            suffixIcon: IconButton(tooltip: 'Saved suppliers', icon: const Icon(Icons.local_shipping), onPressed: () => chooseSupplier(app)),
+            labelText: tr('Supplier *'),
+            suffixIcon: IconButton(tooltip: tr('Saved suppliers'), icon: const Icon(Icons.local_shipping), onPressed: () => chooseSupplier(app)),
           ),
           onChanged: (_) => supplier = null,
         ),
         const SizedBox(height: 10),
         Row(children: [
-          Expanded(child: TextField(controller: billRef, decoration: const InputDecoration(labelText: 'Their bill number'))),
+          Expanded(child: TextField(controller: billRef, decoration: InputDecoration(labelText: tr('Their bill number')))),
           const SizedBox(width: 10),
           Expanded(
             child: OutlinedButton.icon(
@@ -476,7 +475,7 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
             ),
           ),
         const SizedBox(height: 12),
-        TextField(controller: discount, keyboardType: const TextInputType.numberWithOptions(decimal: true), inputFormatters: moneyInput, decoration: const InputDecoration(labelText: 'Discount from supplier'), onChanged: (_) => setState(() {})),
+        TextField(controller: discount, keyboardType: const TextInputType.numberWithOptions(decimal: true), inputFormatters: moneyInput, decoration: InputDecoration(labelText: tr('Discount from supplier')), onChanged: (_) => setState(() {})),
         const SizedBox(height: 16),
         Text('Payment', style: Theme.of(context).textTheme.titleMedium),
         SwitchListTile(
@@ -489,11 +488,11 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
         if (!paidInFull)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
-            child: TextField(controller: paid, keyboardType: const TextInputType.numberWithOptions(decimal: true), inputFormatters: moneyInput, decoration: const InputDecoration(labelText: 'Paid now (leave empty if nothing)'), onChanged: (_) => setState(() {})),
+            child: TextField(controller: paid, keyboardType: const TextInputType.numberWithOptions(decimal: true), inputFormatters: moneyInput, decoration: InputDecoration(labelText: tr('Paid now (leave empty if nothing)')), onChanged: (_) => setState(() {})),
           ),
         if (paidInFull || toCents(paid.text) > 0) PaymentPicker(value: pay),
         const SizedBox(height: 12),
-        TextField(controller: notes, decoration: const InputDecoration(labelText: 'Note (optional)')),
+        TextField(controller: notes, decoration: InputDecoration(labelText: tr('Note (optional)'))),
       ]),
     );
   }

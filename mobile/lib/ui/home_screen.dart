@@ -1,5 +1,4 @@
-import 'package:intl/intl.dart';
-import 'package:material_ui/material_ui.dart';
+import 'ui.dart';
 import 'package:provider/provider.dart';
 
 import '../data/models.dart';
@@ -14,12 +13,14 @@ import 'dashboard.dart';
 import 'expenses_screen.dart';
 import 'invoice_settings.dart';
 import 'invoices_screen.dart';
+import 'language.dart';
 import 'portal_switch.dart';
 import 'products_screen.dart';
 import 'sell_screen.dart';
 import 'send.dart';
 import 'settings_screen.dart';
 import 'setup_screen.dart';
+import 'starter_list.dart';
 import 'stats_screen.dart';
 import 'stock_screen.dart';
 
@@ -63,7 +64,7 @@ class HomeScreen extends StatelessWidget {
         for (final e in credit.entries) if (e.value > 0) e.key,
         for (final i in unpaid) if (!i.cancelled && i.balanceCents > 0) i.customerId ?? i.customerName,
       }.length,
-      typed: shop && await repo.hasTypedSales(today.$1, today.$2),
+      typed: shop && await repo.hasUnknownCosts(today.$1, today.$2, services: app.config!.type == BusinessType.services),
     );
   }
 
@@ -86,7 +87,7 @@ class HomeScreen extends StatelessWidget {
       if (portal == Portal.supplier && f.orders) Shortcut(Icons.local_shipping, 'Deliver', orders),
       if (portal == Portal.supplier) Shortcut(Icons.payments, 'Collect', () => open(const InvoicesScreen(initialKind: InvoiceKind.invoice, initialStatus: 'owing'))),
       if (portal == Portal.shop && f.retail) Shortcut(Icons.point_of_sale, 'New bill', sell),
-      if (portal != Portal.supplier && app.isManager) Shortcut(portal == Portal.home ? Icons.cake : Icons.inventory_2, portal == Portal.home ? 'Products' : (menu ? 'Menu' : 'Items'), () => open(const ProductsScreen())),
+      if (portal != Portal.supplier && app.isManager) Shortcut(portal == Portal.home ? Icons.cake : Icons.inventory_2, cfg.itemsWord, () => open(const ProductsScreen())),
       Shortcut(Icons.send, 'Send bill', () => chooseBillToSend(context, app)),
       if (portal == Portal.shop && f.credit) Shortcut(Icons.menu_book, 'Credit book', () => open(const CustomersScreen(owing: true))),
       if (portal == Portal.shop && f.retail) Shortcut(Icons.receipt_long, 'Old bills', () => open(const BillsScreen())),
@@ -118,7 +119,7 @@ class HomeScreen extends StatelessWidget {
                       LineRow(
                         first: b == d.bills.first,
                         title: b.party,
-                        sub: '${b.till ? 'Bill ' : ''}${b.number} · ${friendlyDay(b.at) == 'Today' ? DateFormat('h:mm a').format(b.at) : friendlyDay(b.at)}',
+                        sub: '${b.till ? 'Bill ' : ''}${b.number} · ${friendlyDay(b.at) == 'Today' ? uiDate('h:mm a').format(b.at) : friendlyDay(b.at)}',
                         value: app.money(b.totalCents),
                         status: b.status,
                         statusColor: billStatusColor(b.status),
@@ -138,7 +139,7 @@ class HomeScreen extends StatelessWidget {
                       padding: const EdgeInsets.only(left: 4, bottom: 10),
                       child: Text(app.money(d.week.fold(0, (s, x) => s + x.$2)), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: brandText)),
                     ),
-                    ColumnBars([for (final x in d.week) (DateFormat('EEE').format(x.$1), x.$2)], strong: (i) => i == d.week.length - 1),
+                    ColumnBars([for (final x in d.week) (uiDate('EEE').format(x.$1), x.$2)], strong: (i) => i == d.week.length - 1),
                   ]),
                 ),
               ],
@@ -184,11 +185,12 @@ class HomeScreen extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(cfg.shopName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w700)),
-              Text(DateFormat('EEEE, d MMMM').format(DateTime.now()), style: TextStyle(color: Colors.white.withValues(alpha: 0.78), fontSize: 13.5)),
+              Text(uiDate('EEEE, d MMMM').format(DateTime.now()), style: TextStyle(color: Colors.white.withValues(alpha: 0.78), fontSize: 13.5)),
             ]),
           ),
+          IconButton(tooltip: tr('Language'), color: Colors.white, onPressed: () => chooseLanguage(context), icon: const Icon(Icons.translate)),
           IconButton(
-            tooltip: 'Switch business',
+            tooltip: tr('Switch business'),
             color: Colors.white,
             onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => BusinessesScreen(manage: app.isOwner))),
             icon: const Icon(Icons.swap_horiz),
@@ -341,9 +343,9 @@ class _Guide extends StatelessWidget {
     void open(Widget w) => Navigator.push(context, MaterialPageRoute(builder: (_) => w));
     final steps = <(String, String, bool, VoidCallback)>[
       app.portal == Portal.shop
-          ? ('Make your first bill', 'Type a price and tap Paid cash', counts.sales + counts.docs > 0, onSell)
+          ? ('Make your first bill', 'Choose items and tap Paid cash', counts.sales + counts.docs > 0, onSell)
           : ('Add your first order', 'Who it is for, what they want and when', counts.sales + counts.docs > 0, onSell),
-      ('Add what you sell', 'Names and prices, so you can tap or scan them', counts.products > 0, () => open(const ProductsScreen())),
+      ('Add what you sell', 'Names and prices, so a bill takes a few taps', counts.products > 0, () => open(hasStarterList(cfg.type) ? const StarterList() : const ProductsScreen())),
       ('Add your logo, phone and address', 'For a detailed bill or receipt', app.logo != null || cfg.phone.isNotEmpty, () => open(const BusinessSettings())),
       if (app.features.invoices)
         ('Add bank details for invoices', 'So customers know where to pay', cfg.bankDetails.trim().isNotEmpty, () => open(const InvoiceSettings())),
@@ -368,7 +370,7 @@ class _Guide extends StatelessWidget {
               Text(next.$2, style: const TextStyle(color: inkSoft, fontSize: 13)),
             ]),
           ),
-          IconButton(tooltip: 'Hide this guide', icon: const Icon(Icons.close, size: 18, color: inkSoft), onPressed: () => app.saveConfig(cfg..hideGuide = true)),
+          IconButton(tooltip: tr('Hide this guide'), icon: const Icon(Icons.close, size: 18, color: inkSoft), onPressed: () => app.saveConfig(cfg..hideGuide = true)),
         ]),
       );
     }
@@ -381,7 +383,7 @@ class _Guide extends StatelessWidget {
             const Expanded(child: Text('Get started', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: brandPrimary))),
             Text('$done of ${steps.length} done', style: const TextStyle(color: Colors.black54, fontSize: 12)),
             IconButton(
-              tooltip: 'Hide this guide',
+              tooltip: tr('Hide this guide'),
               icon: const Icon(Icons.close, size: 18),
               onPressed: () => app.saveConfig(cfg..hideGuide = true),
             ),

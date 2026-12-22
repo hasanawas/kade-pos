@@ -1,6 +1,6 @@
+import 'dart:math';
 import 'dart:convert';
-import 'package:intl/intl.dart';
-import 'package:material_ui/material_ui.dart';
+import 'ui.dart';
 import 'package:printing/printing.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -20,7 +20,7 @@ import 'settings_screen.dart' show BusinessSettings;
 import 'invoice_pdf.dart';
 import 'payment_picker.dart';
 
-final _df = DateFormat('d MMM yyyy');
+DateFormat get _df => uiDate('d MMM yyyy');
 
 Color statusColor(String s) => switch (s) {
       'Paid' || 'Fully paid' || 'Accepted' || 'Delivered' || 'Issued' || 'Invoiced' => Colors.green.shade700,
@@ -114,7 +114,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
     }
     setState(() {
       range = r;
-      rangeLabel = choice == 'Pick dates…' ? '${DateFormat('d MMM').format(r!.start)} – ${DateFormat('d MMM').format(r.end)}' : choice;
+      rangeLabel = choice == 'Pick dates…' ? '${uiDate('d MMM').format(r!.start)} – ${uiDate('d MMM').format(r.end)}' : choice;
     });
   }
 
@@ -139,7 +139,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
           child: TextField(
-            decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Number, customer or phone'),
+            decoration: InputDecoration(prefixIcon: Icon(Icons.search), hintText: tr('Number, customer or phone')),
             onChanged: (v) => setState(() => q = v),
           ),
         ),
@@ -285,7 +285,7 @@ String docMessage(AppState app, InvoiceDoc d) {
   b.write('.');
   if (d.kind == InvoiceKind.invoice && d.balanceCents > 0) {
     b.write('\nBalance due: ${app.money(d.balanceCents)}');
-    if (d.dueDate != null) b.write(' by ${_df.format(d.dueDate!)}');
+    if (d.dueDate != null) b.write(' by ${DateFormat('d MMM yyyy').format(d.dueDate!)}');
     b.write('.');
     if (c.bankDetails.isNotEmpty) b.write('\n\nPayment details:\n${c.bankDetails}');
   }
@@ -417,7 +417,7 @@ class InvoiceDetail extends StatelessWidget {
           appBar: AppBar(
             title: Text(inv.number),
             actions: [
-              IconButton(tooltip: 'Print or share', icon: const Icon(Icons.picture_as_pdf), onPressed: () async {
+              IconButton(tooltip: tr('Print or share'), icon: const Icon(Icons.picture_as_pdf), onPressed: () async {
                 final d = await loadInvoiceDoc(app, inv);
                 if (context.mounted) await printOrSharePdf(context, app, d, invoice: inv);
               }),
@@ -523,7 +523,7 @@ class InvoiceDetail extends StatelessWidget {
                       title: Text('${paymentLabels[p['method']] ?? p['method']}  ·  ${app.money(p['amount_cents'] as int)}'),
                       subtitle: Text([_df.format(DateTime.parse(p['created_at'] as String).toLocal()), p['note'] as String].where((s) => s.isNotEmpty).join(' · ')),
                       trailing: IconButton(
-                        tooltip: 'Remove payment',
+                        tooltip: tr('Remove payment'),
                         icon: const Icon(Icons.close, size: 18),
                         onPressed: () async {
                           if (!await confirm(context, 'Remove this payment?', 'Use this if it was entered by mistake.', ok: 'Remove', danger: true)) return;
@@ -861,18 +861,18 @@ class _InvoiceEditorState extends State<InvoiceEditor> {
         title: Text(isNew ? 'Add something else' : 'Change this item'),
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(controller: desc, autofocus: l.description.isEmpty, maxLines: 3, minLines: 1, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(labelText: 'What is it?', hintText: 'For example delivery')),
+            TextField(controller: desc, autofocus: l.description.isEmpty, maxLines: 3, minLines: 1, textCapitalization: TextCapitalization.sentences, decoration: InputDecoration(labelText: tr('What is it?'), hintText: tr('For example delivery'))),
             const SizedBox(height: 12),
             Row(children: [
-              Expanded(child: TextField(controller: qty, autofocus: l.description.isNotEmpty, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: 'How many${l.unit == 'each' ? '' : ' (${l.unit})'}'))),
+              Expanded(child: TextField(controller: qty, autofocus: l.description.isNotEmpty, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: tr('How many${l.unit == 'each' ? '' : ' (${l.unit})'}')))),
               const SizedBox(width: 12),
-              Expanded(child: TextField(controller: price, keyboardType: const TextInputType.numberWithOptions(decimal: true), inputFormatters: moneyInput, decoration: const InputDecoration(labelText: 'Price each'))),
+              Expanded(child: TextField(controller: price, keyboardType: const TextInputType.numberWithOptions(decimal: true), inputFormatters: moneyInput, decoration: InputDecoration(labelText: tr('Price each')))),
             ]),
             const SizedBox(height: 12),
-            TextField(controller: disc, keyboardType: const TextInputType.numberWithOptions(decimal: true), inputFormatters: moneyInput, decoration: const InputDecoration(labelText: 'Discount on this (optional)')),
+            TextField(controller: disc, keyboardType: const TextInputType.numberWithOptions(decimal: true), inputFormatters: moneyInput, decoration: InputDecoration(labelText: tr('Discount on this (optional)'))),
             if (askCost) ...[
               const SizedBox(height: 12),
-              TextField(controller: cost, keyboardType: const TextInputType.numberWithOptions(decimal: true), inputFormatters: moneyInput, decoration: const InputDecoration(labelText: 'What one costs you (optional)', helperText: 'Only you see this. It works out your profit.')),
+              TextField(controller: cost, keyboardType: const TextInputType.numberWithOptions(decimal: true), inputFormatters: moneyInput, decoration: InputDecoration(labelText: tr('What one costs you (optional)'), helperText: tr('Only you see this. It works out your profit.'))),
             ],
           ]),
         ),
@@ -1001,9 +1001,9 @@ class _InvoiceEditorState extends State<InvoiceEditor> {
           ),
           const SizedBox(height: 10),
         ],
-        TextField(controller: name, textCapitalization: TextCapitalization.words, decoration: InputDecoration(labelText: widget.kind == InvoiceKind.purchaseOrder ? 'Supplier name *' : 'Customer or shop name *', prefixIcon: const Icon(Icons.person)), onChanged: (_) => customerId = null),
+        TextField(controller: name, textCapitalization: TextCapitalization.words, decoration: InputDecoration(labelText: tr(widget.kind == InvoiceKind.purchaseOrder ? 'Supplier name *' : 'Customer or shop name *'), prefixIcon: const Icon(Icons.person)), onChanged: (_) => customerId = null),
         const SizedBox(height: 10),
-        TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Phone (to send it to them)', prefixIcon: Icon(Icons.phone))),
+        TextField(controller: phone, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: tr('Phone (to send it to them)'), prefixIcon: Icon(Icons.phone))),
         const SizedBox(height: 22),
         _head(widget.kind == InvoiceKind.salesOrder ? 'What do they want?' : 'What is on it?'),
         for (final l in lines)
@@ -1070,7 +1070,7 @@ class _InvoiceEditorState extends State<InvoiceEditor> {
           ),
           if (paid == 'advance') ...[
             const SizedBox(height: 10),
-            TextField(controller: advance, keyboardType: const TextInputType.numberWithOptions(decimal: true), inputFormatters: moneyInput, decoration: InputDecoration(labelText: 'How much did they pay?', prefixText: '${app.config!.currency} '), onChanged: (_) => setState(() {})),
+            TextField(controller: advance, keyboardType: const TextInputType.numberWithOptions(decimal: true), inputFormatters: moneyInput, decoration: InputDecoration(labelText: tr('How much did they pay?'), prefixText: '${app.config!.currency} '), onChanged: (_) => setState(() {})),
           ],
           if (paid != 'none') ...[
             const SizedBox(height: 10),
@@ -1089,13 +1089,13 @@ class _InvoiceEditorState extends State<InvoiceEditor> {
             subtitle: const Text('VAT, address, date, notes'),
             childrenPadding: const EdgeInsets.fromLTRB(12, 6, 12, 14),
             children: [
-              TextField(controller: tax, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'VAT / tax %'), onChanged: (_) => setState(() {})),
+              TextField(controller: tax, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: tr('VAT / tax %')), onChanged: (_) => setState(() {})),
               const SizedBox(height: 10),
-              TextField(controller: address, maxLines: 3, minLines: 1, decoration: const InputDecoration(labelText: 'Address')),
+              TextField(controller: address, maxLines: 3, minLines: 1, decoration: InputDecoration(labelText: tr('Address'))),
               const SizedBox(height: 10),
-              TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email')),
+              TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: InputDecoration(labelText: tr('Email'))),
               const SizedBox(height: 10),
-              TextField(controller: notes, maxLines: 3, minLines: 1, decoration: const InputDecoration(labelText: 'Note to print on it')),
+              TextField(controller: notes, maxLines: 3, minLines: 1, decoration: InputDecoration(labelText: tr('Note to print on it'))),
               const SizedBox(height: 10),
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
@@ -1117,7 +1117,7 @@ class _InvoiceEditorState extends State<InvoiceEditor> {
               _sum('Total', app.money(t.total), bold: true),
               if (paidNow > 0) ...[
                 _sum('Paid now', '-${amount(paidNow)}'),
-                _sum('Still to pay', app.money((t.total - paidNow).clamp(0, 1 << 52)), bold: true),
+                _sum('Still to pay', app.money(max(0, t.total - paidNow)), bold: true),
               ],
             ]),
           ),

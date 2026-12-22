@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -84,7 +84,7 @@ Future<String?> askText(BuildContext context, String title, {String label = '', 
           controller: ctl,
           autofocus: true,
           keyboardType: keyboard ?? (number ? const TextInputType.numberWithOptions(decimal: true) : TextInputType.text),
-          decoration: InputDecoration(labelText: label, hintText: hint),
+          decoration: InputDecoration(labelText: tr(label), hintText: hint == null ? null : tr(hint)),
           onSubmitted: (v) => Navigator.pop(c, v),
         ),
       ]),

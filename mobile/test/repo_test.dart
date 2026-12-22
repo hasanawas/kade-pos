@@ -414,7 +414,7 @@ void main() {
     expect((await repo.stockLevels()).keys.where(isTypedPrice), isEmpty);
     final n = DateTime.now();
     final from = DateTime(n.year, n.month, n.day), to = DateTime(n.year, n.month, n.day + 1);
-    expect(await repo.hasTypedSales(from, to), isTrue);
+    expect(await repo.hasUnknownCosts(from, to), isTrue);
     final split = await repo.salesSplit(from, to);
     expect((split.total, split.cash, split.unpaid), (39000, 39000, 0));
     expect((await repo.report(from, to)).top.length, 1, reason: 'typed prices are one line in the report');
@@ -524,5 +524,13 @@ void main() {
     expect(low.status, StockStatus.low);
     expect(low.suggestOrder, 50 + 2 * 30 - 40);
     expect((await repo.dashboardCounts()).lowStock, 2);
+  });
+
+  test('no number tricks that break in the browser', () {
+    // In JavaScript a shift keeps only 32 bits, so 1 << 52 is 0. It once made every bill total Rs 0.00 on the web.
+    final shift = RegExp(r'\d\s*<<\s*(3[1-9]|[4-9]\d)');
+    for (final f in Directory('lib').listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.dart'))) {
+      expect(shift.hasMatch(f.readAsStringSync()), isFalse, reason: f.path);
+    }
   });
 }

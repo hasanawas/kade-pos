@@ -1,5 +1,5 @@
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
+import 'ui.dart';
 import 'package:provider/provider.dart';
 
 import '../data/businesses.dart';
@@ -47,7 +47,7 @@ class BusinessesScreen extends StatelessWidget {
             trailing: Row(mainAxisSize: MainAxisSize.min, children: [
               if (b.id == app.business?.id) const Chip(label: Text('Open now'), visualDensity: VisualDensity.compact),
               if (manage)
-                IconButton(tooltip: 'Delete', icon: const Icon(Icons.delete_outline), onPressed: () => delete(b)),
+                IconButton(tooltip: tr('Delete'), icon: const Icon(Icons.delete_outline), onPressed: () => delete(b)),
             ]),
           ),
         const Divider(),
@@ -114,7 +114,7 @@ class _DeleteDialogState extends State<_DeleteDialog> {
           const SizedBox(height: 4),
           TextField(
             controller: _ctl,
-            decoration: const InputDecoration(hintText: 'Business name'),
+            decoration: InputDecoration(hintText: tr('Business name')),
             onChanged: (_) => setState(() {}),
           ),
         ]),

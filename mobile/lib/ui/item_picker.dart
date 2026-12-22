@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:material_ui/material_ui.dart';
+import 'ui.dart';
 import 'package:provider/provider.dart';
 
 import '../data/models.dart';
@@ -17,7 +17,7 @@ class QtyStepper extends StatelessWidget {
   const QtyStepper({super.key, required this.qty, required this.unit, required this.onChanged});
   @override
   Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
-        IconButton(tooltip: 'Less', onPressed: () => onChanged(qty <= 1 ? 0 : qty - 1), icon: const Icon(Icons.remove_circle_outline, size: 28)),
+        IconButton(tooltip: tr('Less'), onPressed: () => onChanged(qty <= 1 ? 0 : qty - 1), icon: const Icon(Icons.remove_circle_outline, size: 28)),
         InkWell(
           borderRadius: BorderRadius.circular(8),
           onTap: () async {
@@ -30,7 +30,7 @@ class QtyStepper extends StatelessWidget {
             child: Text(qtyText(qty, unit), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
           ),
         ),
-        IconButton(tooltip: 'More', onPressed: () => onChanged(qty + 1), icon: const Icon(Icons.add_circle, size: 28, color: brandSecondary)),
+        IconButton(tooltip: tr('More'), onPressed: () => onChanged(qty + 1), icon: const Icon(Icons.add_circle, size: 28, color: brandSecondary)),
       ]);
 }
 
@@ -114,7 +114,7 @@ class _ItemPickerState extends State<ItemPicker> {
           : Column(children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-                child: TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search items'), onChanged: (v) => setState(() => q = v)),
+                child: TextField(decoration: InputDecoration(prefixIcon: Icon(Icons.search), hintText: tr('Search items')), onChanged: (v) => setState(() => q = v)),
               ),
               Expanded(
                 child: ListView(children: [

@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'ui.dart';
 import 'package:provider/provider.dart';
 
 import '../data/models.dart';
@@ -12,6 +12,7 @@ import 'expenses_screen.dart';
 import 'invoices_screen.dart';
 import 'suppliers_screen.dart';
 import 'customers_screen.dart';
+import 'design_screen.dart';
 import 'dashboard.dart';
 import 'invoice_settings.dart';
 import 'send.dart';
@@ -38,8 +39,8 @@ class _HomeShellState extends State<HomeShell> {
   String _label = 'Home';
   final _opened = <String>{};
 
-  /// Scan sits in the middle, after the first two tabs. It opens the camera and is never the current tab.
-  static const _scanAt = 2;
+  /// The big button sits in the middle, after the first two tabs. It opens a page and is never the current tab.
+  static const _middle = 2;
   late final AppLifecycleListener _life;
 
   @override
@@ -57,13 +58,13 @@ class _HomeShellState extends State<HomeShell> {
 
   void openSell() => Navigator.push(context, MaterialPageRoute(builder: (_) => const SellScreen()));
 
-  /// On the Sell tab every scan goes on the bill. Anywhere else, scan an item and choose what to do.
-  void scan(AppState app) {
-    if (_label == 'Sell') {
-      scanToBill(context, app);
-    } else {
-      scanAnything(context, app, openSell: openSell);
-    }
+  /// What the big button does for this business.
+  (IconData, String, VoidCallback) action(AppState app) {
+    final f = app.features;
+    if (f.barcode) return (Icons.qr_code_scanner, 'Scan', () => scanAnything(context, app, openSell: openSell));
+    if (app.portal == Portal.shop && f.retail) return (Icons.add, 'New bill', openSell);
+    final kind = f.orders ? InvoiceKind.salesOrder : InvoiceKind.invoice;
+    return (Icons.add, f.orders ? 'New order' : 'New invoice', () => Navigator.push(context, MaterialPageRoute(builder: (_) => InvoiceEditor(kind: kind))));
   }
 
   @override
@@ -72,14 +73,13 @@ class _HomeShellState extends State<HomeShell> {
     final f = app.features;
     final portal = app.portal;
     // Home, the lists used every day, and More. New bill and New order open from Home.
-    // A till without a credit book (a hotel or café) keeps Sell in the bar.
+    // The big button in the middle scans, or starts a new bill or order where nothing has a barcode.
     final pages = <(String, IconData, Widget)>[
       ('Home', Icons.home, const HomeScreen()),
       if (portal != Portal.shop && f.orders)
         ('Orders', portal == Portal.home ? Icons.event_note : Icons.receipt_long, const InvoicesScreen(key: ValueKey('orders'), initialKind: InvoiceKind.salesOrder, kindLocked: true))
       else
         ('Bills', Icons.receipt_long, const BillsHub(key: ValueKey('bills'))),
-      if (portal == Portal.shop && f.retail && !f.credit) ('Sell', Icons.point_of_sale, const SellScreen()),
       if (portal != Portal.shop)
         (portal == Portal.home ? 'Customers' : 'Shops', portal == Portal.home ? Icons.people : Icons.storefront, const CustomersScreen())
       else if (f.credit)
@@ -95,6 +95,7 @@ class _HomeShellState extends State<HomeShell> {
       _opened.clear();
     }
     if (tab >= pages.length) tab = 0;
+    final (icon, name, go) = action(app);
     _label = pages[tab].$1;
     _opened.add(pages[tab].$1);
     return Scaffold(
@@ -104,18 +105,18 @@ class _HomeShellState extends State<HomeShell> {
       ]),
       bottomNavigationBar: NavigationBar(
         height: 84,
-        selectedIndex: f.barcode && tab >= _scanAt ? tab + 1 : tab,
+        selectedIndex: tab >= _middle ? tab + 1 : tab,
         onDestinationSelected: (i) {
-          if (f.barcode && i == _scanAt) {
-            scan(app);
+          if (i == _middle) {
+            go();
           } else {
-            setState(() => tab = f.barcode && i > _scanAt ? i - 1 : i);
+            setState(() => tab = i > _middle ? i - 1 : i);
           }
         },
         destinations: [
           for (var i = 0; i < pages.length; i++) ...[
-            if (f.barcode && i == _scanAt) const NavigationDestination(icon: _ScanIcon(), label: 'Scan'),
-            NavigationDestination(icon: Icon(pages[i].$2), label: pages[i].$1),
+            if (i == _middle) NavigationDestination(icon: _BigIcon(icon), label: tr(name)),
+            NavigationDestination(icon: Icon(pages[i].$2), label: tr(pages[i].$1)),
           ],
         ],
       ),
@@ -123,15 +124,16 @@ class _HomeShellState extends State<HomeShell> {
   }
 }
 
-/// The big teal Scan button in the middle of the bottom bar.
-class _ScanIcon extends StatelessWidget {
-  const _ScanIcon();
+/// The big teal button in the middle of the bottom bar.
+class _BigIcon extends StatelessWidget {
+  final IconData icon;
+  const _BigIcon(this.icon);
   @override
   Widget build(BuildContext context) => Container(
         width: 52,
         height: 42,
         decoration: BoxDecoration(color: brandSecondary, borderRadius: BorderRadius.circular(17), boxShadow: softShadow),
-        child: const Icon(Icons.qr_code_scanner, color: brandPrimary, size: 27),
+        child: Icon(icon, color: brandPrimary, size: 28),
       );
 }
 
@@ -158,7 +160,7 @@ class _MoreScreenState extends State<MoreScreen> {
 
     final groups = <(String, List<Shortcut>)>[
       ('Sell', [
-        if (f.retail && (shop || app.portal == Portal.home)) go(Icons.point_of_sale, 'New bill', const SellScreen(), 'sell sale till calculator'),
+        if (f.retail && (shop || app.portal == Portal.home)) go(Icons.point_of_sale, 'New bill', const SellScreen(), 'sell sale till'),
         if (f.invoices) docs(InvoiceKind.invoice, 'Invoices', 'bill unpaid'),
         if (f.orders) go(Icons.assignment, 'Orders', const InvoicesScreen(initialKind: InvoiceKind.salesOrder, kindLocked: true), 'deliver'),
         if (f.invoices && cfg.docKinds.contains(InvoiceKind.quotation)) docs(InvoiceKind.quotation, 'Quotations', 'price offer estimate'),
@@ -169,7 +171,7 @@ class _MoreScreenState extends State<MoreScreen> {
         if (f.shifts && shop) go(Icons.schedule, 'Cash drawer', const ShiftScreen(), 'shift float count close day'),
       ]),
       if (manager) ('Your items', [
-        go(Icons.inventory_2, cfg.type == BusinessType.restaurant ? 'Menu items' : 'Items', const ProductsScreen(), 'products prices barcode photo'),
+        go(Icons.inventory_2, cfg.itemsWord, const ProductsScreen(), 'products prices barcode photo'),
         if (f.stock) go(Icons.warehouse, 'Items left', const StockScreen(), 'stock levels low count waste how much left'),
         if (f.suppliers) go(Icons.shopping_cart_checkout, 'Add goods you bought', const PurchaseEditor(), 'buy stock purchase materials'),
         if (f.suppliers) go(Icons.receipt, 'Goods you bought', const PurchasesScreen(), 'purchases supplier bills owe'),
@@ -188,7 +190,8 @@ class _MoreScreenState extends State<MoreScreen> {
       ('Business', [
         if (app.isOwner) ...[
           go(Icons.store, 'Your details', const BusinessSettings(), 'logo address phone name currency'),
-          go(Icons.palette, 'Bill design', const InvoiceSettings(), 'template colour bank vat numbers'),
+          go(Icons.palette, 'Bill design', DesignScreen(invoices: !f.retail), 'template look style colour receipt picture'),
+          go(Icons.description, 'Invoice details', const InvoiceSettings(), 'template paper bank vat numbers terms'),
           go(Icons.toggle_on, 'Features', const FeatureSettings(), 'turn on off tables kitchen weight production barcode'),
           go(Icons.backup, 'Backup', const BackupSettings(), 'google drive restore save'),
           go(Icons.badge, 'Staff and PIN', const StaffSettings(), 'cashier manager lock password'),
@@ -198,18 +201,18 @@ class _MoreScreenState extends State<MoreScreen> {
       ]),
     ];
     final words = q.toLowerCase().split(' ').where((w) => w.isNotEmpty);
-    bool match(Shortcut s) => words.every((w) => '${s.label} ${s.hint}'.toLowerCase().contains(w));
+    bool match(Shortcut s) => words.every((w) => '${s.label} ${tr(s.label)} ${s.hint}'.toLowerCase().contains(w));
     final shown = [for (final (t, l) in groups) (t, l.where(match).toList())].where((g) => g.$2.isNotEmpty).toList();
 
     return Scaffold(
       appBar: AppBar(title: Text(cfg.shopName), actions: [
-        IconButton(tooltip: 'Switch business', onPressed: () => open(BusinessesScreen(manage: app.isOwner)), icon: const Icon(Icons.swap_horiz)),
-        if (cfg.pinLock) IconButton(tooltip: 'Lock', onPressed: app.logout, icon: const Icon(Icons.lock)),
+        IconButton(tooltip: tr('Switch business'), onPressed: () => open(BusinessesScreen(manage: app.isOwner)), icon: const Icon(Icons.swap_horiz)),
+        if (cfg.pinLock) IconButton(tooltip: tr('Lock'), onPressed: app.logout, icon: const Icon(Icons.lock)),
       ]),
       body: ListView(padding: const EdgeInsets.only(top: 12, bottom: 24), children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Find anything'), onChanged: (v) => setState(() => q = v.trim())),
+          child: TextField(decoration: InputDecoration(prefixIcon: Icon(Icons.search), hintText: tr('Find anything')), onChanged: (v) => setState(() => q = v.trim())),
         ),
         if (cfg.role == BusinessRole.both) const Padding(padding: EdgeInsets.fromLTRB(16, 12, 16, 0), child: PortalSwitch()),
         if (app.isOwner && app.cloudEmail == null && _backupDue(cfg.lastBackupAt) && q.isEmpty)

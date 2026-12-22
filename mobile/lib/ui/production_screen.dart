@@ -1,5 +1,4 @@
-import 'package:intl/intl.dart';
-import 'package:material_ui/material_ui.dart';
+import 'ui.dart';
 import 'package:provider/provider.dart';
 
 import '../data/models.dart';
@@ -44,7 +43,7 @@ class ProductionScreen extends StatelessWidget {
               ListTile(
                 leading: const CircleAvatar(backgroundColor: Color(0x2214B8A6), child: Icon(Icons.precision_manufacturing, color: brandSecondary)),
                 title: Text('${r.productName} × ${qtyText(r.qty, 'each')}'.trim()),
-                subtitle: Text('${r.number} · ${DateFormat('d MMM, h:mm a').format(DateTime.parse(r.createdAt).toLocal())}${r.note.isEmpty ? '' : ' · ${r.note}'}'),
+                subtitle: Text('${r.number} · ${uiDate('d MMM, h:mm a').format(DateTime.parse(r.createdAt).toLocal())}${r.note.isEmpty ? '' : ' · ${r.note}'}'),
                 trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
                   Text(app.money(r.materialCostCents + r.extraCostCents), style: const TextStyle(fontWeight: FontWeight.w600)),
                   Text('${app.money(r.unitCostCents)} each', style: const TextStyle(fontSize: 12, color: Colors.black54)),
@@ -108,7 +107,7 @@ class _ProduceScreenState extends State<ProduceScreen> {
           const Card(child: Padding(padding: EdgeInsets.all(12), child: Text('No product has a recipe yet. Open a product in Items and tap "Recipe".'))),
         DropdownButtonFormField<String>(
           initialValue: product?.id,
-          decoration: const InputDecoration(labelText: 'What did you make?'),
+          decoration: InputDecoration(labelText: tr('What did you make?')),
           items: [for (final p in makeable) DropdownMenuItem(value: p.id, child: Text(p.name))],
           onChanged: (id) async {
             product = byId[id];
@@ -117,17 +116,17 @@ class _ProduceScreenState extends State<ProduceScreen> {
           },
         ),
         const SizedBox(height: 12),
-        TextField(controller: qty, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: 'How many', suffixText: product?.unit), onChanged: (_) => setState(() {})),
+        TextField(controller: qty, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: tr('How many'), suffixText: product?.unit), onChanged: (_) => setState(() {})),
         const SizedBox(height: 12),
         TextField(
           controller: extra,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           inputFormatters: moneyInput,
-          decoration: InputDecoration(labelText: 'Other costs (optional)', helperText: 'Labour, gas, electricity', prefixText: '${app.config!.currency} '),
+          decoration: InputDecoration(labelText: tr('Other costs (optional)'), helperText: tr('Labour, gas, electricity'), prefixText: '${app.config!.currency} '),
           onChanged: (_) => setState(() {}),
         ),
         const SizedBox(height: 12),
-        TextField(controller: note, decoration: const InputDecoration(labelText: 'Note (optional)')),
+        TextField(controller: note, decoration: InputDecoration(labelText: tr('Note (optional)'))),
         if (product != null && recipe.isNotEmpty) ...[
           const SizedBox(height: 20),
           const Text('Materials this uses', style: TextStyle(fontWeight: FontWeight.bold, color: brandPrimary)),

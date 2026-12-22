@@ -1,7 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:intl/intl.dart';
-import 'package:material_ui/material_ui.dart';
+import 'ui.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
@@ -49,7 +48,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
   Period period = Period.thisMonth;
   DateTimeRange? custom;
 
-  String get label => custom == null ? period.label : '${DateFormat('d MMM').format(custom!.start)} – ${DateFormat('d MMM yyyy').format(custom!.end)}';
+  String get label => custom == null ? period.label : '${uiDate('d MMM').format(custom!.start)} – ${uiDate('d MMM yyyy').format(custom!.end)}';
 
   @override
   Widget build(BuildContext context) {
@@ -63,7 +62,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
           title: const Text('Money report'),
           actions: [
             IconButton(
-              tooltip: 'Profit and loss as PDF',
+              tooltip: tr('Profit and loss as PDF'),
               icon: const Icon(Icons.picture_as_pdf),
               onPressed: () async {
                 final a = await app.repo.accounts(from, to);
@@ -76,12 +75,12 @@ class _AccountsScreenState extends State<AccountsScreen> {
               },
             ),
           ],
-          bottom: const TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: [
-            Tab(text: 'Profit'),
-            Tab(text: 'Money in and out'),
-            Tab(text: 'Owed'),
-            Tab(text: 'Cheques'),
-            Tab(text: 'Sales'),
+          bottom: TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: [
+            Tab(text: tr('Profit')),
+            Tab(text: tr('Money in and out')),
+            Tab(text: tr('Owed')),
+            Tab(text: tr('Cheques')),
+            Tab(text: tr('Sales')),
           ]),
         ),
         body: Column(children: [
@@ -291,7 +290,7 @@ class _Cheques extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    final df = DateFormat('d MMM yyyy');
+    final df = uiDate('d MMM yyyy');
     return FutureBuilder(
       key: ValueKey(app.rev),
       future: app.repo.cheques(),

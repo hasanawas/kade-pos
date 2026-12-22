@@ -1,5 +1,4 @@
-import 'package:intl/intl.dart';
-import 'package:material_ui/material_ui.dart';
+import 'ui.dart';
 import 'package:provider/provider.dart';
 
 import '../data/models.dart';
@@ -114,7 +113,7 @@ class _Bars extends StatelessWidget {
                 Flexible(child: FractionallySizedBox(heightFactor: (e.value / max).clamp(0.02, 1.0), child: Container(decoration: BoxDecoration(color: brandPrimary, borderRadius: BorderRadius.circular(3))))),
                 const SizedBox(height: 4),
                 if (entries.length <= 10 || entries.indexOf(e) % 5 == 0)
-                  Text(DateFormat('d/M').format(DateTime.parse(e.key)), style: const TextStyle(fontSize: 10))
+                  Text(uiDate('d/M').format(DateTime.parse(e.key)), style: const TextStyle(fontSize: 10))
                 else
                   const Text('', style: TextStyle(fontSize: 10)),
               ]),

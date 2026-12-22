@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'ui.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'common.dart';
@@ -126,9 +126,11 @@ class AboutScreen extends StatelessWidget {
         const SizedBox(height: 14),
         Text('Who it is for', style: text.titleMedium),
         const SizedBox(height: 4),
-        row(Icons.storefront, 'Shop owners', 'Sell at the counter, buy stock and keep your credit book.'),
-        row(Icons.local_shipping, 'Suppliers and makers', 'Take orders from shops, make products, deliver and collect.'),
-        row(Icons.home_work, 'Home businesses', 'Send a proper bill without a computer.'),
+        row(Icons.restaurant, 'Hotels', 'Bills in a few taps, many open bills, and a credit book.'),
+        row(Icons.content_cut, 'Salons', 'Your services and prices, bills to send, and what you earn.'),
+        row(Icons.storefront, 'Shops', 'Sell by the piece or by the kg, and see how many are left.'),
+        row(Icons.local_shipping, 'Suppliers', 'Take orders from shops, make products, deliver and collect.'),
+        row(Icons.home_work, 'Home businesses and more', 'Orders, bills and profit for anything you make or do.'),
         const SizedBox(height: 18),
         FilledButton.icon(
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),

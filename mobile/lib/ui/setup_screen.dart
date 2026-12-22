@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:material_ui/material_ui.dart';
+import 'ui.dart';
 import 'package:provider/provider.dart';
 
 import '../data/models.dart';
@@ -9,20 +9,14 @@ import '../state/app_state.dart';
 import 'brand.dart';
 import 'common.dart';
 import 'currency_field.dart';
-
-IconData roleIcon(BusinessRole r) => switch (r) {
-      BusinessRole.shop => Icons.storefront,
-      BusinessRole.supplier => Icons.local_shipping,
-      BusinessRole.both => Icons.compare_arrows,
-      BusinessRole.home => Icons.home_work,
-    };
+import 'language.dart';
 
 IconData businessIcon(BusinessType t) => switch (t) {
-      BusinessType.grocery => Icons.local_grocery_store,
+      BusinessType.grocery => Icons.storefront,
       BusinessType.restaurant => Icons.restaurant,
-      BusinessType.retail => Icons.store,
+      BusinessType.retail => Icons.handyman,
       BusinessType.services => Icons.content_cut,
-      BusinessType.manufacturer => Icons.factory,
+      BusinessType.manufacturer => Icons.local_shipping,
       BusinessType.home => Icons.home_work,
     };
 
@@ -72,7 +66,7 @@ class _SetupScreenState extends State<SetupScreen> {
   final name = TextEditingController();
   String country = 'lk', currency = 'Rs';
   bool pickCurrency = false;
-  BusinessRole role = BusinessRole.shop;
+  BusinessType type = BusinessType.restaurant;
   bool busy = false;
 
   Future<void> create() async {
@@ -81,7 +75,9 @@ class _SetupScreenState extends State<SetupScreen> {
     if (currency.isEmpty) return toast(context, 'Enter the currency symbol', error: true);
     setState(() => busy = true);
     try {
-      await app.createBusiness(type: BusinessType.retail, name: name.text.trim(), currency: currency, country: country, ownerName: 'Owner', role: role);
+      await app.createBusiness(type: type, name: name.text.trim(), currency: currency, country: country, ownerName: 'Owner', role: switch (type) { BusinessType.manufacturer => BusinessRole.supplier, BusinessType.home => BusinessRole.home, _ => BusinessRole.shop },
+          // With few things to sell nobody needs to scan. It can be switched on in Features.
+          barcodes: false);
     } catch (e) {
       if (mounted) {
         setState(() => busy = false);
@@ -124,14 +120,21 @@ class _SetupScreenState extends State<SetupScreen> {
                 const GoogleRestoreCard(),
                 const SizedBox(height: 20),
               ],
-              Text('What is your shop or business called?', style: text.titleMedium!.copyWith(fontWeight: FontWeight.w700)),
+              Text('What is your business called?', style: text.titleMedium!.copyWith(fontWeight: FontWeight.w700)),
               const SizedBox(height: 10),
-              TextField(controller: name, textCapitalization: TextCapitalization.words, style: const TextStyle(fontSize: 18), decoration: const InputDecoration(labelText: 'Business name', prefixIcon: Icon(Icons.storefront))),
+              TextField(controller: name, textCapitalization: TextCapitalization.words, style: const TextStyle(fontSize: 18), decoration: InputDecoration(labelText: tr('Business name'), prefixIcon: Icon(Icons.storefront))),
               const SizedBox(height: 22),
               Text('What do you do?', style: text.titleMedium!.copyWith(fontWeight: FontWeight.w700)),
               const SizedBox(height: 10),
-              for (final r in const [BusinessRole.shop, BusinessRole.supplier, BusinessRole.both, BusinessRole.home])
-                _Choice(icon: roleIcon(r), title: r.label, hint: r.hint, selected: role == r, onTap: () => setState(() => role = r)),
+              for (var i = 0; i < mainTypes.length; i += 2)
+                IntrinsicHeight(
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    for (final t in mainTypes.skip(i).take(2)) ...[
+                      if (t != mainTypes[i]) const SizedBox(width: 10),
+                      Expanded(child: _Choice(icon: businessIcon(t), title: t.label, hint: t.hint, selected: type == t, onTap: () => setState(() => type = t))),
+                    ],
+                  ]),
+                ),
               const SizedBox(height: 4),
               if (pickCurrency)
                 CurrencyField(country: country, symbol: currency, onChanged: (c, s) {
@@ -160,11 +163,13 @@ class _Hero extends StatelessWidget {
         decoration: const BoxDecoration(gradient: brandGradient, borderRadius: BorderRadius.vertical(bottom: Radius.circular(32))),
         padding: EdgeInsets.fromLTRB(24, MediaQuery.paddingOf(context).top + 22, 24, 22),
         child: Column(children: [
-          const BrandMark(size: 72),
-          const SizedBox(height: 12),
+          const LanguageBar(),
+          const SizedBox(height: 14),
+          const BrandMark(size: 52),
+          const SizedBox(height: 10),
           const BrandName(),
-          const SizedBox(height: 16),
-          const Text(brandCaption, textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontFamily: 'Outfit', fontSize: 29, fontWeight: FontWeight.w700, height: 1.1)),
+          const SizedBox(height: 12),
+          const Text(brandCaption, textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontFamily: 'Outfit', fontSize: 27, fontWeight: FontWeight.w700, height: 1.1)),
           const SizedBox(height: 8),
           Text(brandPromise, textAlign: TextAlign.center, style: TextStyle(color: Colors.white.withValues(alpha: 0.82), fontSize: 15, height: 1.35)),
           const SizedBox(height: 10),
@@ -174,7 +179,7 @@ class _Hero extends StatelessWidget {
 }
 
 
-/// One selectable card in a list of choices.
+/// One selectable card in the choice of business.
 class _Choice extends StatelessWidget {
   final IconData icon;
   final String title, hint;
@@ -187,34 +192,32 @@ class _Choice extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: 10),
         decoration: BoxDecoration(
           color: selected ? const Color(0xFFEFFBF9) : Colors.white,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(16),
           border: Border.all(color: selected ? brandSecondary : const Color(0xFFE1E8EF), width: selected ? 2 : 1),
           boxShadow: selected ? null : softShadow,
         ),
         child: Material(
           type: MaterialType.transparency,
           child: InkWell(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(16),
             onTap: onTap,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 14, 12, 14),
-              child: Row(children: [
+              padding: const EdgeInsets.fromLTRB(10, 11, 10, 11),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(gradient: selected ? tealCardGradient : navyCardGradient, borderRadius: BorderRadius.circular(14)),
-                  child: Icon(icon, color: Colors.white, size: 24),
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(gradient: selected ? tealCardGradient : navyCardGradient, borderRadius: BorderRadius.circular(11)),
+                  child: Icon(selected ? Icons.check : icon, color: Colors.white, size: 20),
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5, color: brandText)),
+                    Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5, height: 1.2, color: brandText)),
                     const SizedBox(height: 3),
-                    Text(hint, style: const TextStyle(color: Color(0xFF5B6B7E), fontSize: 13, height: 1.3)),
+                    Text(hint, style: const TextStyle(color: Color(0xFF5B6B7E), fontSize: 12.5, height: 1.25)),
                   ]),
                 ),
-                const SizedBox(width: 8),
-                Icon(selected ? Icons.check_circle : Icons.circle_outlined, color: selected ? brandSecondary : const Color(0xFFC3CEDA)),
               ]),
             ),
           ),

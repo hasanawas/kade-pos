@@ -77,6 +77,10 @@ Future<Uint8List> invoicePdf(ShopConfig cfg, InvoiceDoc d, {Uint8List? logo}) as
   final simple = st.template == 'simple';
   final modern = st.template == 'modern';
   final brand = simple ? PdfColors.black : PdfColor.fromInt(st.color);
+  final side = st.template == 'side';
+  final elegant = st.template == 'elegant';
+  final onBrand = brand.luminance > 0.35 ? PdfColors.black : PdfColors.white;
+  PdfColor tint(double a) => PdfColor(1 - (1 - brand.red) * a, 1 - (1 - brand.green) * a, 1 - (1 - brand.blue) * a);
   final teal = simple ? PdfColors.grey700 : PdfColor.fromInt(0xFF14B8A6);
   final grey = PdfColors.grey700;
   final small = st.paper == 'a5';
@@ -131,6 +135,28 @@ Future<Uint8List> invoicePdf(ShopConfig cfg, InvoiceDoc d, {Uint8List? logo}) as
             titleBlock(PdfColors.white, PdfColors.grey200),
           ]),
         )
+      : elegant
+      ? pw.Column(children: [
+          if (st.showLogo && logo != null) pw.Container(width: small ? 48 : 64, height: small ? 48 : 64, margin: const pw.EdgeInsets.only(bottom: 8), child: pw.Image(pw.MemoryImage(logo), fit: pw.BoxFit.contain)),
+          pw.Text(_clean(cfg.shopName).toUpperCase(), textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: small ? 15 : 19, color: brand, letterSpacing: 4)),
+          pw.SizedBox(height: 5),
+          pw.Text([...contact, if (st.showTaxNo && cfg.taxNo.isNotEmpty) 'VAT / BR No: ${_clean(cfg.taxNo)}'].join('   ·   '), textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: fs, color: grey)),
+          pw.SizedBox(height: 14),
+          pw.Container(height: 0.6, color: brand),
+          pw.Padding(
+            padding: const pw.EdgeInsets.symmetric(vertical: 8),
+            child: pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
+              pw.Text(d.title.toUpperCase(), style: pw.TextStyle(fontSize: small ? 11 : 13, color: brand, letterSpacing: 3)),
+              pw.Text([d.number, if (d.status.isNotEmpty) d.status].join('   ·   '), style: pw.TextStyle(fontSize: fs + 2)),
+            ]),
+          ),
+          pw.Container(height: 0.6, color: brand),
+        ])
+      : side
+      ? pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+          pw.Expanded(child: business(brand, grey)),
+          titleBlock(brand, PdfColors.black),
+        ])
       : pw.Column(children: [
           pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
             pw.Expanded(child: business(brand, grey)),
@@ -203,8 +229,9 @@ Future<Uint8List> invoicePdf(ShopConfig cfg, InvoiceDoc d, {Uint8List? logo}) as
   doc.addPage(pw.MultiPage(
     pageTheme: pw.PageTheme(
       pageFormat: _paper(st.paper),
-      margin: pw.EdgeInsets.all(small ? 24 : 36),
+      margin: pw.EdgeInsets.all(small ? 24 : 36).copyWith(left: side ? (small ? 38 : 54) : null),
       theme: theme,
+      buildBackground: side ? (_) => pw.FullPage(ignoreMargins: true, child: pw.Align(alignment: pw.Alignment.centerLeft, child: pw.Container(width: small ? 14 : 20, color: brand))) : null,
       buildForeground: stamp == null ? null : (c) => c.pageNumber == 1 ? pw.Align(alignment: const pw.Alignment(0.55, -0.05), child: stamp) : pw.SizedBox(),
     ),
     footer: (c) => pw.Column(children: [
@@ -220,12 +247,16 @@ Future<Uint8List> invoicePdf(ShopConfig cfg, InvoiceDoc d, {Uint8List? logo}) as
       pw.SizedBox(height: 16),
       pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
         pw.Expanded(
-          child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-            label(d.kind.partyLabel, color: modern ? teal : null),
+          child: pw.Container(
+            padding: side ? const pw.EdgeInsets.all(10) : null,
+            margin: side ? const pw.EdgeInsets.only(right: 20) : null,
+            decoration: side ? pw.BoxDecoration(color: tint(0.07), borderRadius: pw.BorderRadius.circular(4)) : null,
+            child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+            label(d.kind.partyLabel, color: modern ? teal : (side || elegant ? brand : null)),
             pw.SizedBox(height: 3),
             pw.Text(_clean(d.customerName), style: pw.TextStyle(fontSize: fs + 3, fontWeight: pw.FontWeight.bold)),
             for (final s in [d.customerAddress, d.customerPhone, d.customerEmail].map(_clean).where((s) => s.isNotEmpty)) pw.Text(s, style: pw.TextStyle(fontSize: fs)),
-          ]),
+          ])),
         ),
         pw.SizedBox(
           width: small ? 160 : 200,
@@ -240,8 +271,12 @@ Future<Uint8List> invoicePdf(ShopConfig cfg, InvoiceDoc d, {Uint8List? logo}) as
       pw.TableHelper.fromTextArray(
         headers: cols,
         data: rows,
-        headerStyle: pw.TextStyle(fontSize: fs, fontWeight: pw.FontWeight.bold, color: simple ? PdfColors.black : PdfColors.white),
-        headerDecoration: simple
+        headerStyle: pw.TextStyle(fontSize: fs, fontWeight: pw.FontWeight.bold, color: simple ? PdfColors.black : (side || elegant ? brand : PdfColors.white)),
+        headerDecoration: side
+            ? pw.BoxDecoration(color: tint(0.14))
+            : elegant
+            ? pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(width: 0.6, color: brand)))
+            : simple
             ? const pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(width: 1)))
             : pw.BoxDecoration(color: modern ? teal : brand),
         headerAlignments: aligns,
@@ -249,8 +284,8 @@ Future<Uint8List> invoicePdf(ShopConfig cfg, InvoiceDoc d, {Uint8List? logo}) as
         cellHeight: small ? 20 : 26,
         columnWidths: widths,
         cellAlignments: aligns,
-        oddRowDecoration: simple ? null : const pw.BoxDecoration(color: PdfColors.grey100),
-        border: simple ? const pw.TableBorder(horizontalInside: pw.BorderSide(color: PdfColors.grey300, width: 0.5)) : null,
+        oddRowDecoration: simple || side || elegant ? null : const pw.BoxDecoration(color: PdfColors.grey100),
+        border: simple || side || elegant ? const pw.TableBorder(horizontalInside: pw.BorderSide(color: PdfColors.grey300, width: 0.5)) : null,
       ),
       pw.SizedBox(height: 12),
       if (prices)
@@ -277,8 +312,8 @@ Future<Uint8List> invoicePdf(ShopConfig cfg, InvoiceDoc d, {Uint8List? logo}) as
                 pw.Container(
                   margin: const pw.EdgeInsets.only(top: 4),
                   padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                  color: simple ? null : (d.balanceCents > 0 ? PdfColors.amber50 : PdfColor.fromInt(0xFFE6F7F5)),
-                  child: kv('Balance due', '${cfg.currency} ${m(d.balanceCents)}', bold: true, color: PdfColors.black, size: fs + 3),
+                  color: side ? brand : simple || elegant ? null : (d.balanceCents > 0 ? PdfColors.amber50 : PdfColor.fromInt(0xFFE6F7F5)),
+                  child: kv('Balance due', '${cfg.currency} ${m(d.balanceCents)}', bold: true, color: side ? onBrand : PdfColors.black, size: fs + 3),
                 ),
             ]),
           ),

@@ -1,5 +1,4 @@
-import 'package:intl/intl.dart';
-import 'package:material_ui/material_ui.dart';
+import 'ui.dart';
 import 'package:provider/provider.dart';
 
 import '../data/models.dart';
@@ -39,7 +38,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
           return ListView(padding: const EdgeInsets.only(bottom: 88), children: [
             Row(children: [
               IconButton(onPressed: () => setState(() => month = DateTime(month.year, month.month - 1)), icon: const Icon(Icons.chevron_left)),
-              Expanded(child: Text(DateFormat('MMMM yyyy').format(month), textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium)),
+              Expanded(child: Text(uiDate('MMMM yyyy').format(month), textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium)),
               IconButton(
                 onPressed: end.isAfter(DateTime.now()) ? null : () => setState(() => month = DateTime(month.year, month.month + 1)),
                 icon: const Icon(Icons.chevron_right),
@@ -59,7 +58,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
               ListTile(
                 leading: const CircleAvatar(child: Icon(Icons.south_west, size: 18)),
                 title: Text(e.description.isEmpty ? e.category : '${e.category} · ${e.description}'),
-                subtitle: Text('${DateFormat('d MMM, h:mm a').format(e.createdAt)} · ${paymentLabels[e.method] ?? e.method}'),
+                subtitle: Text('${uiDate('d MMM, h:mm a').format(e.createdAt)} · ${paymentLabels[e.method] ?? e.method}'),
                 trailing: Text(amount(e.amountCents), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                 onLongPress: () async {
                   if (!await confirm(context, 'Delete this expense?', '${e.category} ${app.money(e.amountCents)}', ok: 'Delete', danger: true)) return;
@@ -86,16 +85,16 @@ Future<void> addExpense(BuildContext context, AppState app, {Supplier? supplier}
         title: Text(supplier == null ? 'Add expense' : 'Pay ${supplier.name}'),
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(controller: amt, autofocus: true, keyboardType: const TextInputType.numberWithOptions(decimal: true), inputFormatters: moneyInput, decoration: const InputDecoration(labelText: 'Amount')),
+            TextField(controller: amt, autofocus: true, keyboardType: const TextInputType.numberWithOptions(decimal: true), inputFormatters: moneyInput, decoration: InputDecoration(labelText: tr('Amount'))),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               initialValue: cat,
-              decoration: const InputDecoration(labelText: 'What for'),
+              decoration: InputDecoration(labelText: tr('What for')),
               items: [for (final c in expenseCategories) DropdownMenuItem(value: c, child: Text(c))],
               onChanged: (v) => set(() => cat = v!),
             ),
             const SizedBox(height: 12),
-            TextField(controller: desc, decoration: const InputDecoration(labelText: 'Note (optional)')),
+            TextField(controller: desc, decoration: InputDecoration(labelText: tr('Note (optional)'))),
             const SizedBox(height: 12),
             const Align(alignment: Alignment.centerLeft, child: Text('Paid by')),
             const SizedBox(height: 6),

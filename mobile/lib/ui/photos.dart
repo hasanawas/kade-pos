@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:image_picker/image_picker.dart';
-import 'package:material_ui/material_ui.dart';
+import 'ui.dart';
 
 /// Takes a photo with the camera or picks one from the gallery, made small enough
 /// to keep the phone's database light (about 600 pixels, JPEG).
