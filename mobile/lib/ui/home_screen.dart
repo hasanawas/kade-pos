@@ -1,6 +1,7 @@
 import 'ui.dart';
 import 'package:provider/provider.dart';
 
+import '../data/industries.dart';
 import '../data/models.dart';
 import '../data/repo.dart';
 import '../state/app_state.dart';
@@ -11,6 +12,7 @@ import 'common.dart';
 import 'customers_screen.dart';
 import 'dashboard.dart';
 import 'expenses_screen.dart';
+import 'monthly_costs.dart';
 import 'invoice_settings.dart';
 import 'invoices_screen.dart';
 import 'language.dart';
@@ -27,12 +29,13 @@ import 'stock_screen.dart';
 typedef _Home = ({
   Accounts today,
   Accounts month,
-  ({int products, int sales, int docs, int lowStock}) counts,
+  ({int products, int sales, int docs, int lowStock, int expenses}) counts,
   ({int total, int cash, int other, int unpaid}) split,
   List<(DateTime, int)> week,
   List<Invoice> orders,
   List<RecentBill> bills,
   List<StockAlert> left,
+  List<Product> fresh,
   int billsToday,
   int owing,
   bool typed,
@@ -59,6 +62,7 @@ class HomeScreen extends StatelessWidget {
       orders: app.features.orders ? (await repo.ordersToDeliver()..sort((a, b) => (a.dueDate ?? a.issueDate).compareTo(b.dueDate ?? b.issueDate))) : const <Invoice>[],
       bills: shop ? await repo.recentBills() : const <RecentBill>[],
       left: shop && app.features.stock ? await repo.itemsLeft(app.config) : const <StockAlert>[],
+      fresh: app.config!.line.freshDays > 0 && app.features.stock ? await repo.goingOutOfDate(app.config!.line.freshDays) : const <Product>[],
       billsToday: shop ? await repo.countBills(today.$1, today.$2) : 0,
       owing: {
         for (final e in credit.entries) if (e.value > 0) e.key,
@@ -80,6 +84,8 @@ class HomeScreen extends StatelessWidget {
     void orders() => open(const InvoicesScreen(initialKind: InvoiceKind.salesOrder, kindLocked: true));
     void sell() => open(const SellScreen());
     final menu = cfg.type == BusinessType.restaurant;
+    // A tailor or a garage: a shop that also takes work to be ready on a day.
+    final shopOrders = f.orders && f.role == BusinessRole.shop;
     // Most used first. The first four that are switched on show here, and everything is in More.
     final quick = <Shortcut>[
       if (portal != Portal.shop && f.orders) Shortcut(portal == Portal.home ? Icons.edit_note : Icons.add_shopping_cart, 'New order', newOrder),
@@ -88,6 +94,7 @@ class HomeScreen extends StatelessWidget {
       if (portal == Portal.supplier) Shortcut(Icons.payments, 'Collect', () => open(const InvoicesScreen(initialKind: InvoiceKind.invoice, initialStatus: 'owing'))),
       if (portal == Portal.shop && f.retail) Shortcut(Icons.point_of_sale, 'New bill', sell),
       if (portal != Portal.supplier && app.isManager) Shortcut(portal == Portal.home ? Icons.cake : Icons.inventory_2, cfg.itemsWord, () => open(const ProductsScreen())),
+      if (portal == Portal.shop && shopOrders) Shortcut(Icons.event_note, 'Orders', orders),
       Shortcut(Icons.send, 'Send bill', () => chooseBillToSend(context, app)),
       if (portal == Portal.shop && f.credit) Shortcut(Icons.menu_book, 'Credit book', () => open(const CustomersScreen(owing: true))),
       if (portal == Portal.shop && f.retail) Shortcut(Icons.receipt_long, 'Old bills', () => open(const BillsScreen())),
@@ -111,6 +118,15 @@ class HomeScreen extends StatelessWidget {
             if (d != null && app.isOwner && !cfg.hideGuide) _Guide(counts: d.counts, full: fresh, onSell: portal == Portal.shop && f.retail ? sell : (f.orders ? newOrder : () => open(const InvoiceEditor(kind: InvoiceKind.invoice)))),
             if (d != null && !fresh) ...[
               if (portal == Portal.shop && (f.stock || menu)) _LeftCard(d.left, open: open),
+              if (d.fresh.isNotEmpty) ...[
+                SectionHead('Sell these first', link: app.isManager ? 'See all' : null, onTap: () => open(const ProductsScreen())),
+                FlatCard(
+                  child: Column(children: [
+                    for (final p in d.fresh.take(3))
+                      LineRow(first: p == d.fresh.first, title: p.name, sub: freshText(p)!, value: '', status: p.daysFresh! < 0 ? 'Out of date' : (p.daysFresh == 0 ? 'Today' : (p.daysFresh == 1 ? '1 day' : '${p.daysFresh} days')), statusColor: p.daysFresh! < 1 ? inkRed : inkAmber, onTap: app.isManager ? () => open(ProductForm(product: p)) : null),
+                  ]),
+                ),
+              ],
               if (portal == Portal.shop && d.bills.isNotEmpty) ...[
                 SectionHead('Latest bills', link: 'See all', onTap: () => open(const BillsHub())),
                 FlatCard(
@@ -143,8 +159,8 @@ class HomeScreen extends StatelessWidget {
                   ]),
                 ),
               ],
-              if (portal != Portal.shop && d.orders.isNotEmpty) ...[
-                SectionHead(portal == Portal.home ? 'Coming orders' : 'Orders to deliver', link: 'See all', onTap: orders),
+              if ((portal != Portal.shop || shopOrders) && d.orders.isNotEmpty) ...[
+                SectionHead(portal != Portal.supplier ? 'Coming orders' : 'Orders to deliver', link: 'See all', onTap: orders),
                 FlatCard(
                   child: Column(children: [
                     for (final o in d.orders.take(5))
@@ -153,8 +169,8 @@ class HomeScreen extends StatelessWidget {
                         title: o.customerName,
                         sub: '${o.number} · ${o.dueDate == null ? 'no date' : friendlyDay(o.dueDate!)}',
                         value: app.money(o.totalCents),
-                        status: portal == Portal.home || o.paidCents > 0 ? o.payStatus : (o.late ? 'Late' : 'To deliver'),
-                        statusColor: o.late ? inkRed : (portal == Portal.home || o.paidCents > 0 ? billStatusColor(o.payStatus) : inkAmber),
+                        status: portal != Portal.supplier || o.paidCents > 0 ? o.payStatus : (o.late ? 'Late' : 'To deliver'),
+                        statusColor: o.late ? inkRed : (portal != Portal.supplier || o.paidCents > 0 ? billStatusColor(o.payStatus) : inkAmber),
                         onTap: () => open(InvoiceDetail(id: o.id)),
                       ),
                   ]),
@@ -329,7 +345,7 @@ T? _keepLast<T>(String? business, T? fresh) {
 
 /// The steps that get a new owner from "just installed" to "running the business".
 class _Guide extends StatelessWidget {
-  final ({int products, int sales, int docs, int lowStock}) counts;
+  final ({int products, int sales, int docs, int lowStock, int expenses}) counts;
   final VoidCallback onSell;
 
   /// All the steps, or only the next one.
@@ -346,6 +362,7 @@ class _Guide extends StatelessWidget {
           ? ('Make your first bill', 'Choose items and tap Paid cash', counts.sales + counts.docs > 0, onSell)
           : ('Add your first order', 'Who it is for, what they want and when', counts.sales + counts.docs > 0, onSell),
       ('Add what you sell', 'Names and prices, so a bill takes a few taps', counts.products > 0, () => open(hasStarterList(cfg) ? const StarterList() : const ProductsScreen())),
+      if (app.features.expenses) ('Add your monthly costs', [for (final n in cfg.costNames.take(3)) tr(n)].join(', '), counts.expenses > 0, () => open(MonthlyCostsScreen(month: DateTime(DateTime.now().year, DateTime.now().month)))),
       ('Add your logo, phone and address', 'For a detailed bill or receipt', app.logo != null || cfg.phone.isNotEmpty, () => open(const BusinessSettings())),
       if (app.features.invoices)
         ('Add bank details for invoices', 'So customers know where to pay', cfg.bankDetails.trim().isNotEmpty, () => open(const InvoiceSettings())),

@@ -9,96 +9,9 @@ import 'common.dart';
 import 'dashboard.dart';
 import 'ui.dart';
 
-/// Things most small businesses of a kind sell: name, Sinhala name, and whether it is counted.
-/// A name in [_byKg] is weighed, with a price for one kg.
-typedef _Line = (String, String, bool);
+bool hasStarterList(ShopConfig c) => c.line.items.isNotEmpty;
 
-const _byKg = {'Chicken', 'Fish', 'Dried fish', 'Big onions', 'Potatoes', 'Tomatoes', 'Carrots', 'Rice', 'Sugar', 'Dhal', 'Bananas', 'Papaya'};
-
-const _lists = <BusinessType, List<(String, List<_Line>)>>{
-  BusinessType.restaurant: [
-    ('Rice & curry', [
-      ('Rice & curry (veg)', 'එළවළු බත්', false),
-      ('Rice & curry (fish)', 'මාළු බත්', false),
-      ('Rice & curry (chicken)', 'කුකුල් මස් බත්', false),
-      ('Rice & curry (egg)', 'බිත්තර බත්', false),
-      ('Fried rice', 'ෆ්‍රයිඩ් රයිස්', false),
-    ]),
-    ('Kottu & roti', [
-      ('Egg kottu', 'බිත්තර කොත්තු', false),
-      ('Chicken kottu', 'චිකන් කොත්තු', false),
-      ('Parata', 'පරාටා', false),
-      ('Pol roti', 'පොල් රොටි', false),
-      ('Plain hopper', 'ආප්ප', false),
-      ('Egg hopper', 'බිත්තර ආප්ප', false),
-      ('String hoppers', 'ඉඳිආප්ප', false),
-    ]),
-    ('Short eats', [
-      ('Fish bun', 'මාළු පාන්', false),
-      ('Vegetable roti', 'එළවළු රොටි', false),
-      ('Chicken roll', 'චිකන් රෝල්', false),
-      ('Vadai', 'වඩේ', false),
-    ]),
-    ('Drinks', [
-      ('Plain tea', 'ප්ලේන්ටි', false),
-      ('Milk tea', 'කිරි තේ', false),
-      ('Coffee', 'කෝපි', false),
-      ('Water bottle', 'වතුර බෝතලය', true),
-      ('Soft drink (bottle)', 'බීම බෝතලය', true),
-    ]),
-  ],
-  BusinessType.grocery: [
-    ('Eggs, meat & fish', [
-      ('Eggs', 'බිත්තර', true),
-      ('Chicken', 'කුකුල් මස්', true),
-      ('Fish', 'මාළු', true),
-      ('Dried fish', 'කරවල', true),
-      ('Sausages (packet)', 'සොසේජස්', true),
-    ]),
-    ('Vegetables & fruit', [
-      ('Big onions', 'ලොකු ලූනු', true),
-      ('Potatoes', 'අල', true),
-      ('Tomatoes', 'තක්කාලි', true),
-      ('Carrots', 'කැරට්', true),
-      ('Bananas', 'කෙසෙල්', true),
-      ('Papaya', 'පැපොල්', true),
-      ('Coconut', 'පොල්', true),
-    ]),
-    ('Every day', [
-      ('Bread', 'පාන්', true),
-      ('Milk (packet)', 'කිරි', true),
-      ('Rice', 'හාල්', true),
-      ('Sugar', 'සීනි', true),
-      ('Dhal', 'පරිප්පු', true),
-      ('Water bottle', 'වතුර බෝතලය', true),
-      ('Soft drink (bottle)', 'බීම බෝතලය', true),
-    ]),
-  ],
-  BusinessType.services: [
-    ('Hair', [
-      ('Haircut (men)', 'කොණ්ඩය කැපීම (පිරිමි)', false),
-      ('Haircut (ladies)', 'කොණ්ඩය කැපීම (කාන්තා)', false),
-      ('Haircut (child)', 'කොණ්ඩය කැපීම (ළමා)', false),
-      ('Beard trim', 'රැවුල කැපීම', false),
-      ('Shave', 'රැවුල බෑම', false),
-      ('Hair wash', 'කොණ්ඩය සේදීම', false),
-      ('Hair colour', 'කොණ්ඩයට පාට කිරීම', false),
-      ('Hair straightening', 'කොණ්ඩය කෙළින් කිරීම', false),
-    ]),
-    ('Beauty', [
-      ('Facial', 'ෆේෂල්', false),
-      ('Cleanup', 'ක්ලීන්අප්', false),
-      ('Threading', 'ත්‍රෙඩින්', false),
-      ('Waxing', 'වැක්සින්', false),
-      ('Manicure', 'මැනිකියුර්', false),
-      ('Pedicure', 'පෙඩිකියුර්', false),
-      ('Party make-up', 'පාටි මේකප්', false),
-      ('Bridal dressing', 'මනාලියන් සැරසීම', false),
-    ]),
-  ],
-};
-
-bool hasStarterList(ShopConfig c) => c.line.readyList && _lists.containsKey(c.type);
+List<(String, List<ReadyItem>)> _groups(ShopConfig c) => c.line.readyList(materials: c.features.production || c.type == BusinessType.home);
 
 /// A ready list of common things. The owner types a price next to what they sell and saves them all at once.
 class StarterList extends StatefulWidget {
@@ -130,25 +43,28 @@ class _StarterListState extends State<StarterList> {
   }
 
   TextEditingController _ctl(Map<String, TextEditingController> m, String k) => m.putIfAbsent(k, TextEditingController.new);
-  int _price(String name) => toCents(prices[name]?.text ?? '');
-
-  bool _kg(AppState app, String name) => app.config!.type == BusinessType.grocery && _byKg.contains(name);
+  String _key(ReadyItem i) => '${i.material}${i.name}';
+  int _price(ReadyItem i) => toCents(prices[_key(i)]?.text ?? '');
 
   Future<void> save(AppState app) async {
     setState(() => busy = true);
     final repo = app.repo;
     try {
       final groups = {for (final c in await repo.categories()) c.name: c.id};
-      for (final (group, lines) in _lists[app.config!.type]!) {
-        for (final (name, local, counted) in lines) {
-          final price = _price(name);
-          if (price <= 0 || have.contains(name)) continue;
-          final kg = _kg(app, name);
-          final cat = groups[group] ??= (await repo.saveCategory(name: group)).id;
+      for (final (group, lines) in _groups(app.config!)) {
+        for (final i in lines) {
+          final price = _price(i);
+          if (price <= 0 || have.contains(i.name)) continue;
+          final cat = i.material ? null : groups[group] ??= (await repo.saveCategory(name: group)).id;
           await repo.saveProduct(
-            Product(id: newId(), name: name, nameLocal: local, categoryId: cat, priceCents: price, soldByWeight: kg, unit: kg ? 'kg' : 'each', trackStock: counted, reorderLevel: counted ? app.config!.lowStockDefault : 0, createdAt: nowIso()),
-            openingStock: counted ? double.tryParse(counts[name]?.text.trim() ?? '') ?? 0 : 0,
+            Product(
+              id: newId(), name: i.name, nameLocal: i.local, categoryId: cat, unit: i.unit, soldByWeight: measuredUnits.contains(i.unit),
+              priceCents: i.material ? 0 : price, costCents: i.material ? price : 0, isMaterial: i.material, active: !i.material,
+              trackStock: i.counted, reorderLevel: i.counted ? app.config!.lowStockDefault : 0, createdAt: nowIso(),
+            ),
+            openingStock: i.counted ? double.tryParse(counts[_key(i)]?.text.trim() ?? '') ?? 0 : 0,
           );
+          have = {...have, i.name};
         }
       }
     } catch (e) {
@@ -166,8 +82,8 @@ class _StarterListState extends State<StarterList> {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    final groups = _lists[app.config!.type]!;
-    final n = [for (final (_, l) in groups) for (final (name, _, _) in l) if (!have.contains(name) && _price(name) > 0) name].length;
+    final groups = _groups(app.config!);
+    final n = [for (final (_, l) in groups) for (final i in l) if (!have.contains(i.name) && _price(i) > 0) i].length;
     Widget box(TextEditingController c, String hint, double width) => SizedBox(
           width: width,
           child: TextField(
@@ -202,21 +118,21 @@ class _StarterListState extends State<StarterList> {
             FlatCard(
               margin: EdgeInsets.zero,
               child: Column(children: [
-                for (final (name, local, counted) in lines)
+                for (final i in lines)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(14, 7, 10, 7),
                     child: Row(children: [
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
-                          Text(local, style: const TextStyle(color: inkSoft, fontSize: 12.5)),
+                          Text(i.name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+                          if (i.local.isNotEmpty) Text(i.local, style: const TextStyle(color: inkSoft, fontSize: 12.5)),
                         ]),
                       ),
-                      if (have.contains(name))
+                      if (have.contains(i.name))
                         const Text('Already added', style: TextStyle(color: inkTeal))
                       else ...[
-                        if (counted && app.features.stock) ...[box(_ctl(counts, name), _kg(app, name) ? 'kg left' : 'Count', 96), const SizedBox(width: 6)],
-                        box(_ctl(prices, name), _kg(app, name) ? 'Per kg' : 'Price', 96),
+                        if (i.counted && app.features.stock) ...[box(_ctl(counts, _key(i)), i.unit == 'each' ? 'Count' : '${unitWord(2, i.unit)} left', 100), const SizedBox(width: 6)],
+                        box(_ctl(prices, _key(i)), i.unit == 'each' ? (i.material ? 'Cost' : 'Price') : 'Per ${i.unit}', 100),
                       ],
                     ]),
                   ),

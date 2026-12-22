@@ -10,6 +10,7 @@ import '../state/app_state.dart';
 import 'brand.dart';
 import 'common.dart';
 import 'currency_field.dart';
+import 'industry_picker.dart';
 import 'language.dart';
 import 'setup_art.dart';
 
@@ -22,21 +23,22 @@ IconData businessIcon(BusinessType t) => switch (t) {
       BusinessType.home => Icons.home_work,
     };
 
-IconData industryIcon(Industry i) => switch (i.id) {
-      'salon' => Icons.content_cut,
-      'food' => Icons.egg,
-      'bakery' || 'makeBakery' => Icons.bakery_dining,
-      'clothes' || 'makeClothes' => Icons.checkroom,
-      'phones' => Icons.smartphone,
-      'gifts' => Icons.local_florist,
-      'repairs' => Icons.handyman,
-      'makeFood' => Icons.cookie,
-      'farm' => Icons.agriculture,
-      'drinks' => Icons.local_drink,
-      'cleaning' => Icons.soap,
-      'other' || 'makeOther' => Icons.category,
-      _ => businessIcon(i.type),
-    };
+IconData industryIcon(Industry i) => _icons[i.id] ?? businessIcon(i.type);
+
+const _icons = {
+  'cafe': Icons.local_cafe, 'food': Icons.egg, 'bakery': Icons.bakery_dining, 'sweetshop': Icons.icecream,
+  'salon': Icons.content_cut, 'clothes': Icons.checkroom, 'shoes': Icons.shopping_bag, 'tailor': Icons.straighten, 'laundry': Icons.local_laundry_service,
+  'phones': Icons.smartphone, 'garage': Icons.car_repair, 'repairs': Icons.handyman, 'printshop': Icons.print, 'classes': Icons.school,
+  'gifts': Icons.card_giftcard, 'stationery': Icons.menu_book, 'homegoods': Icons.chair, 'plantshop': Icons.local_florist, 'vehicleparts': Icons.settings,
+  'other': Icons.category, 'homeCakes': Icons.cake, 'homeFood': Icons.rice_bowl, 'homeSewing': Icons.checkroom, 'home': Icons.brush,
+  'makeBakery': Icons.bakery_dining, 'makeFood': Icons.fastfood, 'sweets': Icons.cookie, 'spices': Icons.whatshot, 'rice': Icons.grain, 'pickles': Icons.kitchen,
+  'dairy': Icons.water_drop, 'icecream': Icons.icecream, 'drinks': Icons.local_drink, 'water': Icons.water, 'tea': Icons.emoji_food_beverage, 'coconut': Icons.park, 'catering': Icons.lunch_dining,
+  'farm': Icons.egg, 'vegetables': Icons.eco, 'fish': Icons.set_meal, 'meat': Icons.kebab_dining, 'plants': Icons.local_florist, 'animalfeed': Icons.pets,
+  'makeClothes': Icons.checkroom, 'fabric': Icons.texture, 'shoesbags': Icons.shopping_bag, 'jewellery': Icons.diamond,
+  'cleaning': Icons.soap, 'candles': Icons.local_fire_department, 'furniture': Icons.chair, 'metalwork': Icons.door_front_door, 'building': Icons.foundation, 'potsplastic': Icons.soup_kitchen,
+  'beauty': Icons.spa, 'ayurveda': Icons.healing, 'packaging': Icons.inventory_2, 'printing': Icons.print, 'books': Icons.menu_book, 'toys': Icons.toys,
+  'electrical': Icons.lightbulb, 'parts': Icons.settings, 'chemicals': Icons.format_paint, 'gas': Icons.propane_tank, 'distributor': Icons.local_shipping, 'makeOther': Icons.category,
+};
 
 /// The business logo in a rounded square, or an icon of what it does if there is no logo.
 class BrandAvatar extends StatelessWidget {
@@ -81,7 +83,7 @@ class SetupScreen extends StatefulWidget {
 }
 
 class _SetupScreenState extends State<SetupScreen> {
-  final name = TextEditingController();
+  final name = TextEditingController(), sells = TextEditingController();
   String country = 'lk', currency = 'Rs';
   bool pickCurrency = false;
   int step = 0;
@@ -92,6 +94,7 @@ class _SetupScreenState extends State<SetupScreen> {
   @override
   void dispose() {
     name.dispose();
+    sells.dispose();
     super.dispose();
   }
 
@@ -103,7 +106,7 @@ class _SetupScreenState extends State<SetupScreen> {
     try {
       final line = industry!;
       await app.createBusiness(
-        type: line.type, industry: line, name: name.text.trim(), currency: currency, country: country, ownerName: 'Owner',
+        type: line.type, industry: line, itemsName: line.units.length > 6 ? sells.text.trim() : '', name: name.text.trim(), currency: currency, country: country, ownerName: 'Owner',
         role: line.type == BusinessType.home ? BusinessRole.home : role,
         // With few things to sell nobody needs to scan. It can be switched on in Features.
         barcodes: false,
@@ -167,7 +170,14 @@ class _SetupScreenState extends State<SetupScreen> {
                   title: role == BusinessRole.shop ? 'What kind of business is it?' : 'What do you supply?',
                   line: 'The app sets itself up to suit you.',
                   onBack: back,
-                  child: _industryGrid(),
+                  child: IndustryPicker(
+                    role: role,
+                    selected: industry,
+                    onPick: (i) => setState(() {
+                      industry = i;
+                      step = 2;
+                    }),
+                  ),
                 ),
               _ => _StepPage(step: 2, title: 'What is your business called?', line: 'This name goes on your bills.', onBack: busy ? null : back, child: _nameForm()),
             },
@@ -175,34 +185,6 @@ class _SetupScreenState extends State<SetupScreen> {
         ),
       ),
     );
-  }
-
-  Widget _industryGrid() {
-    final all = industriesFor(role);
-    return Column(children: [
-      for (var i = 0; i < all.length; i += 2)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: IntrinsicHeight(
-            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              for (final (n, line) in all.skip(i).take(2).indexed) ...[
-                if (n > 0) const SizedBox(width: 12),
-                Expanded(
-                  child: _IndustryTile(
-                    line: line,
-                    tint: _tints[(i + n) % _tints.length],
-                    selected: industry == line,
-                    onTap: () => setState(() {
-                      industry = line;
-                      step = 2;
-                    }),
-                  ),
-                ),
-              ],
-            ]),
-          ),
-        ),
-    ]);
   }
 
   Widget _nameForm() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -223,6 +205,15 @@ class _SetupScreenState extends State<SetupScreen> {
           style: const TextStyle(fontSize: 18),
           decoration: InputDecoration(labelText: tr('Business name'), prefixIcon: const Icon(Icons.storefront)),
         ),
+        if (industry!.units.length > 6) ...[
+          const SizedBox(height: 14),
+          TextField(
+            controller: sells,
+            textCapitalization: TextCapitalization.sentences,
+            style: const TextStyle(fontSize: 18),
+            decoration: InputDecoration(labelText: tr('What do you sell? (you can leave it empty)'), hintText: tr('e.g. Books, Tyres, Ornaments'), prefixIcon: const Icon(Icons.sell_outlined)),
+          ),
+        ],
         const SizedBox(height: 14),
         if (pickCurrency)
           CurrencyField(country: country, symbol: currency, onChanged: (c, s) {
@@ -236,15 +227,6 @@ class _SetupScreenState extends State<SetupScreen> {
           ]),
       ]);
 }
-
-/// Soft background and strong icon colour for the industry tiles.
-const _tints = [
-  (Color(0xFFDDF5F1), Color(0xFF0B6B62)),
-  (Color(0xFFE3EDFD), Color(0xFF2459A8)),
-  (Color(0xFFFFF0D9), Color(0xFF9A5B00)),
-  (Color(0xFFFCE6EA), Color(0xFFA83250)),
-  (Color(0xFFECE8FB), Color(0xFF5B45A8)),
-];
 
 /// Step one: who you are, on the brand colours.
 class _RolePage extends StatelessWidget {
@@ -374,45 +356,6 @@ class _StepPage extends StatelessWidget {
           ]),
         ),
       ]);
-}
-
-class _IndustryTile extends StatelessWidget {
-  final Industry line;
-  final (Color, Color) tint;
-  final bool selected;
-  final VoidCallback onTap;
-  const _IndustryTile({required this.line, required this.tint, required this.selected, required this.onTap});
-  @override
-  Widget build(BuildContext context) => Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: selected ? brandSecondary : const Color(0xFFE7EDF3), width: selected ? 2 : 1),
-          boxShadow: softShadow,
-        ),
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(18),
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.all(13),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(color: tint.$1, borderRadius: BorderRadius.circular(14)),
-                  child: Icon(industryIcon(line), color: tint.$2, size: 25),
-                ),
-                const SizedBox(height: 10),
-                Text(line.label, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5, height: 1.2, color: brandText)),
-                const SizedBox(height: 3),
-                Text(line.hint, style: const TextStyle(color: Color(0xFF5B6B7E), fontSize: 13, height: 1.25)),
-              ]),
-            ),
-          ),
-        ),
-      );
 }
 
 /// "Used Mudalali before?" Signs in with Google and brings back the businesses saved there.

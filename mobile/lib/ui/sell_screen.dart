@@ -3,10 +3,12 @@ import 'package:flutter/services.dart';
 import 'ui.dart';
 import 'package:provider/provider.dart';
 
+import '../data/industries.dart';
 import '../data/models.dart';
 import '../data/repo.dart';
 import '../state/app_state.dart';
 import 'common.dart';
+import 'detail_fields.dart';
 import 'dashboard.dart';
 import 'photos.dart';
 import 'pay_screen.dart';
@@ -160,7 +162,10 @@ class _SellScreenState extends State<SellScreen> {
             ),
           Expanded(child: searching ? _results(app) : _grid(app)),
         ],
-        if (MediaQuery.viewInsetsOf(context).bottom == 0) _bottomBar(app),
+        if (MediaQuery.viewInsetsOf(context).bottom == 0) ...[
+          if (!c.isEmpty && app.config!.line.bill.isNotEmpty) BillDetailsRow(fields: app.config!.line.bill, values: c.details, onChanged: app.cartChanged),
+          _bottomBar(app),
+        ],
       ])),
     );
   }
@@ -321,7 +326,7 @@ class _SellScreenState extends State<SellScreen> {
         leading: photos[r[i].id] == null ? null : ProductThumb(photos[r[i].id], size: 40),
         title: Text(r[i].name),
         subtitle: r[i].nameLocal.isEmpty ? null : Text(r[i].nameLocal),
-        trailing: Text('${app.money(r[i].priceCents)}${r[i].soldByWeight ? ' /kg' : ''}'),
+        trailing: Text('${app.money(r[i].priceCents)}${perUnit(r[i].unit)}'),
         onTap: () => add(r[i]),
       ),
     );
@@ -359,7 +364,7 @@ class _SellScreenState extends State<SellScreen> {
                   ]),
                 const Spacer(),
                 if (app.features.stock && p.trackStock) _leftNote(p),
-                Text('${app.money(p.priceCents)}${p.soldByWeight ? ' /kg' : ''}', maxLines: 1, style: const TextStyle(color: brandPrimary, fontWeight: FontWeight.w600)),
+                Text('${app.money(p.priceCents)}${perUnit(p.unit)}', maxLines: 1, style: const TextStyle(color: brandPrimary, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 6),
                 _PlusMinus(count: n == null ? null : leftText(n, p.unit), onPlus: () => add(p), onMinus: () => takeOne(app, p)),
               ]),
@@ -774,9 +779,9 @@ Future<void> editLine(BuildContext context, AppState app, CartLine l, VoidCallba
         Wrap(spacing: 8, runSpacing: 8, children: [
           OutlinedButton.icon(
             icon: const Icon(Icons.edit),
-            label: Text(l.soldByWeight ? 'Change weight' : 'Set quantity'),
+            label: Text(l.soldByWeight && {'kg', 'g'}.contains(l.unit) ? 'Change weight' : 'Set quantity'),
             onPressed: () async {
-              final v = await askText(c, l.soldByWeight ? 'Weight (${l.unit})' : 'How many', initial: qtyText(l.qty, 'each'), number: true);
+              final v = await askText(c, l.soldByWeight ? ({'kg', 'g'}.contains(l.unit) ? 'Weight (${l.unit})' : 'How much (${l.unit})') : 'How many', initial: qtyText(l.qty, 'each'), number: true);
               final q = double.tryParse(v ?? '');
               if (q != null && q > 0) {
                 l.qty = round3(q);
@@ -834,6 +839,7 @@ Future<double?> weighDialog(BuildContext context, Product p, AppState app) {
     builder: (c) => StatefulBuilder(builder: (c, set) {
       final v = double.tryParse(ctl.text) ?? 0;
       final perKg = p.unit == 'g' ? 1000 : 1;
+      final unit = p.unit == 'g' ? 'kg' : p.unit, loose = unit == 'kg';
       final qty = byAmount ? (p.priceCents == 0 ? 0.0 : toCents(ctl.text) / p.priceCents) : v / perKg;
       final ok = qty > 0;
       return AlertDialog(
@@ -842,7 +848,7 @@ Future<double?> weighDialog(BuildContext context, Product p, AppState app) {
           Text('${app.money(p.priceCents)} per ${p.unit == 'g' ? 'kg' : p.unit}'),
           const SizedBox(height: 8),
           SegmentedButton<bool>(
-            segments: const [ButtonSegment(value: false, label: Text('Weight')), ButtonSegment(value: true, label: Text('Amount'))],
+            segments: [ButtonSegment(value: false, label: Text(loose ? 'Weight' : 'How much')), const ButtonSegment(value: true, label: Text('Amount'))],
             selected: {byAmount},
             onSelectionChanged: (s) => set(() {
               byAmount = s.first;
@@ -854,15 +860,15 @@ Future<double?> weighDialog(BuildContext context, Product p, AppState app) {
             controller: ctl,
             autofocus: true,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: InputDecoration(labelText: tr(byAmount ? 'Amount (${app.config!.currency})' : 'Weight (${p.unit == 'g' ? 'grams' : p.unit})')),
+            decoration: InputDecoration(labelText: tr(byAmount ? 'Amount (${app.config!.currency})' : '${loose ? 'Weight' : 'How much'} (${p.unit == 'g' ? 'grams' : p.unit})')),
             onChanged: (_) => set(() {}),
           ),
           if (!byAmount)
             Wrap(spacing: 6, children: [
-              for (final w in [0.25, 0.5, 1.0, 2.0, 5.0]) ActionChip(label: Text('$w kg'), onPressed: () => set(() => ctl.text = '${w * perKg}')),
+              for (final w in [0.25, 0.5, 1.0, 2.0, 5.0]) ActionChip(label: Text('$w $unit'), onPressed: () => set(() => ctl.text = '${w * perKg}')),
             ]),
           const SizedBox(height: 8),
-          Text(ok ? '${qtyText(qty, 'kg')} = ${app.money((p.priceCents * qty).round())}' : ' ', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          Text(ok ? '${qtyText(qty, unit)} = ${app.money((p.priceCents * qty).round())}' : ' ', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
         ]),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),

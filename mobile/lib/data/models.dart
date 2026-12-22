@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'industries.dart';
+
 /// Money is always whole cents (int) so totals never drift.
 int toCents(String s) => ((double.tryParse(s.trim().replaceAll(',', '')) ?? 0) * 100).round();
 String fromCents(int c) => (c / 100).toStringAsFixed(2);
@@ -55,6 +57,14 @@ class Category {
   Map<String, Object?> toMap() => {'id': id, 'name': name, 'sort': sort, 'color': color};
 }
 
+/// Details are kept as plain lines, "Size: M", so they also read well where they are printed.
+String encodeDetails(Map<String, String> d) => [for (final e in d.entries) if (e.value.trim().isNotEmpty) '${e.key}: ${e.value.trim().replaceAll('\n', ' ')}'].join('\n');
+
+Map<String, String> decodeDetails(String? s) => {
+      for (final l in (s ?? '').split('\n'))
+        if (l.indexOf(': ') case final i when i > 0) l.substring(0, i): l.substring(i + 2),
+    };
+
 class Product {
   final String id;
   final String name;
@@ -76,10 +86,13 @@ class Product {
   /// A raw material or packing item: used in production, not sold at the counter.
   final bool isMaterial;
 
+  /// What this kind of business writes down about it, such as size or best before. See industries.dart.
+  final Map<String, String> details;
+
   Product({
     required this.id, required this.name, this.nameLocal = '', this.barcode = '', this.categoryId, this.unit = 'each',
     this.soldByWeight = false, this.costCents = 0, required this.priceCents, this.trackStock = true, this.reorderLevel = 0,
-    this.active = true, required this.createdAt, this.wholesaleCents = 0, this.isMaterial = false,
+    this.active = true, required this.createdAt, this.wholesaleCents = 0, this.isMaterial = false, this.details = const {},
   });
 
   int priceFor(String tier) => tier == 'wholesale' && wholesaleCents > 0 ? wholesaleCents : priceCents;
@@ -100,13 +113,14 @@ class Product {
         createdAt: m['created_at'] as String,
         wholesaleCents: (m['wholesale_cents'] as int?) ?? 0,
         isMaterial: _b(m['is_material'] ?? 0),
+        details: decodeDetails(m['details'] as String?),
       );
 
   Map<String, Object?> toMap() => {
         'id': id, 'name': name, 'name_local': nameLocal, 'barcode': barcode, 'category_id': categoryId, 'unit': unit,
         'sold_by_weight': soldByWeight ? 1 : 0, 'cost_cents': costCents, 'price_cents': priceCents,
         'track_stock': trackStock ? 1 : 0, 'reorder_level': reorderLevel, 'active': active ? 1 : 0, 'created_at': createdAt,
-        'wholesale_cents': wholesaleCents, 'is_material': isMaterial ? 1 : 0,
+        'wholesale_cents': wholesaleCents, 'is_material': isMaterial ? 1 : 0, 'details': encodeDetails(details),
       };
 }
 
@@ -128,6 +142,9 @@ class Customer {
   /// Who to talk to at a shop or business, its VAT/BR number, how many days it gets to pay (0 = the business default), and notes.
   final String contactPerson, taxNo, note;
   final int payDays;
+
+  /// In [payDays]: pays the last bill when the next one is brought.
+  static const billToBill = -1;
   Customer({required this.id, required this.name, this.phone = '', this.email = '', this.address = '', this.creditLimitCents = 0, required this.createdAt, this.priceTier = 'retail', this.route = '',
       this.contactPerson = '', this.taxNo = '', this.payDays = 0, this.note = ''});
   bool get isShop => priceTier == 'wholesale';
@@ -314,6 +331,7 @@ class Invoice {
   int get taxCents => m['tax_cents'] as int;
   int get totalCents => m['total_cents'] as int;
   String get notes => m['notes'] as String;
+  Map<String, String> get details => decodeDetails(m['details'] as String?);
   String? get convertedTo => m['converted_to'] as String?;
   int get balanceCents => totalCents - paidCents;
   bool get cancelled => rawStatus == 'cancelled';
@@ -360,6 +378,9 @@ class Sale {
   String get status => m['status'] as String;
   String? get originalSaleId => m['original_sale_id'] as String?;
   String? get voidReason => m['void_reason'] as String?;
+
+  /// What this kind of business writes on a bill, such as the vehicle number.
+  Map<String, String> get details => decodeDetails(m['note'] as String?);
 }
 
 class SaleItem {
@@ -458,6 +479,9 @@ class Cart {
   /// What the shop calls this bill while it is open, such as "Bill 2" or "lady in blue".
   String name;
 
+  /// What this kind of business writes on a bill, such as the vehicle number.
+  Map<String, String> details = {};
+
   /// The open order this cart came from, so it can be closed when paid.
   String? openOrderId;
 
@@ -483,7 +507,7 @@ class Cart {
 
   String encode() => jsonEncode({
         'lines': lines.map((l) => l.toJson()).toList(), 'billDiscountCents': _discountFixed, 'billDiscountPct': billDiscountPct,
-        'customerId': customerId, 'tableName': tableName, 'name': name,
+        'customerId': customerId, 'tableName': tableName, 'name': name, 'details': details,
       });
 
   factory Cart.decode(String s, {String? openOrderId}) {
@@ -496,7 +520,7 @@ class Cart {
       tableName: (j['tableName'] ?? '') as String,
       name: (j['name'] ?? '') as String,
       openOrderId: openOrderId,
-    );
+    )..details = {for (final e in ((j['details'] ?? const {}) as Map).entries) e.key as String: e.value as String};
   }
 }
 
@@ -600,8 +624,9 @@ class Features {
     this.production = false, this.wholesale = false, this.orders = false, this.retail = true,
   });
 
-  /// Supplying shops means any of production, price for shops or orders from shops.
-  bool get supplierSide => production || wholesale || orders;
+  /// Supplying shops means making things or a price for shops. A counter that takes orders (a tailor,
+  /// a garage) is still a shop; orders alone without a counter is a supplier.
+  bool get supplierSide => production || wholesale || (orders && !retail);
   BusinessRole get role => !supplierSide ? BusinessRole.shop : (retail ? BusinessRole.both : BusinessRole.supplier);
 
   /// Turns the shop counter and the supplier tools on or off to match [r].
@@ -678,7 +703,13 @@ class ShopConfig {
 
   /// The owner's own word for what they sell, or '' for the usual one of this kind of business.
   String itemsName;
-  String get itemsWord => itemsName.isEmpty ? type.items : itemsName;
+  String get itemsWord => itemsName.isNotEmpty ? itemsName : (line.word.isNotEmpty ? line.word : type.items);
+
+  /// The costs this business has every month, such as rent. Null until the owner changes the usual ones.
+  List<String>? monthlyCosts;
+
+  /// Customers pay the last bill when the next one is brought, unless something else is set for them.
+  bool billToBill;
 
   /// The line of business picked at setup (an id in industries.dart), or '' for older businesses.
   String industry;
@@ -693,7 +724,7 @@ class ShopConfig {
     this.ownerName = '', this.email = '', this.taxNo = '', this.invoicePrefix = 'INV-', this.quotePrefix = 'QT-',
     this.invoiceTerms = 'Payment due within 14 days.', this.bankDetails = '', this.taxPct = 0,
     this.nextInvoiceNo = 1, this.nextQuoteNo = 1, this.dueDays = 14, this.pinLock = false, this.lastBackupAt = '',
-    Map<String, String>? docPrefixes, Map<String, int>? docNext, List<String>? enabledDocs, InvoiceStyle? style, Map<String, String>? docNotes, this.billDesign = 'modern', this.itemsName = '', this.industry = '',
+    Map<String, String>? docPrefixes, Map<String, int>? docNext, List<String>? enabledDocs, InvoiceStyle? style, Map<String, String>? docNotes, this.billDesign = 'modern', this.itemsName = '', this.industry = '', this.monthlyCosts, this.billToBill = false,
   })  : docPrefixes = docPrefixes ?? {},
         docNext = docNext ?? {},
         enabledDocs = enabledDocs ?? ['invoice', 'quotation', 'receipt', 'delivery', 'creditNote'],
@@ -741,7 +772,7 @@ class ShopConfig {
 
   Map<String, Object?> toJson() => {
         'type': type.name, 'features': features.toJson(), 'shopName': shopName, 'address': address, 'phone': phone,
-        'receiptHeader': receiptHeader, 'receiptFooter': receiptFooter, 'currency': currency, 'country': country, 'billPrefix': billPrefix, 'billDesign': billDesign, 'itemsName': itemsName, 'industry': industry,
+        'receiptHeader': receiptHeader, 'receiptFooter': receiptFooter, 'currency': currency, 'country': country, 'billPrefix': billPrefix, 'billDesign': billDesign, 'itemsName': itemsName, 'industry': industry, 'monthlyCosts': monthlyCosts, 'billToBill': billToBill,
         'tableCount': tableCount, 'servicePct': servicePct, 'managerApproval': managerApproval, 'nextBillNo': nextBillNo,
         'ownerName': ownerName, 'email': email, 'taxNo': taxNo, 'invoicePrefix': invoicePrefix, 'quotePrefix': quotePrefix,
         'invoiceTerms': invoiceTerms, 'bankDetails': bankDetails, 'taxPct': taxPct, 'nextInvoiceNo': nextInvoiceNo,
@@ -768,6 +799,8 @@ class ShopConfig {
       billDesign: (j['billDesign'] ?? 'plain') as String,
       itemsName: (j['itemsName'] ?? '') as String,
       industry: (j['industry'] ?? '') as String,
+      monthlyCosts: (j['monthlyCosts'] as List?)?.cast<String>(),
+      billToBill: (j['billToBill'] ?? false) as bool,
       tableCount: (j['tableCount'] ?? 0) as int,
       servicePct: ((j['servicePct'] ?? 0) as num).toDouble(),
       managerApproval: (j['managerApproval'] ?? true) as bool,

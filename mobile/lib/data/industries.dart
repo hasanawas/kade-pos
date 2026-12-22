@@ -1,54 +1,176 @@
+import 'package:intl/intl.dart';
+
+import 'industry_list.dart';
 import 'models.dart';
 
-/// One line of business the owner can pick when setting up. It decides which kind of business
-/// ([type]) the app sets itself up for, and is offered to the [roles] it fits.
+/// Something worth writing down about a product (size, best before) or a bill (vehicle number).
+class Detail {
+  final String label, hint;
+
+  /// A date, chosen from a calendar and kept as yyyy-MM-dd.
+  final bool date;
+
+  /// Shown after the item's name, on bills too: "Shirt (M, Blue)".
+  final bool onName;
+
+  /// Several can be typed for a new item, such as "S, M, L", which adds one item for each.
+  final bool many;
+  const Detail(this.label, {this.hint = '', this.date = false, this.onName = false, this.many = false});
+}
+
+/// One line in an industry's ready list.
+typedef ReadyItem = ({String name, String local, String unit, bool counted, bool material});
+
+/// One line of business the owner can pick when setting up. It decides the kind of business ([type]) the app
+/// sets itself up for, and everything that is special to it: units, product and bill details, and a ready list.
 class Industry {
-  final String id, label, hint;
+  final String id, group, label, hint;
   final BusinessType type;
   final Set<BusinessRole> roles;
 
-  /// Whether the ready list of its [type] suits it: a bakery is no use with a list of vegetables.
-  final bool readyList;
+  /// What it calls the things it sells, or '' for the usual word of its type.
+  final String word;
 
-  /// Makes its own products. A distributor only passes them on.
-  final bool makes;
-  const Industry(this.id, this.type, this.label, this.hint, this.roles, {this.readyList = false, this.makes = true});
+  /// How it sells: each (a piece), kg, L, pack and so on. The first is the usual one.
+  final List<String> units;
+  final List<Detail> details, bill;
+
+  /// Parts of the app switched on or off for it, by their names in [Features].
+  final Set<String> on, off;
+
+  /// Warns this many days before "Best before". Only for things that go bad.
+  final int freshDays;
+
+  /// Warn when this many are left, to begin with.
+  final double low;
+
+  /// How far ahead to look when working out what will run out.
+  final int planDays;
+
+  /// Common products: "# Group", then "Name|Sinhala name|unit". "-" in front: made when ordered, so not counted.
+  /// "~" in front: something it buys to make its products.
+  final String items;
+
+  const Industry(this.id, this.type, this.group, this.label, this.hint, this.roles,
+      {this.word = '', this.units = const ['each'], this.details = const [], this.bill = const [], this.on = const {}, this.off = const {}, this.freshDays = 0, this.low = 10, this.planDays = 7, this.items = ''});
+
+  /// The ready list in its groups. Materials come last, only when [materials] is wanted.
+  List<(String, List<ReadyItem>)> readyList({bool materials = false}) {
+    final out = <(String, List<ReadyItem>)>[];
+    final buy = <ReadyItem>[];
+    for (final raw in items.split('\n')) {
+      final line = raw.trim();
+      if (line.isEmpty) continue;
+      if (line.startsWith('# ')) {
+        out.add((line.substring(2), []));
+        continue;
+      }
+      final material = line.startsWith('~'), ordered = line.startsWith('-');
+      final p = (material || ordered ? line.substring(1) : line).split('|');
+      final item = (name: p[0], local: p.length > 1 ? p[1] : '', unit: p.length > 2 ? p[2] : 'each', counted: !ordered, material: material);
+      material ? buy.add(item) : out.last.$2.add(item);
+    }
+    return [...out, if (materials && buy.isNotEmpty) (materialsGroup, buy)];
+  }
 }
 
-const _shop = {BusinessRole.shop};
-const _supply = {BusinessRole.supplier, BusinessRole.both};
+const materialsGroup = 'What you buy to make them';
 
-const industries = [
-  Industry('hotel', BusinessType.restaurant, 'Hotel or restaurant', 'Rice and curry, kottu, tea', {BusinessRole.shop, BusinessRole.both}, readyList: true),
-  Industry('salon', BusinessType.services, 'Salon', 'Hair, beauty, bridal', _shop, readyList: true),
-  Industry('food', BusinessType.grocery, 'Food shop', 'Eggs, chicken, vegetables', {BusinessRole.shop, BusinessRole.both}, readyList: true),
-  Industry('bakery', BusinessType.retail, 'Bakery', 'Bread, buns, cakes', _shop),
-  Industry('clothes', BusinessType.retail, 'Clothes and shoes', 'Dresses, sarees, shoes', _shop),
-  Industry('phones', BusinessType.retail, 'Phones and electronics', 'Phones, covers, chargers', _shop),
-  Industry('gifts', BusinessType.retail, 'Flowers and gifts', 'Flowers, cards, toys', _shop),
-  Industry('repairs', BusinessType.services, 'Repairs and services', 'Garage, tailor, laundry', _shop),
-  Industry('home', BusinessType.home, 'Home business', 'Cakes, sewing, crafts', _shop),
-  Industry('other', BusinessType.retail, 'Something else', 'Any other shop or work', _shop),
-  Industry('makeBakery', BusinessType.manufacturer, 'Bakery products', 'Bread, buns, cakes', _supply),
-  Industry('makeFood', BusinessType.manufacturer, 'Food and snacks', 'Short eats, sweets, spices', _supply),
-  Industry('farm', BusinessType.manufacturer, 'Farm products', 'Eggs, chicken, milk', _supply),
-  Industry('drinks', BusinessType.manufacturer, 'Drinks', 'Water, juice, yoghurt', _supply),
-  Industry('makeClothes', BusinessType.manufacturer, 'Clothes', 'Garments, uniforms, bags', _supply),
-  Industry('cleaning', BusinessType.manufacturer, 'Home and cleaning', 'Soap, brooms, candles', _supply),
-  Industry('distributor', BusinessType.manufacturer, 'Distributor', 'Delivers other brands', _supply, makes: false),
-  Industry('makeOther', BusinessType.manufacturer, 'Something else', 'Any other product', _supply),
-];
+Industry industryById(String id) => industries.firstWhere((i) => i.id == id);
 
 /// What to choose from for each kind of owner.
 List<Industry> industriesFor(BusinessRole role) => [for (final i in industries) if (i.roles.contains(role == BusinessRole.home ? BusinessRole.shop : role)) i];
 
+/// On an invoice's details: how it will be paid, when that is not by a date.
+const howToPay = 'How to pay';
+
 extension ShopIndustry on ShopConfig {
+  /// The costs to fill in each month: the owner's own list, or the usual ones for this industry.
+  List<String> get costNames => monthlyCosts ?? usualCosts(line);
+
   /// The industry picked. Businesses from before there was a choice get the one nearest to their type.
   Industry get line =>
       industries.where((i) => i.id == industry && i.type == type).firstOrNull ??
-      switch (type) {
-        BusinessType.retail => industries.firstWhere((i) => i.id == 'other'),
-        BusinessType.manufacturer => industries.firstWhere((i) => i.id == 'makeOther'),
-        _ => industries.firstWhere((i) => i.type == type),
-      };
+      industryById(switch (type) {
+        BusinessType.grocery => 'food',
+        BusinessType.restaurant => 'hotel',
+        BusinessType.retail => 'other',
+        BusinessType.services => 'salon',
+        BusinessType.manufacturer => 'makeOther',
+        BusinessType.home => 'home',
+      });
+
+  /// Sets the app up for [i]: the switches, units and warnings that suit it. Keeps barcode scanning as it is.
+  void useIndustry(Industry i, BusinessRole role) {
+    final scan = features.barcode;
+    type = i.type;
+    industry = i.id;
+    final f = Features.preset(i.type)..applyRole(i.type == BusinessType.home ? BusinessRole.home : role);
+    features = Features.fromJson({...f.toJson(), 'barcode': scan, for (final k in i.on) k: true, for (final k in i.off) k: false}, i.type);
+    lowStockDefault = i.low;
+    planDays = i.planDays;
+    billToBill = features.supplierSide && i.type == BusinessType.manufacturer;
+    if (i.type == BusinessType.restaurant && tableCount == 0) tableCount = 10;
+  }
 }
+
+// ---------------- Product and bill details ----------------
+
+final Map<String, Detail> _byLabel = {for (final i in industries) for (final d in [...i.details, ...i.bill]) d.label: d};
+
+/// "M, Blue": the details that belong to an item's name.
+String _nameDetails(Map<String, String> details) => [for (final e in details.entries) if ((_byLabel[e.key]?.onName ?? false) && e.value.isNotEmpty) e.value].join(', ');
+
+String nameWithDetails(String name, Map<String, String> details) {
+  final d = _nameDetails(details);
+  return d.isEmpty ? name : '$name ($d)';
+}
+
+/// The name as it was typed, without the size and colour after it.
+String nameWithoutDetails(String name, Map<String, String> details) {
+  final d = ' (${_nameDetails(details)})';
+  return d.length > 3 && name.endsWith(d) ? name.substring(0, name.length - d.length) : name;
+}
+
+/// A detail as people read it: dates as "5 Jan 2027".
+String detailText(String label, String value) => (_byLabel[label]?.date ?? false) ? (DateTime.tryParse(value) == null ? value : DateFormat('d MMM yyyy').format(DateTime.parse(value))) : value;
+
+const bestBefore = Detail('Best before', date: true);
+
+extension ProductDetails on Product {
+  DateTime? get bestBeforeDate => DateTime.tryParse(details[bestBefore.label] ?? '');
+
+  /// Whole days until the best before date; below 0 once it has passed. Null when there is no date.
+  int? get daysFresh {
+    final d = bestBeforeDate, n = DateTime.now();
+    return d == null ? null : DateTime.utc(d.year, d.month, d.day).difference(DateTime.utc(n.year, n.month, n.day)).inDays;
+  }
+}
+
+// ---------------- Units ----------------
+
+/// Sold by measure, so the amount is asked for each time and can be 1.25.
+const measuredUnits = {'kg', 'g', 'L', 'ml', 'm', 'sq ft'};
+
+/// Every unit any industry sells by, the common ones first, for "Other".
+final Set<String> everyUnit = {'each', 'kg', 'g', 'L', 'pack', 'box', for (final i in industries) ...i.units};
+
+/// The unit in words for a button.
+String unitName(String u) => switch (u) { 'each' => 'Piece', 'L' => 'Litre', 'm' => 'Metre', 'kg' || 'sq ft' => u, _ => u[0].toUpperCase() + u.substring(1) };
+
+// ---------------- Costs that come every month ----------------
+
+List<String> usualCosts(Industry i) => {
+      if (i.type != BusinessType.home) 'Rent',
+      'Electricity',
+      'Water',
+      if (i.type != BusinessType.home) 'Salaries',
+      ...?industryCosts[i.id],
+      'Phone and internet',
+      if (i.type == BusinessType.manufacturer) ...['Fuel', 'Vehicle repairs'],
+      if (i.type != BusinessType.home) 'Loan or lease',
+      'Taxes and fees',
+    }.toList();
+
+/// "2 boxes", but "2 dozen" and "2 kg".
+String unitWord(double q, String u) => q == 1 || measuredUnits.contains(u) || u == 'dozen' ? u : (u.endsWith('x') || u.endsWith('ch') || u.endsWith('ss') ? '${u}es' : '${u}s');
