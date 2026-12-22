@@ -187,7 +187,7 @@ class _ProductFormState extends State<ProductForm> {
   late final price = TextEditingController(text: widget.product == null ? '' : fromCents(widget.product!.priceCents));
   late final cost = TextEditingController(text: widget.product == null ? '' : fromCents(widget.product!.costCents));
   late final reorder = TextEditingController(text: numText(widget.product?.reorderLevel ?? context.read<AppState>().config?.lowStockDefault ?? 0));
-  final opening = TextEditingController();
+  late final opening = TextEditingController(text: context.read<AppState>().config!.line.single ? '1' : '');
   late String? cat = widget.product?.categoryId;
   // Food and things made to order are not counted, unless a number is typed or the switch is on.
   late final madeToOrder = {BusinessType.home, BusinessType.restaurant, BusinessType.services}.contains(context.read<AppState>().config?.type);
@@ -213,7 +213,7 @@ class _ProductFormState extends State<ProductForm> {
   List<Map<String, String>> get kinds {
     var out = [Map.of(details)];
     if (widget.product != null || material) return out;
-    for (final d in line.details.where((d) => d.many)) {
+    for (final d in line.details.where((d) => d.many && !line.single)) {
       final all = {for (final v in (details[d.label] ?? '').split(',')) if (v.trim().isNotEmpty) v.trim()};
       if (all.length > 1) out = [for (final o in out) for (final v in all) {...o, d.label: v}];
     }
@@ -335,7 +335,7 @@ class _ProductFormState extends State<ProductForm> {
         ],
         gap,
         money(cost, material ? 'What you pay for one' : (each ? 'What it costs you (to see your profit)' : 'What 1 $unit costs you (to see your profit)')),
-        if (!material && fields.isNotEmpty) ...[gap, DetailFields(fields: fields, values: details, many: widget.product == null, onChanged: () => setState(() {}))],
+        if (!material && fields.isNotEmpty) ...[gap, DetailFields(fields: fields, values: details, many: widget.product == null && !line.single, onChanged: () => setState(() {}))],
         if (f.stock && (track || madeToOrder) && widget.product == null) ...[
           gap,
           if (many.length == 1)

@@ -26,6 +26,28 @@ const _age = Detail('For age', hint: 'e.g. 3 years and up');
 const _time = Detail('Time it takes', hint: 'e.g. 30 minutes');
 const _caught = Detail('Where it is from', hint: 'e.g. Negombo');
 const _packSize = Detail('How many in a pack', hint: 'e.g. 12');
+const _year = Detail('Year', hint: '2018', onName: true);
+const _reg = Detail('Registration number', hint: 'CAB-1234', onName: true);
+const _chassis = Detail('Chassis number');
+const _engine = Detail('Engine number');
+const _kmDone = Detail('Kilometres done', hint: 'e.g. 65,000');
+const _fuel = Detail('Fuel type', hint: 'Petrol, diesel, hybrid');
+const _gear = Detail('Gear', hint: 'Auto or manual');
+const _owners = Detail('Owners before', hint: 'e.g. 1');
+const _auction = Detail('Auction grade', hint: 'e.g. 4.5 B');
+const _tyreSize = Detail('Tyre size', hint: 'e.g. 185/65 R15', onName: true);
+const _shade = Detail('Colour or shade', hint: 'White, Cream', onName: true, many: true);
+const _gram = Detail('Weight in grams', hint: 'e.g. 8.2');
+const _watts = Detail('Watts', hint: '9 W, 12 W', onName: true, many: true);
+const _strength = Detail('Strength', hint: '250 mg, 500 mg', onName: true, many: true);
+const _address = Detail('Where it is', hint: 'e.g. Kaduwela');
+const _land = Detail('Land size', hint: 'e.g. 10 perches');
+const _rooms = Detail('Rooms', hint: 'e.g. 3');
+const _deed = Detail('Deed number');
+const _breed = Detail('Breed', hint: 'e.g. Labrador');
+const _petAge = Detail('Age', hint: 'e.g. 8 weeks');
+const _vaccine = Detail('Vaccines given');
+const _condition = Detail('Condition', hint: 'New or used');
 
 // What is worth writing on a bill.
 const _bVehicle = Detail('Vehicle number', hint: 'CAB-1234');
@@ -50,6 +72,32 @@ const _bPieces = Detail('How many pieces');
 const _bDesign = Detail('Design', hint: 'What should be printed or made');
 const _bCans = Detail('Empty bottles returned');
 const _bAddress = Detail('Card message', hint: 'Words for the card');
+const _bNic = Detail('Their ID card number');
+const _bLease = Detail('Leasing company');
+const _bGiven = Detail('Given with it', hint: 'e.g. book, two keys, jack');
+const _bLicence = Detail('Driving licence number');
+const _bFrom = Detail('From', date: true);
+const _bUntil = Detail('Until', date: true);
+const _bKmOut = Detail('Kilometres when taken');
+const _bDeposit = Detail('Deposit to give back', hint: 'e.g. 10,000');
+const _bRoute = Detail('From where to where', hint: 'e.g. Colombo to Kandy');
+const _bDay = Detail('Day of the work', date: true);
+const _bWhere = Detail('Where is the work');
+const _bNext = Detail('Next visit', date: true);
+const _bPaper = Detail('What it is for');
+const _bRoom = Detail('Room number');
+const _bIn = Detail('Check in', date: true);
+const _bOut = Detail('Check out', date: true);
+const _bPassport = Detail('Passport number');
+const _bPatient = Detail('Patient name');
+const _bDoctor = Detail('Doctor');
+const _bPower = Detail('Lens power', hint: 'e.g. -1.25');
+const _bMember = Detail('Member number');
+const _bPet = Detail('Animal and its name', hint: 'e.g. dog, Rocky');
+const _bCourier = Detail('Courier and parcel number');
+const _bPermit = Detail('Timber permit number');
+const _bContainer = Detail('Container number');
+const _bCountry = Detail('Country');
 
 /// Monthly costs special to an industry, added to the ones everybody has.
 const industryCosts = <String, List<String>>{
@@ -117,6 +165,88 @@ const industryCosts = <String, List<String>>{
   'chemicals': ['Safety items', 'Permits', 'Store rent'],
   'gas': ['Permits', 'Safety items', 'Insurance'],
   'distributor': ['Store rent', 'Drivers', 'Vehicle insurance'],
+  'carsale': ['Advertising', 'Commission to staff', 'Vehicle repairs', 'Insurance', 'Cleaning'],
+  'bikesale': ['Advertising', 'Commission to staff', 'Vehicle repairs'],
+  'bicycles': ['Tools', 'Advertising'],
+  'tyreshop': ['Tools', 'Machine repairs'],
+  'carwash': ['Soap and polish', 'Machine repairs'],
+  'rentcar': ['Vehicle insurance', 'Vehicle repairs', 'Advertising'],
+  'transport': ['Fuel', 'Vehicle repairs', 'Vehicle insurance'],
+  'butcher': ['Ice', 'Fridge repairs', 'Bags and packing'],
+  'fruitstall': ['Market fees', 'Bags and packing'],
+  'streetfood': ['Gas', 'Market fees', 'Bags and packing'],
+  'healthfood': ['Bags and packing', 'Advertising'],
+  'cosmetics': ['Advertising', 'Bags and packing'],
+  'jewelshop': ['Insurance', 'Security', 'Advertising'],
+  'babyshop': ['Bags and packing', 'Advertising'],
+  'bridal': ['Towels and laundry', 'Advertising'],
+  'tattoo': ['Oils and creams', 'Towels and laundry', 'Commission to staff'],
+  'computers': ['Tools', 'Software', 'Advertising'],
+  'electrician': ['Tools', 'Fuel', 'Small parts'],
+  'itservice': ['Software', 'Advertising'],
+  'office': ['Software', 'Paper'],
+  'photo': ['Camera repairs', 'Software', 'Advertising'],
+  'daycare': ['Food for children', 'Toys and books', 'Cleaning'],
+  'cleaners': ['Cleaning things', 'Uniforms', 'Fuel'],
+  'hardware': ['Delivery', 'Store rent'],
+  'paintshop': ['Machine repairs', 'Delivery'],
+  'electricshop': ['Advertising', 'Delivery'],
+  'furnitureshop': ['Delivery', 'Advertising'],
+  'tileshop': ['Delivery', 'Store rent'],
+  'curtains': ['Machine repairs', 'Delivery'],
+  'builder': ['Tools', 'Daily wages', 'Fuel', 'Insurance'],
+  'property': ['Advertising', 'Fuel', 'Commission to staff'],
+  'houserent': ['House repairs', 'Cleaning'],
+  'guesthouse': ['Towels and laundry', 'Cleaning', 'Booking site fees', 'Gas'],
+  'travel': ['Fuel', 'Advertising', 'Permits'],
+  'hall': ['Cleaning', 'Decorations', 'Extra helpers'],
+  'hiregoods': ['Vehicle repairs', 'Repairs', 'Store rent'],
+  'band': ['Instrument repairs', 'Fuel', 'Advertising'],
+  'clinic': ['Medicines', 'Cleaning', 'Permits'],
+  'dental': ['Medicines', 'Machine repairs', 'Cleaning'],
+  'pharmacy': ['Permits', 'Fridge repairs', 'Insurance'],
+  'optician': ['Machine repairs', 'Advertising'],
+  'gym': ['Machine repairs', 'Cleaning', 'Advertising'],
+  'sportshop': ['Advertising', 'Bags and packing'],
+  'petshop': ['Animal food', 'Medicine and vet', 'Cleaning'],
+  'vet': ['Medicines', 'Cleaning'],
+  'farmmachine': ['Fuel', 'Machine repairs', 'Drivers'],
+  'secondhand': ['Repairs', 'Delivery', 'Advertising'],
+  'religious': ['Bags and packing', 'Delivery'],
+  'agrishop': ['Store rent', 'Permits'],
+  'onlineshop': ['Packing', 'Delivery', 'Advertising'],
+  'homeTeach': ['Printing notes', 'Advertising'],
+  'homeBeauty': ['Oils and creams', 'Delivery', 'Advertising'],
+  'homeGarden': ['Animal food', 'Fertiliser', 'Packing'],
+  'vehicleimport': ['Port and duty fees', 'Advertising', 'Vehicle insurance', 'Commission to staff'],
+  'machines': ['Store rent', 'Tools', 'Permits'],
+  'bodybuild': ['Welding gas', 'Tools', 'Machine repairs'],
+  'oils': ['Store rent', 'Safety items'],
+  'noodles': ['Gas', 'Machine repairs', 'Health permits'],
+  'honey': ['Firewood', 'Bottles and labels'],
+  'readymix': ['Gas', 'Cold room', 'Health permits'],
+  'sugarsalt': ['Store rent', 'Drivers'],
+  'bakingthings': ['Store rent', 'Packing'],
+  'betel': ['Permits', 'Extra helpers'],
+  'mushroom': ['Shed repairs', 'Packing'],
+  'seeds': ['Store rent', 'Permits'],
+  'livestock': ['Animal food', 'Medicine and vet', 'Shed repairs'],
+  'bedlinen': ['Machine repairs', 'Piece work pay'],
+  'sewingthings': ['Store rent', 'Packing'],
+  'timber': ['Machine repairs', 'Permits', 'Drivers'],
+  'roofing': ['Store rent', 'Machine repairs', 'Drivers'],
+  'tiles': ['Store rent', 'Machine repairs'],
+  'pantry': ['Tools', 'Daily wages', 'Fuel'],
+  'solar': ['Tools', 'Store rent', 'Insurance'],
+  'medical': ['Permits', 'Cold room', 'Insurance'],
+  'babypaper': ['Machine repairs', 'Store rent'],
+  'computersupply': ['Store rent', 'Insurance', 'Advertising'],
+  'kitchenelectric': ['Store rent', 'Insurance', 'Drivers'],
+  'sportsupply': ['Machine repairs', 'Advertising'],
+  'signs': ['Tools', 'Ink', 'Machine repairs'],
+  'giftsupply': ['Packing', 'Advertising'],
+  'scrap': ['Permits', 'Extra helpers', 'Drivers'],
+  'coirexport': ['Port and duty fees', 'Product testing', 'Permits'],
   'other': ['Repairs', 'Advertising'],
   'makeOther': ['Machine repairs', 'Store rent'],
 };
@@ -216,6 +346,50 @@ Chocolate bar|චොකලට්
 Ice cream cone|අයිස් ක්‍රීම් කෝන්
 Ice cream cup|අයිස් ක්‍රීම් කප්
 Ice cream tub (1 L)|අයිස් ක්‍රීම් 1 L'''),
+  Industry('butcher', BusinessType.grocery, 'Food and drink', 'Fish and meat shop', 'Fish, chicken, beef, mutton', _shop, units: ['kg', 'each', 'pack'], details: [_caught, bestBefore], freshDays: 1, low: 5, planDays: 1, items: '''
+# Fish
+Fish|මාළු|kg
+Tuna|කෙලවල්ලා|kg
+Prawns|ඉස්සෝ|kg
+Dried fish|කරවල|kg
+# Meat
+Chicken|කුකුල් මස්|kg
+Beef|හරක් මස්|kg
+Mutton|එළු මස්|kg
+Pork|ඌරු මස්|kg'''),
+  Industry('fruitstall', BusinessType.retail, 'Food and drink', 'Fruit and vegetable stall', 'Bananas, mangoes, carrots, greens', _shop, units: ['kg', 'each', 'bunch'], details: [bestBefore], freshDays: 2, low: 5, planDays: 1, items: '''
+# Fruit
+Bananas|කෙසෙල්|kg
+Mangoes|අඹ|kg
+Papaya|පැපොල්|kg
+Pineapple|අන්නාසි
+Watermelon|කොමඩු|kg
+# Vegetables
+Carrots|කැරට්|kg
+Beans|බෝංචි|kg
+Tomatoes|තක්කාලි|kg
+Greens|පලා|bunch'''),
+  Industry('streetfood', BusinessType.restaurant, 'Food and drink', 'Food cart or stall', 'Kottu, isso wade, burgers, gram', _shop, units: ['each', 'kg'], on: {'menuGrid'}, planDays: 1, items: '''
+# To eat
+-Chicken kottu|චිකන් කොත්තු
+-Isso wade|ඉස්සෝ වඩේ
+-Burger|බර්ගර්
+-Hot dog|හොට් ඩෝග්
+-Boiled gram|තම්බපු කඩල
+-Fries|ෆ්‍රයිස්
+# Drinks
+-Fresh juice|නැවුම් ජූස්
+Soft drink (bottle)|බීම බෝතලය'''),
+  Industry('healthfood', BusinessType.retail, 'Food and drink', 'Tea, spices and dry food', 'Tea, cashew, dates, spices', _shop, units: ['pack', 'kg', 'g'], details: [_weight, _grade, bestBefore], freshDays: 30, low: 5, planDays: 14, items: '''
+# Dry food
+Tea (packet)|තේ පැකට්|pack
+Cashew nuts|කජු|kg
+Dates|රට ඉඳි|kg
+Raisins|වියළි මිදි|kg
+# Spices
+Cinnamon|කුරුඳු|pack
+Pepper|ගම්මිරිස්|pack
+Cardamom|එනසාල්|pack'''),
   Industry('salon', BusinessType.services, 'Beauty and clothes', 'Salon', 'Hair, beauty, bridal', _shop, details: [_time], bill: [_bBy], items: '''
 # Hair
 -Haircut (men)|කොණ්ඩය කැපීම (පිරිමි)
@@ -281,6 +455,165 @@ Purse|පසුම්බිය'''),
 -Suit|සූට් එක
 -Bed sheet|ඇඳ ඇතිරිල්ල
 -Curtain|තිර රෙදි'''),
+  Industry('cosmetics', BusinessType.retail, 'Beauty and clothes', 'Cosmetics and perfume', 'Creams, make-up, perfume', _shop, details: [_brand, _shade, _weight, bestBefore], freshDays: 60, low: 3, planDays: 30, items: '''
+# Face
+Face cream|මුහුණට ක්‍රීම්
+Face wash|ෆේස් වොෂ්
+Lipstick|ලිප්ස්ටික්
+Foundation|ෆවුන්ඩේෂන්
+Sunscreen|සන් ක්‍රීම්
+# Hair and body
+Shampoo|ෂැම්පු
+Body lotion|බොඩි ලෝෂන්
+Perfume|සුවඳ විලවුන්'''),
+  Industry('jewelshop', BusinessType.retail, 'Beauty and clothes', 'Jewellery and watches', 'Gold, silver, fancy, watches', _shop, units: ['each', 'pair', 'set', 'g'], details: [_karat, _gram, _size, _serial, _warranty], bill: [_bNic, _bReady], low: 1, planDays: 30, items: '''
+# Gold and silver
+Ring|මුද්ද
+Chain|මාලය
+Earrings|කරාබු|pair
+Bangle|වළල්ල
+Silver chain|රිදී මාලය
+# Watches
+Men's watch|පිරිමි ඔරලෝසුව
+Ladies' watch|කාන්තා ඔරලෝසුව
+# Work
+-Making charge|වැඩ කුලිය
+-Cleaning and polish|පොලිෂ් කිරීම'''),
+  Industry('babyshop', BusinessType.retail, 'Beauty and clothes', 'Baby and child things', 'Baby clothes, nappies, toys', _shop, units: ['each', 'pack', 'set'], details: [_size, _colour, _age, _brand], low: 3, planDays: 14, items: '''
+# Clothes
+Baby suit|ළදරු ඇඳුම් කට්ටලය|set
+Children's dress|ළමා ගවුම
+# For babies
+Nappies|නැපි|pack
+Feeding bottle|කිරි බෝතලය
+Baby soap|ළදරු සබන්
+Baby blanket|ළදරු පොරවනය
+# Toys
+Soft toy|සොෆ්ට් ටෝයි'''),
+  Industry('bridal', BusinessType.services, 'Beauty and clothes', 'Bridal and suit hire', 'Bridal wear, suits, saree dressing', _shop, units: ['each', 'day', 'set'], details: [_size, _colour], bill: [_bEvent, _bDay, _bUntil, _bMeasure, _bDeposit], on: {'orders'}, items: '''
+# Hire
+-Bridal saree|මංගල සාරිය
+-Wedding suit|මංගල සූට් එක
+-Kandyan suit|නිළමේ ඇඳුම
+-Jewellery set|ආභරණ කට්ටලය|set
+# Work
+-Bridal dressing|මනාලිය හැඩ ගැන්වීම
+-Saree dressing|සාරි ඇන්දවීම'''),
+  Industry('tattoo', BusinessType.services, 'Beauty and clothes', 'Spa, nails and massage', 'Massage, facials, nail art', _shop, units: ['each', 'hour'], details: [_time], bill: [_bBy, _bNext], items: '''
+# Spa
+-Body massage|ශරීර සම්බාහනය|hour
+-Head massage|හිස සම්බාහනය
+-Foot massage|පාද සම්බාහනය
+-Facial|ෆේෂල්
+# Nails
+-Manicure|මැනිකියුර්
+-Pedicure|පෙඩිකියුර්
+-Nail art|නේල් ආට්'''),
+  Industry('carsale', BusinessType.retail, 'Vehicles', 'Cars and vans for sale', 'New and used cars, vans, lorries', _shop, word: 'Vehicles', details: [_reg, _year, _chassis, _engine, _kmDone, _fuel, _gear, _colour, _owners], bill: [_bNic, _reg, _chassis, _engine, _bLease, _bGiven], low: 0, single: true, items: '''
+# Cars
+Toyota Aqua|ටොයෝටා ඇක්වා
+Toyota Vitz|ටොයෝටා විට්ස්
+Toyota Prius|ටොයෝටා ප්‍රියස්
+Toyota Axio|ටොයෝටා ඇක්සියෝ
+Suzuki Wagon R|සුසුකි වැගන් ආර්
+Suzuki Alto|සුසුකි ඇල්ටෝ
+Honda Vezel|හොන්ඩා වෙසල්
+Honda Fit|හොන්ඩා ෆිට්
+# Vans and lorries
+Toyota HiAce van|ටොයෝටා හයිඒස් වෑන්
+Suzuki Every van|සුසුකි එවරි වෑන්
+Lorry|ලොරිය
+Cab (pickup)|කැබ් රථය'''),
+  Industry('bikesale', BusinessType.retail, 'Vehicles', 'Bikes and three wheelers for sale', 'New and used, scooters too', _shop, word: 'Vehicles', details: [_reg, _year, _chassis, _engine, _kmDone, _colour, _owners], bill: [_bNic, _reg, _chassis, _engine, _bLease, _bGiven], low: 0, single: true, items: '''
+# Bikes
+Bajaj Pulsar|බජාජ් පල්සර්
+Bajaj CT 100|බජාජ් සීටී 100
+Hero Splendor|හීරෝ ස්ප්ලෙන්ඩර්
+Yamaha FZ|යමහා FZ
+# Scooters
+Honda Dio|හොන්ඩා ඩියෝ
+TVS Ntorq|ටීවීඑස් එන්ටෝක්
+Electric scooter|විදුලි ස්කූටරය
+# Three wheelers
+Bajaj three wheeler|බජාජ් ත්‍රීවීල්
+Piaggio three wheeler|පියාජියෝ ත්‍රීවීල්'''),
+  Industry('garage', BusinessType.services, 'Vehicles', 'Garage', 'Vehicle repair and service', _shop, units: ['each', 'set', 'L'], bill: [_bVehicle, _bKm, _bProblem, _bReady], on: {'stock', 'orders'}, low: 3, planDays: 14, items: '''
+# Work
+-Full service|සම්පූර්ණ සර්විස්
+-Oil change|ඔයිල් මාරු කිරීම
+-Brake repair|බ්‍රේක් හැදීම
+-Tyre change|ටයර් මාරු කිරීම
+-Wash|වාහනය සේදීම
+-Labour|වැඩ කුලිය
+# Parts
+Engine oil (1 L)|එන්ජින් ඔයිල්
+Oil filter|ඔයිල් ෆිල්ටර්
+Brake pads|බ්‍රේක් පෑඩ්|set
+Spark plug|ස්පාර්ක් ප්ලග්
+Bulb|බල්බ්'''),
+  Industry('vehicleparts', BusinessType.retail, 'Vehicles', 'Vehicle parts', 'Bike, three wheeler and car parts', _shop, units: ['each', 'set', 'L'], details: [_brand, _fits, _warranty], low: 2, planDays: 30, items: '''
+# Parts
+Brake pads|බ්‍රේක් පෑඩ්|set
+Spark plug|ස්පාර්ක් ප්ලග්
+Tube|ටියුබ්
+Tyre|ටයර්
+Side mirror|සයිඩ් මිරර්
+Battery|බැටරි
+# Oil
+Engine oil|එන්ජින් ඔයිල්|L'''),
+  Industry('bicycles', BusinessType.retail, 'Vehicles', 'Bicycles', 'Bicycles, parts, repairs', _shop, details: [_size, _brand, _colour, _warranty], low: 2, planDays: 30, items: '''
+# Bicycles
+Adult bicycle|වැඩිහිටි පාපැදිය
+Child bicycle|ළමා පාපැදිය
+Mountain bike|මවුන්ටන් බයික්
+# Parts and work
+Bicycle tyre|පාපැදි ටයරය
+Bicycle tube|පාපැදි ටියුබය
+Chain|දම්වැල
+-Puncture repair|පැච් දැමීම
+-Full repair|සම්පූර්ණ අලුත්වැඩියාව'''),
+  Industry('tyreshop', BusinessType.retail, 'Vehicles', 'Tyres and batteries', 'Tyres, tubes, batteries, wheel balance', _shop, units: ['each', 'set'], details: [_tyreSize, _brand, _warranty, _serial], bill: [_bVehicle, _bKm], low: 4, planDays: 14, items: '''
+# Tyres
+Car tyre|කාර් ටයරය
+Three wheeler tyre|ත්‍රීවීල් ටයරය
+Motorbike tyre|බයික් ටයරය
+Tube|ටියුබය
+# Batteries
+Car battery|කාර් බැටරිය
+Motorbike battery|බයික් බැටරිය
+# Work
+-Puncture repair|පැච් දැමීම
+-Wheel balance|වීල් බැලන්ස්
+-Wheel alignment|වීල් ඇලයින්මන්ට්'''),
+  Industry('carwash', BusinessType.services, 'Vehicles', 'Vehicle wash', 'Wash, vacuum, polish', _shop, bill: [_bVehicle, _bBy], items: '''
+# Wash
+-Car wash|කාර් සේදීම
+-Van wash|වෑන් සේදීම
+-Motorbike wash|බයික් සේදීම
+-Three wheeler wash|ත්‍රීවීල් සේදීම
+# More
+-Vacuum|වැකියුම් කිරීම
+-Polish|පොලිෂ් කිරීම
+-Full clean inside|ඇතුළ සම්පූර්ණ පිරිසිදු කිරීම'''),
+  Industry('rentcar', BusinessType.services, 'Vehicles', 'Vehicles for rent', 'Cars, vans, bikes by the day', _shop, word: 'Vehicles', units: ['day', 'week', 'month', 'km'], details: [_reg, _brand, _colour], bill: [_bNic, _bLicence, _bFrom, _bUntil, _bKmOut, _bDeposit], on: {'orders'}, items: '''
+# By the day
+-Car|කාර් එක|day
+-Van|වෑන් එක|day
+-Motorbike|බයික් එක|day
+-Three wheeler|ත්‍රීවීල් එක|day
+# Extra
+-Extra kilometres|අමතර කිලෝමීටර්|km
+-Driver for a day|දවසකට රියදුරෙක්|day'''),
+  Industry('transport', BusinessType.services, 'Vehicles', 'Lorry, van and taxi hire', 'Hires, moving houses, school vans', _shop, word: 'Hires', units: ['trip', 'km', 'day', 'month'], bill: [_bRoute, _bDay, _bVehicle, _bDriver], on: {'orders'}, items: '''
+# Hires
+-Lorry hire|ලොරි හයර්|trip
+-Van hire|වෑන් හයර්|trip
+-Taxi hire|ටැක්සි හයර්|km
+-Airport trip|ගුවන් තොටුපළ ගමන|trip
+-Moving house|ගෙවල් මාරු කිරීම|trip
+# Every month
+-School van|පාසල් වෑන්|month
+-Office van|කාර්යාල වෑන්|month'''),
   Industry('phones', BusinessType.retail, 'Phones, repairs and work', 'Phones and electronics', 'Phones, covers, chargers', _shop, details: [_brand, _model, _colour, _warranty, _serial], bill: [_bImei], low: 2, planDays: 30, items: '''
 # Phones
 Smart phone|ස්මාර්ට් ෆෝන්
@@ -296,20 +629,6 @@ Memory card|මෙමරි කාඩ්
 # Services
 -Reload|රීලෝඩ්
 -Screen change|ඩිස්ප්ලේ මාරු කිරීම'''),
-  Industry('garage', BusinessType.services, 'Phones, repairs and work', 'Garage', 'Vehicle repair and service', _shop, units: ['each', 'set', 'L'], bill: [_bVehicle, _bKm, _bProblem, _bReady], on: {'stock', 'orders'}, low: 3, planDays: 14, items: '''
-# Work
--Full service|සම්පූර්ණ සර්විස්
--Oil change|ඔයිල් මාරු කිරීම
--Brake repair|බ්‍රේක් හැදීම
--Tyre change|ටයර් මාරු කිරීම
--Wash|වාහනය සේදීම
--Labour|වැඩ කුලිය
-# Parts
-Engine oil (1 L)|එන්ජින් ඔයිල්
-Oil filter|ඔයිල් ෆිල්ටර්
-Brake pads|බ්‍රේක් පෑඩ්|set
-Spark plug|ස්පාර්ක් ප්ලග්
-Bulb|බල්බ්'''),
   Industry('repairs', BusinessType.services, 'Phones, repairs and work', 'Repair shop', 'Phones, TVs, fans, watches', _shop, bill: [_bItem, _bProblem, _bReady], on: {'stock', 'orders'}, low: 2, planDays: 14, items: '''
 # Work
 -Check and find the problem|දෝෂය බැලීම
@@ -342,6 +661,172 @@ File cover|ෆයිල් කවරය'''),
 -Private lesson|පෞද්ගලික පන්තිය|hour
 -Joining fee|ඇතුළත් වීමේ ගාස්තුව|each
 -Notes|නිබන්ධන|each'''),
+  Industry('computers', BusinessType.retail, 'Phones, repairs and work', 'Computers and CCTV', 'Laptops, printers, cameras', _shop, details: [_brand, _model, _warranty, _serial], bill: [_serial, _bWhere], low: 1, planDays: 30, items: '''
+# Computers
+Laptop|ලැප්ටොප්
+Desktop computer|ඩෙස්ක්ටොප් පරිගණකය
+Printer|ප්‍රින්ටරය
+Mouse|මවුස්
+Keyboard|කීබෝඩ්
+Pen drive|පෙන් ඩ්‍රයිව්
+# Cameras
+CCTV camera|CCTV කැමරාව
+CCTV set|CCTV කට්ටලය
+-Fixing the cameras|කැමරා සවි කිරීම
+-Computer repair|පරිගණක හැදීම'''),
+  Industry('electrician', BusinessType.services, 'Phones, repairs and work', 'Electrician, plumber, AC repair', 'Work at houses and shops', _shop, units: ['each', 'hour', 'day', 'visit'], bill: [_bWhere, _bProblem, _bDay, _bBy], on: {'orders', 'stock'}, low: 2, items: '''
+# Work
+-Visit charge|ගමන් ගාස්තුව|visit
+-House wiring|ගෙදර වයරින්
+-Fix a fan or light|ෆෑන් හෝ ලයිට් සවි කිරීම
+-Pipe repair|බට හැදීම
+-Water motor repair|වතුර මෝටර් හැදීම
+-AC service|AC සර්විස්
+# Things used
+Switch|ස්විචය
+Tap|කරාමය'''),
+  Industry('itservice', BusinessType.services, 'Phones, repairs and work', 'Design, websites and IT', 'Logos, websites, social media', _shop, units: ['each', 'hour', 'month', 'page'], bill: [_bDesign, _bReady, _bNext], on: {'orders'}, off: {'stock'}, items: '''
+# Design
+-Logo design|ලෝගෝ ඩිසයින්
+-Post design|පෝස්ට් ඩිසයින්
+-Video editing|වීඩියෝ එඩිට් කිරීම
+# Websites
+-Website|වෙබ් අඩවිය
+-Website care|වෙබ් අඩවි නඩත්තුව|month
+-Social media care|සමාජ මාධ්‍ය බලාගැනීම|month'''),
+  Industry('office', BusinessType.services, 'Phones, repairs and work', 'Lawyer, accountant or office work', 'Fees, papers, tax, translations', _shop, units: ['each', 'hour', 'month', 'page'], bill: [_bPaper, _bNic, _bNext], off: {'stock'}, items: '''
+# Fees
+-First meeting|පළමු හමුව
+-Letter or agreement|ලිපිය හෝ ගිවිසුම
+-Monthly accounts|මාසික ගිණුම්|month
+-Tax return|බදු වාර්තාව
+-Translation|පරිවර්තනය|page
+-Form filling|පෝරම පිරවීම'''),
+  Industry('photo', BusinessType.services, 'Phones, repairs and work', 'Photographer and video', 'Weddings, birthdays, studio', _shop, units: ['each', 'hour', 'day'], bill: [_bEvent, _bDay, _bWhere, _bReady], on: {'orders'}, off: {'stock'}, items: '''
+# Events
+-Wedding photos|මංගල ඡායාරූප
+-Birthday photos|උපන්දින ඡායාරූප
+-Pre-shoot|ප්‍රී ෂූට්
+-Video|වීඩියෝ
+# Studio
+-ID photos|හැඳුනුම්පත් ඡායාරූප
+-Album|ඇල්බමය
+-Photo frame|පින්තූර රාමුව'''),
+  Industry('daycare', BusinessType.services, 'Phones, repairs and work', 'Daycare and preschool', 'Monthly fees, meals, trips', _shop, units: ['month', 'day', 'each'], bill: [_bStudent, _bMonth], off: {'stock'}, items: '''
+# Fees
+-Monthly fee|මාසික ගාස්තුව|month
+-One day|එක දවසක්|day
+-Joining fee|ඇතුළත් වීමේ ගාස්තුව
+-Meals|කෑම|month
+-Trip|චාරිකාව'''),
+  Industry('cleaners', BusinessType.services, 'Phones, repairs and work', 'Cleaning, garden and security work', 'For houses and offices', _shop, units: ['each', 'hour', 'day', 'month'], bill: [_bWhere, _bDay, _bPeople], on: {'orders'}, off: {'stock'}, items: '''
+# Cleaning
+-House cleaning|ගෙදර පිරිසිදු කිරීම
+-Office cleaning|කාර්යාල පිරිසිදු කිරීම|month
+-Sofa cleaning|සෝෆා පිරිසිදු කිරීම
+-Water tank cleaning|වතුර ටැංකි සේදීම
+# Other
+-Grass cutting|තණකොළ කැපීම
+-Pest control|කෘමි පාලනය
+-Security guard|ආරක්ෂක නිලධාරී|month'''),
+  Industry('farmmachine', BusinessType.services, 'Phones, repairs and work', 'Farm machine work', 'Tractor, harvester, digger', _shop, units: ['acre', 'hour', 'day', 'trip'], bill: [_bWhere, _bDay, _bDriver], on: {'orders'}, off: {'stock'}, items: '''
+# Work
+-Ploughing|සී සෑම|acre
+-Harvesting|අස්වනු නෙළීම|acre
+-Backhoe (digging)|බැකෝ වැඩ|hour
+-Tractor trailer|ට්‍රැක්ටර් ට්‍රේලරය|trip
+-Water pump|වතුර පොම්පය|day'''),
+  Industry('hardware', BusinessType.retail, 'House and building', 'Hardware shop', 'Cement, nails, pipes, tools', _shop, units: ['each', 'kg', 'bag', 'm', 'L', 'cube'], details: [_size, _brand, _measure], bill: [_bSite, _bLorry], low: 5, planDays: 14, items: '''
+# Building
+Cement|සිමෙන්ති|bag
+Sand|වැලි|cube
+Steel bar|යකඩ කම්බි
+Roofing sheet|වහල තහඩු
+# Small things
+Nails|ඇණ|kg
+PVC pipe|PVC බටය
+Hammer|මිටිය
+Door lock|දොර අගුල
+Binding wire|බයින්ඩින් වයර්|kg'''),
+  Industry('paintshop', BusinessType.retail, 'House and building', 'Paint shop', 'Paint, brushes, thinner', _shop, units: ['can', 'L', 'each'], details: [_shade, _brand, _weight], low: 4, planDays: 14, items: '''
+# Paint
+Wall paint|බිත්ති පින්තාරු|can
+Wood paint|ලී පින්තාරු|can
+Filler|ෆිලර්|can
+Thinner|තිනර්|L
+# Tools
+Paint brush|පින්තාරු බුරුසුව
+Roller|රෝලරය
+Sandpaper|වැලි කඩදාසි'''),
+  Industry('electricshop', BusinessType.retail, 'House and building', 'Electrical shop', 'Bulbs, wire, switches, fans', _shop, units: ['each', 'm', 'box'], details: [_brand, _watts, _warranty], low: 5, planDays: 14, items: '''
+# Lights
+LED bulb|LED බල්බය
+Tube light|ටියුබ් ලයිට්
+# Wiring
+Wire|වයර්|m
+Switch|ස්විචය
+Plug point|ප්ලග් පොයින්ට්
+Trip switch|ට්‍රිප් ස්විචය
+# Bigger things
+Ceiling fan|සිවිලිං ෆෑන්
+Rice cooker|රයිස් කුකර්
+Kettle|කේතලය'''),
+  Industry('furnitureshop', BusinessType.retail, 'House and building', 'Furniture shop', 'Beds, sofas, tables, mattresses', _shop, units: ['each', 'set'], details: [_material, _measure, _colour, _warranty], bill: [_bSite, _bReady], low: 1, planDays: 30, items: '''
+# Furniture
+Bed|ඇඳ
+Mattress|මෙට්ටය
+Sofa set|සෝෆා කට්ටලය|set
+Dining table|කෑම මේසය
+Chair|පුටුව
+Cupboard|අල්මාරිය
+Office table|කාර්යාල මේසය'''),
+  Industry('tileshop', BusinessType.retail, 'House and building', 'Tiles, bathroom and glass', 'Tiles, basins, taps, mirrors', _shop, units: ['each', 'box', 'sq ft', 'bag', 'set'], details: [_measure, _colour, _brand], bill: [_bSite, _bLorry], low: 10, planDays: 30, items: '''
+# Tiles
+Floor tile|බිම ටයිල්|box
+Wall tile|බිත්ති ටයිල්|box
+Tile glue|ටයිල් ගම්|bag
+# Bathroom
+Toilet set|වැසිකිළි කට්ටලය|set
+Wash basin|බේසම
+Tap|කරාමය
+Mirror|කණ්ණාඩිය
+Glass|වීදුරු|sq ft'''),
+  Industry('curtains', BusinessType.retail, 'House and building', 'Curtains and carpets', 'Curtains, blinds, bed sheets', _shop, units: ['each', 'm', 'set', 'sq ft'], details: [_measure, _colour, _material], bill: [_bSite, _bMeasure, _bReady], on: {'orders'}, low: 2, planDays: 30, items: '''
+# Curtains
+Curtain cloth|තිර රෙදි|m
+-Curtain sewing|තිර රෙදි මැසීම
+Curtain pole|තිර පොල්ල
+Blinds|බ්ලයින්ඩ්ස්|sq ft
+# For the home
+Bed sheet|ඇඳ ඇතිරිල්ල
+Pillow|කොට්ටය
+Carpet|කාපට් එක'''),
+  Industry('builder', BusinessType.services, 'House and building', 'Builder or contractor', 'Houses, repairs, painting, tiling', _shop, units: ['each', 'sq ft', 'day', 'cube'], bill: [_bWhere, _bDay, _bReady], on: {'orders'}, off: {'stock'}, items: '''
+# Work
+-Building work|ගොඩනැගිලි වැඩ|sq ft
+-Painting work|පින්තාරු කිරීම|sq ft
+-Tile laying|ටයිල් ඇල්ලීම|sq ft
+-Roof work|වහල වැඩ|sq ft
+-Mason for a day|මේසන් දවසකට|day
+-Helper for a day|අත් උදව්කරු දවසකට|day'''),
+  Industry('property', BusinessType.retail, 'House and building', 'Land and houses for sale', 'Land, houses, broker fees', _shop, word: 'Properties', units: ['each', 'perch', 'acre'], details: [_address, _land, _rooms, _deed], bill: [_bNic, _address, _deed], low: 0, single: true, items: '''
+# For sale
+Land|ඉඩම
+House|ගෙය
+Shop building|කඩ කාමරය
+Apartment|මහල් නිවාසය
+# Fees
+-Broker fee|තැරැව් ගාස්තුව
+-Showing fee|පෙන්වීමේ ගාස්තුව'''),
+  Industry('houserent', BusinessType.services, 'House and building', 'Rooms, houses and shops for rent', 'Monthly rent, boarding, shops', _shop, word: 'Places', units: ['month', 'week', 'day'], details: [_address, _rooms], bill: [_bMonth, _bNic, _address, _bDeposit], off: {'stock'}, items: '''
+# Rent
+-House rent|ගෙවල් කුලිය|month
+-Room rent|කාමර කුලිය|month
+-Boarding place|බෝඩිං|month
+-Shop rent|කඩ කුලිය|month
+# Extra
+-Electricity share|විදුලි බිලේ කොටස|month
+-Water share|වතුර බිලේ කොටස|month'''),
   Industry('gifts', BusinessType.retail, 'Home, gifts and more', 'Flowers and gifts', 'Flowers, cards, toys', _shop, units: ['each', 'bunch', 'set'], details: [_colour], bill: [_bAddress, _bReady], low: 3, items: '''
 # Flowers
 -Rose bouquet|රෝස මල් කළඹ|bunch
@@ -386,17 +871,159 @@ Mango plant|අඹ පැළය
 Pot|මල් පෝච්චිය
 Soil mix|පස් මිශ්‍රණය|bag
 Fertiliser|පොහොර|bag'''),
-  Industry('vehicleparts', BusinessType.retail, 'Home, gifts and more', 'Vehicle parts', 'Bike, three wheeler and car parts', _shop, units: ['each', 'set', 'L'], details: [_brand, _fits, _warranty], low: 2, planDays: 30, items: '''
-# Parts
-Brake pads|බ්‍රේක් පෑඩ්|set
-Spark plug|ස්පාර්ක් ප්ලග්
-Tube|ටියුබ්
-Tyre|ටයර්
-Side mirror|සයිඩ් මිරර්
-Battery|බැටරි
-# Oil
-Engine oil|එන්ජින් ඔයිල්|L'''),
-  Industry('other', BusinessType.retail, 'Home, gifts and more', 'Something else', 'Any other shop or work', _shop, units: ['each', 'kg', 'L', 'm', 'pack', 'box', 'set', 'hour']),
+  Industry('secondhand', BusinessType.retail, 'Home, gifts and more', 'Used things and antiques', 'Used furniture, phones, old things', _shop, details: [_condition, _brand, _colour, _warranty], bill: [_bNic], low: 0, single: true, items: '''
+# Used things
+Used furniture|පාවිච්චි කළ ගෘහ භාණ්ඩ
+Used phone|පාවිච්චි කළ ෆෝන්
+Used fridge|පාවිච්චි කළ ශීතකරණය
+Used TV|පාවිච්චි කළ TV
+Old brass lamp|පැරණි පිත්තල පහන'''),
+  Industry('religious', BusinessType.retail, 'Home, gifts and more', 'Temple, church and religious things', 'Lamps, pirikara, statues, flowers', _shop, units: ['each', 'pack', 'set'], details: [_size, _material], bill: [_bEvent], low: 3, planDays: 14, items: '''
+# Things
+Ata pirikara|අට පිරිකර|set
+Oil lamp|පොල් තෙල් පහන
+Joss sticks|හඳුන්කූරු|pack
+Statue|පිළිමය
+Candles|ඉටිපන්දම්|pack
+Flower basin|මල් වට්ටිය'''),
+  Industry('agrishop', BusinessType.retail, 'Home, gifts and more', 'Farm shop', 'Fertiliser, seeds, farm tools', _shop, units: ['kg', 'bag', 'pack', 'each', 'bottle'], details: [_weight, bestBefore, _batch], freshDays: 60, low: 5, planDays: 14, items: '''
+# For plants
+Fertiliser|පොහොර|bag
+Seeds (packet)|බීජ පැකට්|pack
+Plant medicine|පැළ බෙහෙත්|bottle
+Compost|කොම්පෝස්ට්|bag
+# Tools and food
+Mammoty|උදැල්ල
+Spray tank|ඉසින ටැංකිය
+Chicken food|කුකුල් කෑම|kg'''),
+  Industry('clinic', BusinessType.services, 'Health, sport and pets', 'Doctor or clinic', 'Visits, tests, medicine', _shop, units: ['each', 'visit'], bill: [_bPatient, _bDoctor, _bNext], on: {'stock'}, low: 10, planDays: 14, items: '''
+# Visits
+-Doctor's fee|වෛද්‍ය ගාස්තුව|visit
+-Second visit|දෙවන හමුවීම|visit
+-Dressing a wound|තුවාල බෙහෙත් දැමීම
+-Injection|එන්නත
+# Tests
+-Blood test|රුධිර පරීක්ෂණය
+-Sugar test|සීනි පරීක්ෂණය
+-Pressure check|ප්‍රෙෂර් බැලීම
+# Medicine
+Medicine|බෙහෙත්'''),
+  Industry('dental', BusinessType.services, 'Health, sport and pets', 'Dentist', 'Filling, cleaning, braces', _shop, units: ['each', 'visit'], bill: [_bPatient, _bDoctor, _bNext], items: '''
+# Work
+-Check-up|පරීක්ෂාව|visit
+-Tooth filling|දත් පිරවීම
+-Taking out a tooth|දත් ගැලවීම
+-Teeth cleaning|දත් පිරිසිදු කිරීම
+-False teeth|බොරු දත්
+-Braces|බ්‍රේසස්'''),
+  Industry('pharmacy', BusinessType.retail, 'Health, sport and pets', 'Pharmacy', 'Medicine, baby things, first aid', _shop, units: ['each', 'pack', 'box', 'bottle'], details: [_strength, bestBefore, _batch], bill: [_bPatient, _bDoctor], freshDays: 90, low: 20, planDays: 14, items: '''
+# Medicine
+Tablets (card)|පෙති කාඩ්|pack
+Syrup|සිරප්|bottle
+Cream or balm|ක්‍රීම් හෝ බාම්
+Vitamins|විටමින්|bottle
+# Other
+Plasters|ප්ලාස්ටර්|pack
+Face masks|මුඛ ආවරණ|box
+Thermometer|උෂ්ණත්වමානය
+Baby milk powder|ළදරු කිරි පිටි|pack'''),
+  Industry('optician', BusinessType.retail, 'Health, sport and pets', 'Glasses and eye care', 'Frames, lenses, eye tests', _shop, units: ['each', 'pair'], details: [_brand, _model, _colour], bill: [_bPatient, _bPower, _bReady], on: {'orders'}, low: 2, planDays: 30, items: '''
+# Glasses
+Frame|රාමුව
+Lenses|කාච|pair
+Sunglasses|අව් කණ්ණාඩි
+Reading glasses|කියවීමේ කණ්ණාඩි
+Contact lenses|කොන්ටැක්ට් ලෙන්ස්|pair
+# Work
+-Eye test|ඇස් පරීක්ෂාව
+-Frame repair|රාමු හැදීම'''),
+  Industry('gym', BusinessType.services, 'Health, sport and pets', 'Gym, yoga and sports', 'Members, courts, swimming, coaching', _shop, units: ['month', 'day', 'hour', 'each'], bill: [_bMember, _bMonth, _bUntil], off: {'stock'}, items: '''
+# Members
+-Monthly fee|මාසික ගාස්තුව|month
+-Three months|මාස තුනක්
+-One year|අවුරුද්දක්
+-One day|එක දවසක්|day
+# Other
+-Personal trainer|පුද්ගලික පුහුණුකරු|month
+-Court hire|පිටිය කුලියට|hour
+-Yoga class|යෝගා පන්තිය|month'''),
+  Industry('sportshop', BusinessType.retail, 'Health, sport and pets', 'Sports and music shop', 'Bats, balls, trophies, guitars', _shop, units: ['each', 'pair', 'set'], details: [_size, _brand, _colour], low: 2, planDays: 30, items: '''
+# Sports
+Cricket bat|ක්‍රිකට් පිත්ත
+Ball|බෝලය
+Badminton racket|බැඩ්මින්ටන් රැකට්
+Football|පාපන්දුව
+Trophy|කුසලානය
+# Music
+Guitar|ගිටාරය
+Drum|බෙරය
+Guitar strings|ගිටාර් තත්|set'''),
+  Industry('petshop', BusinessType.retail, 'Health, sport and pets', 'Pets, fish and pet food', 'Dogs, birds, fish tanks, food', _shop, units: ['each', 'kg', 'pack', 'pair'], details: [_breed, _petAge, _colour, _vaccine], low: 2, planDays: 14, items: '''
+# Animals
+Puppy|බලු පැටියා
+Kitten|පූස් පැටියා
+Birds|කුරුල්ලෝ|pair
+Aquarium fish|විසිතුරු මාළු
+# Food and things
+Dog food|බලු කෑම|kg
+Fish food|මාළු කෑම|pack
+Fish tank|මාළු ටැංකිය
+Cage|කූඩුව'''),
+  Industry('vet', BusinessType.services, 'Health, sport and pets', 'Animal doctor', 'Vaccines, treatment, grooming', _shop, units: ['each', 'visit'], bill: [_bPet, _bProblem, _bNext], on: {'stock'}, low: 5, items: '''
+# Visits
+-Check-up|පරීක්ෂාව|visit
+-Vaccine|එන්නත
+-Operation|සැත්කම
+-Farm visit|ගොවිපළට යාම|visit
+# Care
+-Bath and hair cut|නෑවීම සහ රෝම කැපීම
+Medicine|බෙහෙත්'''),
+  Industry('guesthouse', BusinessType.services, 'Rooms, trips and events', 'Rooms and guest house', 'Rooms by the night, villas, homestay', {BusinessRole.shop, BusinessRole.both}, word: 'Rooms', units: ['night', 'day', 'hour', 'each'], details: [_rooms], bill: [_bRoom, _bIn, _bOut, _bPeople, _bNic], on: {'orders'}, off: {'stock'}, items: '''
+# Rooms
+-Single room|තනි කාමරය|night
+-Double room|ද්විත්ව කාමරය|night
+-Family room|පවුල් කාමරය|night
+-AC room|AC කාමරය|night
+-Whole house|මුළු ගෙයම|night
+# Extra
+-Breakfast|උදේ කෑම
+-Extra bed|අමතර ඇඳ|night
+-Laundry|ඇඳුම් සේදීම'''),
+  Industry('travel', BusinessType.services, 'Rooms, trips and events', 'Travel, tours and tickets', 'Tours, air tickets, visas, safaris', _shop, word: 'Trips', units: ['each', 'person', 'day', 'trip'], bill: [_bRoute, _bFrom, _bUntil, _bPeople, _bPassport], on: {'orders'}, off: {'stock'}, items: '''
+# Trips
+-Day tour|දවසේ චාරිකාව|person
+-Round tour|වටේ චාරිකාව|person
+-Safari|සෆාරි|person
+-Boat trip|බෝට්ටු චාරිකාව|person
+# Papers
+-Air ticket|ගුවන් ටිකට්
+-Visa work|වීසා වැඩ
+-Guide for a day|මඟ පෙන්වන්නා දවසකට|day'''),
+  Industry('hall', BusinessType.services, 'Rooms, trips and events', 'Wedding hall and events', 'Halls, decorations, planning', _shop, units: ['each', 'person', 'hour', 'day'], bill: [_bEvent, _bDay, _bPeople, _bDeposit], on: {'orders'}, off: {'stock'}, items: '''
+# Hall
+-Hall for a day|ශාලාව දවසකට|day
+-Food for each person|එක්කෙනෙකුට කෑම|person
+# Decorations
+-Poruwa|පෝරුව
+-Flower decorations|මල් සැරසිලි
+-Balloon decorations|බැලුම් සැරසිලි
+-Table and chair cover|මේස පුටු කවර'''),
+  Industry('hiregoods', BusinessType.services, 'Rooms, trips and events', 'Hire of tents, chairs and sounds', 'Tents, chairs, sounds, tools', _shop, units: ['each', 'day', 'set'], bill: [_bEvent, _bFrom, _bUntil, _bWhere, _bDeposit], on: {'orders', 'stock'}, low: 0, items: '''
+# Hire
+-Tent|කූඩාරම|day
+-Plastic chair|ප්ලාස්ටික් පුටුව|day
+-Table|මේසය|day
+-Sound set|සවුන්ඩ් සෙට්|day
+-Lights|ලයිට්|day
+-Generator|ජෙනරේටරය|day
+-Concrete mixer|කොන්ක්‍රීට් මික්සරය|day'''),
+  Industry('band', BusinessType.services, 'Rooms, trips and events', 'Music, DJ and dancing', 'Bands, DJs, drummers, dancers', _shop, units: ['each', 'hour', 'day'], bill: [_bEvent, _bDay, _bWhere, _bReady], on: {'orders'}, off: {'stock'}, items: '''
+# Events
+-Band for an event|උත්සවයට සංගීත කණ්ඩායම
+-DJ|DJ
+-Traditional drummers|බෙර වාදකයෝ
+-Dancing group|නැටුම් කණ්ඩායම
+-Announcer|නිවේදකයා'''),
   Industry('homeCakes', BusinessType.home, 'Work from home', 'Cakes at home', 'Birthday cakes, cup cakes', _shop, word: 'Cakes', units: ['each', 'kg', 'box'], details: [_flavour, _weight], bill: [_bMessage], low: 2, items: '''
 # Cakes
 -Birthday cake (1 kg)|උපන්දින කේක් 1 kg
@@ -447,6 +1074,35 @@ Wall hanging|බිත්ති සැරසිලි
 ~Wax|ඉටි|kg
 ~Wool|ලොම් නූල්
 ~Gift box|තෑගි පෙට්ටිය'''),
+  Industry('onlineshop', BusinessType.home, 'Work from home', 'Online shop', 'Sell on Facebook, WhatsApp, TikTok', _shop, units: ['each', 'set', 'pack'], details: [_size, _colour, _brand], bill: [_bSite, _bCourier], low: 3, items: '''
+# Popular things
+Dress|ගවුම
+T-shirt|ටී ෂර්ට්
+Handbag|අත් බෑගය
+Phone cover|ෆෝන් කවරය
+Make-up set|මේකප් කට්ටලය|set
+Kitchen tool|කුස්සියේ බඩු'''),
+  Industry('homeTeach', BusinessType.home, 'Work from home', 'Teaching at home', 'Tuition, music, sewing classes', _shop, word: 'Classes', units: ['month', 'class', 'hour', 'each'], bill: [_bStudent, _bMonth], off: {'stock'}, items: '''
+# Classes
+-Monthly class|මාසික පන්තිය|month
+-One class|එක් පන්තියක්|class
+-Online class|ඔන්ලයින් පන්තිය|month
+-Notes (book)|නිබන්ධන පොත'''),
+  Industry('homeBeauty', BusinessType.home, 'Work from home', 'Beauty work from home', 'Mehendi, bridal, hair, nails', _shop, units: ['each', 'hour'], details: [_time], bill: [_bEvent, _bDay, _bWhere], off: {'stock'}, items: '''
+# Work
+-Mehendi|මෙහෙන්දි
+-Bridal dressing|මනාලිය හැඩ ගැන්වීම
+-Hair cut|කොණ්ඩය කැපීම
+-Facial|ෆේෂල්
+-Nail art|නේල් ආට්'''),
+  Industry('homeGarden', BusinessType.home, 'Work from home', 'Home garden, eggs and pets', 'Vegetables, eggs, plants, mushrooms', _shop, units: ['each', 'kg', 'bunch', 'pack'], details: [bestBefore], bill: [_bSite], freshDays: 2, low: 5, items: '''
+# From the garden
+Eggs|බිත්තර
+Vegetables|එළවළු|kg
+Mushrooms|හතු|pack
+Plant|පැළය
+Curd|මී කිරි
+Honey|මී පැණි'''),
   Industry('makeBakery', BusinessType.manufacturer, 'Food', 'Bakery products', 'Bread, buns, cakes', _supply, units: ['each', 'pack', 'kg'], details: [bestBefore, _batch], bill: [_bCrates, _bLorry], freshDays: 1, planDays: 2, items: '''
 # Bread and buns
 Bread loaf|පාන් ගෙඩිය
@@ -619,6 +1275,46 @@ Coir rope|කොහු ලණු|kg
 ~Chicken|කුකුල් මස්|kg
 ~Vegetables|එළවළු|kg
 ~Lunch sheets|ලන්ච් ෂීට්'''),
+  Industry('noodles', BusinessType.manufacturer, 'Food', 'Noodles, papadam and dry food', 'Papadam, string hopper flour, soya', _supply, units: ['pack', 'kg', 'box'], details: [_weight, bestBefore, _batch], bill: [_bPo], freshDays: 30, low: 20, planDays: 14, items: '''
+# Dry food
+Papadam|පපඩම්|pack
+Noodles|නූඩ්ල්ස්|pack
+Soya meat|සෝයා මීට්|pack
+Hopper flour|ආප්ප පිටි|pack
+Dried jak fruit|වියළි කොස්|pack
+~Flour|පිටි|kg'''),
+  Industry('honey', BusinessType.manufacturer, 'Food', 'Honey, treacle and jaggery', 'Bee honey, kithul treacle', _supply, units: ['bottle', 'kg', 'L', 'each'], details: [_weight, _grade, bestBefore], freshDays: 60, low: 10, planDays: 14, items: '''
+# Sweet things
+Bee honey|මී පැණි|bottle
+Kithul treacle|කිතුල් පැණි|bottle
+Coconut treacle|පොල් පැණි|bottle
+Kithul jaggery|කිතුල් හකුරු|kg
+~Empty bottles|හිස් බෝතල්'''),
+  Industry('readymix', BusinessType.manufacturer, 'Food', 'Sambol, curry and ready to cook', 'Seeni sambol, cut vegetables', _supply, units: ['pack', 'bottle', 'kg'], details: [_weight, bestBefore, _batch], bill: [_bCrates], freshDays: 3, low: 10, planDays: 3, items: '''
+# Ready to eat
+Seeni sambol|සීනි සම්බෝල|bottle
+Katta sambol|කට්ට සම්බෝල|bottle
+Ambul thiyal|ඇඹුල් තියල්|pack
+# Ready to cook
+Cut vegetables|කපපු එළවළු|pack
+Scraped coconut|ගාපු පොල්|pack
+Polos|පොලොස්|pack'''),
+  Industry('sugarsalt', BusinessType.manufacturer, 'Food', 'Sugar, salt, dhal and oil', 'Big bags for shops', _supply, units: ['kg', 'bag', 'L'], details: [_grade, _weight, _batch], bill: [_bLorry, _bDriver], off: {'production'}, low: 100, planDays: 10, items: '''
+# Big bags
+Sugar|සීනි|kg
+Salt|ලුණු|kg
+Dhal|පරිප්පු|kg
+Gram|කඩල|kg
+Big onions|ලොකු ලූනු|kg
+Cooking oil|පිසින තෙල්|L'''),
+  Industry('bakingthings', BusinessType.manufacturer, 'Food', 'Baking things', 'Icing, moulds, flavours, boxes', _supply, units: ['each', 'kg', 'pack', 'box', 'bottle'], details: [_flavour, _weight, bestBefore], freshDays: 60, low: 10, planDays: 14, items: '''
+# Baking
+Icing sugar|අයිසිං සීනි|kg
+Cooking chocolate|කුකින් චොකලට්|kg
+Butter|බටර්|kg
+Essence|එසන්ස්|bottle
+Cake box|කේක් පෙට්ටිය
+Cake board|කේක් බෝඩ්'''),
   Industry('farm', BusinessType.manufacturer, 'Farm and sea', 'Eggs and chicken', 'From your farm to shops', _supply, units: ['each', 'tray', 'kg'], details: [_grade, bestBefore], bill: [_bCrates, _bLorry], freshDays: 5, low: 30, planDays: 3, items: '''
 # Eggs
 Brown eggs|රතු බිත්තර
@@ -685,6 +1381,41 @@ Fish food|මාළු කෑම|pack
 Bird seed|කුරුළු කෑම|kg
 ~Maize|බඩ ඉරිඟු|kg
 ~Bags|මලු'''),
+  Industry('betel', BusinessType.manufacturer, 'Farm and sea', 'Betel, arecanut and tobacco leaf', 'For shops and stalls', _supply, units: ['bunch', 'kg', 'each', 'pack'], details: [_grade], bill: [_bLorry], low: 20, planDays: 2, items: '''
+# Leaves
+Betel leaves|බුලත් කොළ|bunch
+Arecanut|පුවක්|kg
+Tobacco leaf|දුම්කොළ|kg
+Lime (chunam)|හුණු|pack'''),
+  Industry('mushroom', BusinessType.manufacturer, 'Farm and sea', 'Mushrooms', 'Fresh mushrooms and seed bags', _supply, units: ['pack', 'kg', 'bag'], details: [_weight, bestBefore], bill: [_bCrates], freshDays: 2, low: 10, planDays: 2, items: '''
+# Mushrooms
+Oyster mushrooms|ඔයිස්ටර් හතු|pack
+Button mushrooms|බොත්තම් හතු|pack
+Dried mushrooms|වියළි හතු|pack
+Mushroom seed bag|හතු බීජ බෑගය|bag
+~Sawdust|ලී කුඩු|bag'''),
+  Industry('seeds', BusinessType.manufacturer, 'Farm and sea', 'Seeds, fertiliser and farm tools', 'For farm shops and farmers', _supply, units: ['kg', 'pack', 'bag', 'each'], details: [_weight, bestBefore, _batch], bill: [_bLorry], freshDays: 60, low: 20, planDays: 14, items: '''
+# Farm
+Paddy seed|බිත්තර වී|kg
+Vegetable seeds|එළවළු බීජ|pack
+Fertiliser|පොහොර|bag
+Compost|කොම්පෝස්ට්|bag
+Mammoty|උදැල්ල'''),
+  Industry('livestock', BusinessType.manufacturer, 'Farm and sea', 'Live animals', 'Chicks, goats, cows, pigs, fish', _supply, units: ['each', 'kg', 'pair'], details: [_breed, _petAge, _vaccine], bill: [_bLorry, _bNic], low: 10, items: '''
+# Animals
+Chicks|කුකුල් පැටව්
+Laying hen|බිත්තර දාන කිකිළිය
+Goat|එළුවා
+Cow|එළදෙන
+Pig|ඌරා
+Fish babies|මාළු පැටව්'''),
+  Industry('coirexport', BusinessType.manufacturer, 'Farm and sea', 'Things to send abroad', 'Coir, spices, tea, dried fruit', _supply, units: ['kg', 'box', 'bag', 'each', 'L'], details: [_grade, _weight, _batch, bestBefore], bill: [_bPo, _bContainer, _bCountry], freshDays: 60, low: 50, planDays: 30, items: '''
+# To send abroad
+Cinnamon sticks|කුරුඳු පොතු|kg
+Pepper|ගම්මිරිස්|kg
+Coir blocks|කොහු බත් කුට්ටි
+Dried mango|වියළි අඹ|kg
+Virgin coconut oil|වර්ජින් පොල් තෙල්|L'''),
   Industry('makeClothes', BusinessType.manufacturer, 'Clothes and fashion', 'Clothes', 'Garments, uniforms, T-shirts', _supply, word: 'Clothes', units: ['each', 'dozen', 'set'], details: [_size, _colour, _material], bill: [_bPo, _bDesign], low: 12, planDays: 30, items: '''
 # Clothes
 T-shirt|ටී ෂර්ට්
@@ -736,6 +1467,24 @@ Wedding set|විවාහ කට්ටලය|set
 ~Gold|රන්|g
 ~Silver|රිදී|g
 ~Stones|ගල්'''),
+  Industry('bedlinen', BusinessType.manufacturer, 'Clothes and fashion', 'Curtains, sheets and mattresses', 'Bed sheets, pillows, towels', _supply, units: ['each', 'set', 'm', 'dozen'], details: [_measure, _colour, _material], bill: [_bPo], low: 10, planDays: 30, items: '''
+# For beds
+Bed sheet|ඇඳ ඇතිරිල්ල
+Pillow|කොට්ටය
+Mattress|මෙට්ටය
+# Other
+Towel|තුවාය
+Curtain|තිරය
+~Cloth|රෙදි|m
+~Sponge|ස්පොන්ජ්'''),
+  Industry('sewingthings', BusinessType.manufacturer, 'Clothes and fashion', 'Thread, buttons and lace', 'For tailors and garments', _supply, units: ['each', 'roll', 'pack', 'm', 'dozen'], details: [_colour, _size], bill: [_bPo], low: 20, planDays: 30, items: '''
+# Sewing things
+Thread|නූල්|roll
+Buttons|බොත්තම්|pack
+Zip|සිප් එක
+Lace|රේන්ද|m
+Elastic|ඉලාස්ටික්|m
+Needles|ඉඳිකටු|pack'''),
   Industry('cleaning', BusinessType.manufacturer, 'Home and building', 'Soap and cleaning', 'Soap, washing powder, brooms', _supply, units: ['each', 'bottle', 'pack', 'L', 'box'], details: [_weight, _batch], low: 20, planDays: 14, items: '''
 # Soap and liquids
 Washing soap|රෙදි සබන්
@@ -810,6 +1559,91 @@ Plastic chair|ප්ලාස්ටික් පුටුව
 Coconut shell spoon|පොල්කටු හැන්ද
 ~Clay|මැටි|kg
 ~Plastic|ප්ලාස්ටික්|kg'''),
+  Industry('timber', BusinessType.manufacturer, 'Home and building', 'Timber and boards', 'Planks, plywood, poles', _supply, units: ['each', 'cube', 'm', 'sq ft'], details: [_material, _measure, _grade], bill: [_bSite, _bLorry, _bPermit], low: 20, planDays: 14, items: '''
+# Timber
+Teak plank|තේක්ක ලෑල්ල
+Mahogany plank|මැහෝගනී ලෑල්ල
+Rubber wood|රබර් ලී|cube
+Plywood board|ප්ලයිවුඩ් බෝඩ්
+Rafter|පරාලය'''),
+  Industry('roofing', BusinessType.manufacturer, 'Home and building', 'Roofing, steel and pipes', 'Roof sheets, steel bars, PVC', _supply, units: ['each', 'm', 'kg', 'sq ft'], details: [_measure, _thick, _colour], bill: [_bSite, _bLorry, _bDriver], low: 20, planDays: 14, items: '''
+# Roof
+Roofing sheet|වහල තහඩුව
+Roof tile|උළු කැටය
+Gutter|පීල්ල|m
+# Steel and pipes
+Steel bar|යකඩ කම්බි
+Box bar|බොක්ස් බාර්
+PVC pipe|PVC බටය'''),
+  Industry('tiles', BusinessType.manufacturer, 'Home and building', 'Tiles, glass and bathroom', 'Tiles, granite, glass, basins', _supply, units: ['box', 'each', 'sq ft', 'set'], details: [_measure, _colour, _grade], bill: [_bSite, _bLorry], low: 20, planDays: 30, items: '''
+# Tiles and stone
+Floor tile|බිම ටයිල්|box
+Wall tile|බිත්ති ටයිල්|box
+Granite|ග්‍රැනයිට්|sq ft
+Glass|වීදුරු|sq ft
+# Bathroom
+Toilet set|වැසිකිළි කට්ටලය|set
+Wash basin|බේසම'''),
+  Industry('pantry', BusinessType.manufacturer, 'Home and building', 'Kitchen pantries and ceilings', 'Pantries, ceilings, partitions', _supply, units: ['sq ft', 'each'], details: [_material, _measure, _colour], bill: [_bWhere, _bMeasure, _bReady], off: {'stock'}, items: '''
+# Work
+-Pantry cupboard|පැන්ට්‍රි කබඩ්|sq ft
+-Ceiling|සිවිලිම|sq ft
+-Partition|පාටිෂන්|sq ft
+-Wardrobe|ඇඳුම් අල්මාරිය|sq ft'''),
+  Industry('solar', BusinessType.manufacturer, 'Home and building', 'Solar panels and batteries', 'Panels, inverters, solar lights', _supply, units: ['each', 'set'], details: [_brand, _watts, _warranty, _serial], bill: [_bSite, _bReady, _serial], off: {'production'}, low: 2, planDays: 30, items: '''
+# Solar
+Solar panel|සූර්ය පැනලය
+Inverter|ඉන්වර්ටරය
+Battery|බැටරි
+Solar light|සූර්ය ලයිට්
+Solar water heater|සූර්ය උණු වතුර පද්ධතිය
+-Fixing work|සවි කිරීම'''),
+  Industry('parts', BusinessType.manufacturer, 'Vehicles and machines', 'Vehicle parts and tyres', 'Parts, tyres, batteries', _supply, units: ['each', 'set', 'box'], details: [_brand, _fits, _serial, _warranty], bill: [_bPo], low: 4, planDays: 30, items: '''
+# Parts
+Brake pads|බ්‍රේක් පෑඩ්|set
+Filters|ෆිල්ටර්
+Tyre|ටයර්
+Rebuilt tyre|රීබිල්ට් ටයර්
+Battery|බැටරි
+Seat cover|සීට් කවර|set'''),
+  Industry('vehicleimport', BusinessType.manufacturer, 'Vehicles and machines', 'Vehicles', 'Imported cars, vans, lorries, bikes', _supply, word: 'Vehicles', details: [_year, _chassis, _engine, _reg, _kmDone, _fuel, _gear, _colour, _auction], bill: [_bNic, _reg, _chassis, _engine, _bLease, _bGiven], off: {'production'}, low: 0, single: true, items: '''
+# Cars and vans
+Toyota Aqua|ටොයෝටා ඇක්වා
+Toyota Raize|ටොයෝටා රයිස්
+Suzuki Wagon R|සුසුකි වැගන් ආර්
+Honda Vezel|හොන්ඩා වෙසල්
+Toyota HiAce van|ටොයෝටා හයිඒස් වෑන්
+# Others
+Lorry|ලොරිය
+Motorbike|මෝටර් බයික්
+Three wheeler|ත්‍රීවීල්
+Electric car|විදුලි කාර්'''),
+  Industry('machines', BusinessType.manufacturer, 'Vehicles and machines', 'Tractors and machines', 'Tractors, generators, water pumps', _supply, details: [_brand, _model, _serial, _warranty, _condition], bill: [_bSite, _bNic, _bLease], off: {'production'}, low: 0, single: true, items: '''
+# Farm
+Tractor|ට්‍රැක්ටරය
+Hand tractor|අත් ට්‍රැක්ටරය
+Water pump|වතුර පොම්පය
+Grass cutter|තණකොළ කපනය
+# Factory
+Generator|ජෙනරේටරය
+Sewing machine|මැහුම් මැෂිම
+Packing machine|ඇසුරුම් යන්ත්‍රය'''),
+  Industry('bodybuild', BusinessType.manufacturer, 'Vehicles and machines', 'Lorry bodies, trailers and boats', 'Made to order', _supply, details: [_measure, _material, _colour], bill: [_bVehicle, _bDesign, _bReady], off: {'stock'}, low: 0, single: true, items: '''
+# Made to order
+-Lorry body|ලොරි බොඩිය
+-Trailer|ට්‍රේලරය
+-Fishing boat|ධීවර බෝට්ටුව
+-Three wheeler hood|ත්‍රීවීල් හුඩ් එක
+-Seat covers|සීට් කවර'''),
+  Industry('oils', BusinessType.manufacturer, 'Vehicles and machines', 'Engine oil and car care', 'Oils, grease, polish, coolant', _supply, units: ['L', 'can', 'box', 'each'], details: [_brand, _grade, _weight], bill: [_bPo, _bLorry], low: 20, planDays: 14, items: '''
+# Oil
+Engine oil|එන්ජින් ඔයිල්|L
+Brake oil|බ්‍රේක් ඔයිල්|can
+Grease|ග්‍රීස්|can
+Coolant|කූලන්ට්|L
+# Care
+Car polish|කාර් පොලිෂ්|can
+Car shampoo|කාර් ෂැම්පු|L'''),
   Industry('beauty', BusinessType.manufacturer, 'Health, paper and more', 'Beauty products', 'Creams, shampoo, hair oil', _supply, units: ['each', 'bottle', 'box'], details: [_weight, bestBefore, _batch], freshDays: 60, planDays: 14, items: '''
 # Skin
 Face cream|මුහුණට ක්‍රීම්
@@ -885,14 +1719,6 @@ Wire|වයර්|m
 Charger|චාජරය
 Charging cable|චාජ් වයරය
 Phone cover|ෆෝන් කවරය'''),
-  Industry('parts', BusinessType.manufacturer, 'Health, paper and more', 'Vehicle parts and tyres', 'Parts, tyres, batteries', _supply, units: ['each', 'set', 'box'], details: [_brand, _fits, _serial, _warranty], bill: [_bPo], low: 4, planDays: 30, items: '''
-# Parts
-Brake pads|බ්‍රේක් පෑඩ්|set
-Filters|ෆිල්ටර්
-Tyre|ටයර්
-Rebuilt tyre|රීබිල්ට් ටයර්
-Battery|බැටරි
-Seat cover|සීට් කවර|set'''),
   Industry('chemicals', BusinessType.manufacturer, 'Health, paper and more', 'Paint, glue and fertiliser', 'Paint, thinner, fertiliser', _supply, units: ['L', 'kg', 'can', 'bag'], details: [_colour, _weight, _batch], bill: [_bLorry], low: 10, planDays: 14, items: '''
 # Paint
 Wall paint|බිත්ති පින්තාරු|can
@@ -918,5 +1744,76 @@ Noodles|නූඩ්ල්ස්|box
 Soap|සබන්|box
 Soft drinks|බීම|box
 Washing powder|සේදුම් කුඩු|box'''),
-  Industry('makeOther', BusinessType.manufacturer, 'Health, paper and more', 'Something else', 'Any other product', _supply, units: ['each', 'kg', 'L', 'm', 'pack', 'box', 'dozen', 'bag', 'set']),
+  Industry('medical', BusinessType.manufacturer, 'Health, paper and more', 'Medicine and hospital goods', 'For pharmacies and clinics', _supply, units: ['box', 'pack', 'bottle', 'each'], details: [_strength, bestBefore, _batch], bill: [_bPo], off: {'production'}, freshDays: 120, low: 20, planDays: 30, items: '''
+# Medicine
+Tablets|පෙති|box
+Syrup|සිරප්|bottle
+# Hospital goods
+Gloves|අත් ආවරණ|box
+Face masks|මුඛ ආවරණ|box
+Bandage|වෙළුම් පටි|pack
+Syringes|සිරින්ජ්|box'''),
+  Industry('babypaper', BusinessType.manufacturer, 'Health, paper and more', 'Tissue, nappies and pads', 'Tissue, toilet rolls, baby things', _supply, units: ['pack', 'box', 'roll'], details: [_size, _packSize, _batch], bill: [_bPo, _bLorry], low: 20, planDays: 14, items: '''
+# Paper
+Tissue|ටිෂූ|pack
+Toilet roll|ටොයිලට් රෝල්|roll
+Serviettes|සර්වියට්|pack
+# Care
+Nappies|නැපි|pack
+Sanitary pads|සනීපාරක්ෂක තුවා|pack'''),
+  Industry('computersupply', BusinessType.manufacturer, 'Health, paper and more', 'Phones and computers', 'For phone and computer shops', _supply, units: ['each', 'box'], details: [_brand, _model, _colour, _warranty, _serial], bill: [_bPo, _serial], off: {'production'}, low: 5, planDays: 30, items: '''
+# Phones
+Smartphone|ස්මාට් ෆෝන්
+Button phone|බටන් ෆෝන්
+Earphones|ඉයර්ෆෝන්
+Power bank|පවර් බෑන්ක්
+# Computers
+Laptop|ලැප්ටොප්
+Printer|ප්‍රින්ටරය
+Ink|තීන්ත'''),
+  Industry('kitchenelectric', BusinessType.manufacturer, 'Health, paper and more', 'Fridges, TVs and home electric', 'For electric goods shops', _supply, units: ['each', 'box'], details: [_brand, _model, _warranty, _serial], bill: [_bPo, _bLorry], off: {'production'}, low: 2, planDays: 30, items: '''
+# Bigger things
+Fridge|ශීතකරණය
+TV|TV
+Washing machine|රෙදි සෝදන යන්ත්‍රය
+# Others
+Rice cooker|රයිස් කුකර්
+Fan|ෆෑන් එක
+Iron|ඉස්තිරික්කය
+Blender|බ්ලෙන්ඩරය'''),
+  Industry('sportsupply', BusinessType.manufacturer, 'Health, paper and more', 'Sports goods and trophies', 'Bats, balls, medals, team shirts', _supply, units: ['each', 'set', 'dozen'], details: [_size, _brand, _colour], bill: [_bDesign, _bReady], low: 5, planDays: 30, items: '''
+# Sports
+Cricket bat|ක්‍රිකට් පිත්ත
+Ball|බෝලය
+Team shirt|කණ්ඩායම් ටී ෂර්ට්
+# Prizes
+Trophy|කුසලානය
+Medal|පදක්කම
+Shield|පලිහ'''),
+  Industry('signs', BusinessType.manufacturer, 'Health, paper and more', 'Name boards and signs', 'Light boards, stickers, rubber stamps', _supply, units: ['each', 'sq ft'], details: [_measure, _material], bill: [_bDesign, _bWhere, _bReady], off: {'stock'}, items: '''
+# Signs
+-Name board|නාම පුවරුව|sq ft
+-Light board|ලයිට් බෝඩ්|sq ft
+-Sticker|ස්ටිකර්|sq ft
+-Rubber stamp|රබර් මුද්‍රාව
+-Plastic number plate|අංක තහඩුව'''),
+  Industry('giftsupply', BusinessType.manufacturer, 'Health, paper and more', 'Gifts, frames and party things', 'Mugs, frames, balloons, cards', _supply, units: ['each', 'pack', 'box', 'dozen'], details: [_colour, _size], bill: [_bDesign, _bPo], low: 10, planDays: 30, items: '''
+# Gifts
+Printed mug|ප්‍රින්ට් කළ මග්
+Photo frame|පින්තූර රාමුව
+Key tag|යතුරු රඳවනය
+# Party
+Balloons|බැලුම්|pack
+Wedding card|මංගල පත්‍රය
+Cake box|කේක් පෙට්ටිය'''),
+  Industry('scrap', BusinessType.manufacturer, 'Health, paper and more', 'Scrap and recycling', 'Iron, plastic, paper, bottles', _supply, units: ['kg', 'each', 'load'], details: [_grade], bill: [_bLorry, _bDriver], off: {'production'}, low: 0, items: '''
+# Scrap
+Iron|යකඩ|kg
+Copper|තඹ|kg
+Aluminium|ඇලුමිනියම්|kg
+Plastic|ප්ලාස්ටික්|kg
+Paper and cardboard|කඩදාසි සහ කාඩ්බෝඩ්|kg
+Empty bottles|හිස් බෝතල්'''),
+  Industry('other', BusinessType.retail, 'Anything else', 'Something else', 'Any other shop or work', _shop, units: ['each', 'kg', 'L', 'm', 'pack', 'box', 'set', 'hour']),
+  Industry('makeOther', BusinessType.manufacturer, 'Anything else', 'Something else', 'Any other product', _supply, units: ['each', 'kg', 'L', 'm', 'pack', 'box', 'dozen', 'bag', 'set']),
 ];

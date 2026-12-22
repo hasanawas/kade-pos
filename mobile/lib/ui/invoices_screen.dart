@@ -682,6 +682,9 @@ class _InvoiceEditorState extends State<InvoiceEditor> {
 
   /// What this kind of business writes on a bill. A copy starts with the same.
   late final details = {...?src?.details}..remove(howToPay);
+
+  /// Changes when boxes are filled in from an item, so they show it.
+  int filled = 0;
   List<Detail> get fields => {InvoiceKind.purchaseOrder, InvoiceKind.creditNote}.contains(widget.kind) ? const [] : context.read<AppState>().config!.line.bill;
 
   /// Paid when the next bill is brought, so there is no date.
@@ -718,6 +721,7 @@ class _InvoiceEditorState extends State<InvoiceEditor> {
     if (src == null && widget.kind == InvoiceKind.salesOrder && cfg.features.wholesale) tier = 'wholesale';
     if (widget.startWith != null) {
       lines.add(_lineFor(widget.startWith!, 1));
+      _fillFrom(widget.startWith!);
     }
     final pre = widget.customer;
     if (pre == null && customerId != null) {
@@ -813,10 +817,20 @@ class _InvoiceEditorState extends State<InvoiceEditor> {
   InvoiceLine _lineFor(Product p, double qty) =>
       InvoiceLine(productId: p.id, description: p.name, unit: p.unit, qty: qty, unitPriceCents: _price(p), costCents: p.costCents);
 
+  /// Copies what the bill asks for from the item, such as a car's chassis number.
+  void _fillFrom(Product p) {
+    for (final e in billDetailsFrom(context.read<AppState>().config!.line, p.details).entries) {
+      if (details[e.key] != null) continue;
+      details[e.key] = e.value;
+      filled++;
+    }
+  }
+
   /// Adds an item, or more of it when it is already on the list.
   void _put(Product p, double qty) => setState(() {
         final same = lines.where((l) => l.productId == p.id && l.discountCents == 0).firstOrNull;
         same == null ? lines.add(_lineFor(p, qty)) : same.qty = round3(same.qty + qty);
+        _fillFrom(p);
       });
 
   Future<void> chooseItems() async {
@@ -1022,7 +1036,7 @@ class _InvoiceEditorState extends State<InvoiceEditor> {
         const SizedBox(height: 10),
         TextField(controller: phone, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: tr('Phone (to send it to them)'), prefixIcon: Icon(Icons.phone))),
         if (widget.kind == InvoiceKind.invoice || widget.kind == InvoiceKind.salesOrder) Padding(padding: const EdgeInsets.only(top: 6), child: OldBillsCard(app: app, customerId: customerId, before: widget.existing)),
-        if (fields.isNotEmpty) ...[const SizedBox(height: 12), DetailFields(fields: fields, values: details)],
+        if (fields.isNotEmpty) ...[const SizedBox(height: 12), DetailFields(key: ValueKey(filled), fields: fields, values: details)],
         const SizedBox(height: 22),
         _head(widget.kind == InvoiceKind.salesOrder ? 'What do they want?' : 'What is on it?'),
         for (final l in lines)
