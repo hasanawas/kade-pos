@@ -606,6 +606,7 @@ Future<bool> addToCart(BuildContext context, AppState app, Product p) async {
   if (same != null && !p.soldByWeight) {
     same.qty += q;
   } else {
+    billDetailsFrom(app.config!.line, p.details).forEach((k, v) => cart.details.putIfAbsent(k, () => v));
     cart.lines.add(CartLine(key: newId(), productId: p.id, name: p.name, nameLocal: p.nameLocal, unit: p.unit, soldByWeight: p.soldByWeight, qty: q, unitPriceCents: p.priceCents, costCents: p.costCents));
   }
   app.cartChanged();

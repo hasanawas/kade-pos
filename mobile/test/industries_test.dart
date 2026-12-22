@@ -37,7 +37,7 @@ void main() {
     for (final l in [AppLang.si, AppLang.ta]) {
       appLang = l;
       for (final i in industries) {
-        for (final w in [i.group, i.label, i.hint, ...usualCosts(i), for (final d in [...i.details, ...i.bill]) d.label]) {
+        for (final w in [i.group, for (final (g, _) in i.readyList()) g, i.label, i.hint, ...usualCosts(i), for (final d in [...i.details, ...i.bill]) d.label]) {
           if (w == 'IMEI number') continue;
           expect(tr(w), isNot(w), reason: '${l.name}: $w');
         }

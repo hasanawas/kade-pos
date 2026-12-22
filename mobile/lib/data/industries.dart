@@ -47,12 +47,16 @@ class Industry {
   /// How far ahead to look when working out what will run out.
   final int planDays;
 
+  /// Each thing it sells is one of a kind and costs a lot, such as a car: new ones start with a count of 1,
+  /// and shops don't pay for them bill to bill.
+  final bool single;
+
   /// Common products: "# Group", then "Name|Sinhala name|unit". "-" in front: made when ordered, so not counted.
   /// "~" in front: something it buys to make its products.
   final String items;
 
   const Industry(this.id, this.type, this.group, this.label, this.hint, this.roles,
-      {this.word = '', this.units = const ['each'], this.details = const [], this.bill = const [], this.on = const {}, this.off = const {}, this.freshDays = 0, this.low = 10, this.planDays = 7, this.items = ''});
+      {this.word = '', this.units = const ['each'], this.details = const [], this.bill = const [], this.on = const {}, this.off = const {}, this.freshDays = 0, this.low = 10, this.planDays = 7, this.single = false, this.items = ''});
 
   /// The ready list in its groups. Materials come last, only when [materials] is wanted.
   List<(String, List<ReadyItem>)> readyList({bool materials = false}) {
@@ -109,7 +113,7 @@ extension ShopIndustry on ShopConfig {
     features = Features.fromJson({...f.toJson(), 'barcode': scan, for (final k in i.on) k: true, for (final k in i.off) k: false}, i.type);
     lowStockDefault = i.low;
     planDays = i.planDays;
-    billToBill = features.supplierSide && i.type == BusinessType.manufacturer;
+    billToBill = features.supplierSide && i.type == BusinessType.manufacturer && !i.single;
     if (i.type == BusinessType.restaurant && tableCount == 0) tableCount = 10;
   }
 }
@@ -135,6 +139,9 @@ String nameWithoutDetails(String name, Map<String, String> details) {
 /// A detail as people read it: dates as "5 Jan 2027".
 String detailText(String label, String value) => (_byLabel[label]?.date ?? false) ? (DateTime.tryParse(value) == null ? value : DateFormat('d MMM yyyy').format(DateTime.parse(value))) : value;
 
+/// What the bill asks for that is already written down on the item, such as a car's chassis number.
+Map<String, String> billDetailsFrom(Industry line, Map<String, String> product) => {for (final d in line.bill) if (product[d.label] != null) d.label: product[d.label]!};
+
 const bestBefore = Detail('Best before', date: true);
 
 extension ProductDetails on Product {
@@ -150,13 +157,13 @@ extension ProductDetails on Product {
 // ---------------- Units ----------------
 
 /// Sold by measure, so the amount is asked for each time and can be 1.25.
-const measuredUnits = {'kg', 'g', 'L', 'ml', 'm', 'sq ft'};
+const measuredUnits = {'kg', 'g', 'L', 'ml', 'm', 'sq ft', 'km'};
 
 /// Every unit any industry sells by, the common ones first, for "Other".
 final Set<String> everyUnit = {'each', 'kg', 'g', 'L', 'pack', 'box', for (final i in industries) ...i.units};
 
 /// The unit in words for a button.
-String unitName(String u) => switch (u) { 'each' => 'Piece', 'L' => 'Litre', 'm' => 'Metre', 'kg' || 'sq ft' => u, _ => u[0].toUpperCase() + u.substring(1) };
+String unitName(String u) => switch (u) { 'each' => 'Piece', 'L' => 'Litre', 'm' => 'Metre', 'kg' || 'sq ft' || 'km' => u, _ => u[0].toUpperCase() + u.substring(1) };
 
 // ---------------- Costs that come every month ----------------
 
@@ -173,4 +180,4 @@ List<String> usualCosts(Industry i) => {
     }.toList();
 
 /// "2 boxes", but "2 dozen" and "2 kg".
-String unitWord(double q, String u) => q == 1 || measuredUnits.contains(u) || u == 'dozen' ? u : (u.endsWith('x') || u.endsWith('ch') || u.endsWith('ss') ? '${u}es' : '${u}s');
+String unitWord(double q, String u) => u == 'person' && q != 1 ? 'people' : q == 1 || measuredUnits.contains(u) || u == 'dozen' ? u : (u.endsWith('x') || u.endsWith('ch') || u.endsWith('ss') ? '${u}es' : '${u}s');

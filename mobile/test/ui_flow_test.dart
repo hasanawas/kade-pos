@@ -1150,6 +1150,52 @@ void main() {
     if (shots) File('test/screenshots/bill-to-bill.pdf').writeAsBytesSync(billPdf);
   });
 
+  testWidgets('cars: a vehicle seller adds a car once and its numbers go on the bill', (t) async {
+    final app = await boot(t, null);
+    await t.tap(find.text('Shop owner'));
+    await settle(t);
+    await snap('50-shop-kinds');
+    await tapVisible(t, find.widgetWithText(ChoiceChip, 'Vehicles'));
+    await settle(t);
+    expect(find.text('Hotel or restaurant'), findsNothing);
+    await snap('51-vehicle-kinds');
+    await tapVisible(t, find.text('Cars and vans for sale'));
+    await settle(t);
+    await t.enterText(find.byType(TextField).first, 'Lanka Auto Traders');
+    await tapVisible(t, find.text('Start'));
+    await settle(t, 30);
+    Navigator.push(t.element(find.byType(Scaffold).first), MaterialPageRoute<void>(builder: (_) => const ProductForm()));
+    await settle(t, 20);
+    await t.enterText(find.widgetWithText(TextField, 'Name *'), 'Toyota Aqua');
+    await t.enterText(find.widgetWithText(TextField, 'Selling price *'), '8950000');
+    await t.enterText(find.widgetWithText(TextField, 'Registration number'), 'CAB-1234');
+    await t.enterText(find.widgetWithText(TextField, 'Year'), '2018');
+    await t.enterText(find.widgetWithText(TextField, 'Chassis number'), 'NHP10-6543210');
+    await t.enterText(find.widgetWithText(TextField, 'Fuel type'), 'Hybrid');
+    await settle(t);
+    await snap('52-add-car');
+    await tapVisible(t, find.text('Save'));
+    await settle(t, 20);
+    final car = (await t.runAsync(() => app.repo.products()))!.single;
+    expect(car.name, 'Toyota Aqua (CAB-1234, 2018)');
+    expect((await t.runAsync(() => app.repo.stockLevels()))![car.id], 1);
+    await t.tap(find.widgetWithText(NavigationDestination, 'New bill'));
+    await settle(t, 20);
+    await t.tap(find.text(car.name));
+    await settle(t);
+    await snap('53-sell-car');
+    await t.tap(find.text('Paid cash'));
+    await settle(t, 24);
+    expect(find.textContaining('Chassis number: NHP10-6543210'), findsOneWidget);
+    await snap('54-car-bill');
+
+    // The same on an invoice, which can be paid in parts.
+    Navigator.push(t.element(find.byType(Scaffold).first), MaterialPageRoute<void>(builder: (_) => InvoiceEditor(kind: InvoiceKind.invoice, startWith: car)));
+    await settle(t, 20);
+    expect(find.text('NHP10-6543210', skipOffstage: false), findsOneWidget);
+    await snap('55-car-invoice');
+  });
+
   testWidgets('costs: rent and electricity are ready to fill in and come off the profit', (t) async {
     final app = await boot(t, null);
     await pickKind(t, 'Shop owner', 'Bakery');

@@ -24,7 +24,7 @@ class IndustryPicker extends StatefulWidget {
 }
 
 class _IndustryPickerState extends State<IndustryPicker> {
-  String q = '';
+  String q = '', group = '';
 
   bool _match(Industry i, String s) => '${i.label} ${tr(i.label)} ${i.hint} ${tr(i.hint)} ${i.items}'.toLowerCase().contains(s);
 
@@ -32,7 +32,8 @@ class _IndustryPickerState extends State<IndustryPicker> {
   Widget build(BuildContext context) {
     final s = q.trim().toLowerCase();
     final all = industriesFor(widget.role);
-    var shown = s.isEmpty ? all : all.where((i) => _match(i, s)).toList();
+    final heads = {for (final i in all) i.group};
+    var shown = s.isEmpty ? all.where((i) => group.isEmpty || i.group == group).toList() : all.where((i) => _match(i, s)).toList();
     // Nobody is stuck: "Something else" is always there.
     if (shown.isEmpty) shown = all.where((i) => i.id == 'other' || i.id == 'makeOther').toList();
     final groups = <String, List<Industry>>{};
@@ -44,6 +45,26 @@ class _IndustryPickerState extends State<IndustryPicker> {
         decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: tr('Search, for example milk')),
         onChanged: (v) => setState(() => q = v),
       ),
+      // With so many to choose from, a heading can be picked to see only what is under it.
+      if (s.isEmpty) ...[
+        const SizedBox(height: 14),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          clipBehavior: Clip.none,
+          child: Row(children: [
+            for (final h in ['', ...heads])
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ChoiceChip(
+                  showCheckmark: false,
+                  label: Text(h.isEmpty ? 'All' : h),
+                  selected: group == h,
+                  onSelected: (_) => setState(() => group = h),
+                ),
+              ),
+          ]),
+        ),
+      ],
       for (final g in groups.entries) ...[
         Padding(padding: const EdgeInsets.fromLTRB(4, 18, 4, 10), child: Text(g.key.isEmpty ? 'What we found' : g.key, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: brandPrimary))),
         for (var i = 0; i < g.value.length; i += 2)

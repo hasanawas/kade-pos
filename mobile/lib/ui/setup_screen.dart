@@ -38,6 +38,20 @@ const _icons = {
   'cleaning': Icons.soap, 'candles': Icons.local_fire_department, 'furniture': Icons.chair, 'metalwork': Icons.door_front_door, 'building': Icons.foundation, 'potsplastic': Icons.soup_kitchen,
   'beauty': Icons.spa, 'ayurveda': Icons.healing, 'packaging': Icons.inventory_2, 'printing': Icons.print, 'books': Icons.menu_book, 'toys': Icons.toys,
   'electrical': Icons.lightbulb, 'parts': Icons.settings, 'chemicals': Icons.format_paint, 'gas': Icons.propane_tank, 'distributor': Icons.local_shipping, 'makeOther': Icons.category,
+  'carsale': Icons.directions_car, 'bikesale': Icons.two_wheeler, 'bicycles': Icons.pedal_bike, 'tyreshop': Icons.tire_repair, 'carwash': Icons.local_car_wash, 'rentcar': Icons.car_rental,
+  'transport': Icons.local_shipping, 'butcher': Icons.set_meal, 'fruitstall': Icons.eco, 'streetfood': Icons.fastfood, 'healthfood': Icons.emoji_food_beverage, 'cosmetics': Icons.face,
+  'jewelshop': Icons.diamond, 'babyshop': Icons.child_care, 'bridal': Icons.dry_cleaning, 'tattoo': Icons.spa, 'computers': Icons.computer, 'electrician': Icons.electrical_services,
+  'itservice': Icons.design_services, 'office': Icons.work, 'photo': Icons.photo_camera, 'daycare': Icons.child_friendly, 'cleaners': Icons.cleaning_services, 'hardware': Icons.hardware,
+  'paintshop': Icons.format_paint, 'electricshop': Icons.lightbulb, 'furnitureshop': Icons.chair, 'tileshop': Icons.bathtub, 'curtains': Icons.curtains, 'builder': Icons.construction,
+  'property': Icons.real_estate_agent, 'houserent': Icons.house, 'guesthouse': Icons.hotel, 'travel': Icons.flight, 'hall': Icons.celebration, 'hiregoods': Icons.speaker,
+  'band': Icons.music_note, 'clinic': Icons.medical_services, 'dental': Icons.medical_information, 'pharmacy': Icons.local_pharmacy, 'optician': Icons.visibility, 'gym': Icons.fitness_center,
+  'sportshop': Icons.sports_cricket, 'petshop': Icons.pets, 'vet': Icons.cruelty_free, 'farmmachine': Icons.agriculture, 'secondhand': Icons.recycling, 'religious': Icons.temple_buddhist,
+  'agrishop': Icons.grass, 'onlineshop': Icons.shopping_cart, 'homeTeach': Icons.school, 'homeBeauty': Icons.brush, 'homeGarden': Icons.yard, 'vehicleimport': Icons.directions_car,
+  'machines': Icons.agriculture, 'bodybuild': Icons.directions_boat, 'oils': Icons.oil_barrel, 'noodles': Icons.ramen_dining, 'honey': Icons.hive, 'readymix': Icons.soup_kitchen,
+  'sugarsalt': Icons.shopping_basket, 'bakingthings': Icons.cake, 'betel': Icons.spa, 'mushroom': Icons.forest, 'seeds': Icons.grass, 'livestock': Icons.cruelty_free,
+  'bedlinen': Icons.bed, 'sewingthings': Icons.content_cut, 'timber': Icons.forest, 'roofing': Icons.roofing, 'tiles': Icons.bathtub, 'pantry': Icons.kitchen,
+  'solar': Icons.solar_power, 'medical': Icons.medication, 'babypaper': Icons.baby_changing_station, 'computersupply': Icons.devices, 'kitchenelectric': Icons.tv, 'sportsupply': Icons.emoji_events,
+  'signs': Icons.signpost, 'giftsupply': Icons.card_giftcard, 'scrap': Icons.recycling, 'coirexport': Icons.public,
 };
 
 /// The business logo in a rounded square, or an icon of what it does if there is no logo.

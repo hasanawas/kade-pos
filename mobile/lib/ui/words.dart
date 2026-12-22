@@ -990,4 +990,409 @@ How much|කොච්චරද|எவ்வளவு
 Per {0}|1 {0} ට|1 {0} க்கு
 Cost|වියදම|செலவு
 Business type|ව්‍යාපාර වර්ගය|வணிக வகை
+Cars and vans for sale|විකිණීමට කාර් සහ වෑන්|விற்பனைக்கு கார், வேன்
+New and used cars, vans, lorries|අලුත් සහ පාවිච්චි කළ කාර්, වෑන්, ලොරි|புதிய, பழைய கார், வேன், லொறி
+Bikes and three wheelers for sale|විකිණීමට බයික් සහ ත්‍රීවීල්|விற்பனைக்கு பைக், முச்சக்கரவண்டி
+New and used, scooters too|අලුත් සහ පාවිච්චි කළ, ස්කූටරත්|புதியதும் பழையதும், ஸ்கூட்டரும்
+Bicycles|පාපැදි|சைக்கிள்கள்
+Bicycles, parts, repairs|පාපැදි, කොටස්, අලුත්වැඩියා|சைக்கிள், பாகங்கள், பழுது
+Tyres and batteries|ටයර් සහ බැටරි|டயர் மற்றும் பேட்டரி
+Tyres, tubes, batteries, wheel balance|ටයර්, ටියුබ්, බැටරි, වීල් බැලන්ස්|டயர், டியூப், பேட்டரி, வீல் பேலன்ஸ்
+Vehicle wash|වාහන සේදීම|வாகன கழுவுதல்
+Wash, vacuum, polish|සේදීම, වැකියුම්, පොලිෂ්|கழுவுதல், வேக்கம், பாலிஷ்
+Vehicles for rent|කුලියට වාහන|வாடகை வாகனங்கள்
+Cars, vans, bikes by the day|දවසට කාර්, වෑන්, බයික්|நாள் வாடகைக்கு கார், வேன், பைக்
+Lorry, van and taxi hire|ලොරි, වෑන් සහ ටැක්සි හයර්|லொறி, வேன், டாக்ஸி ஹயர்
+Hires, moving houses, school vans|හයර්, ගෙවල් මාරු කිරීම, පාසල් වෑන්|ஹயர், வீடு மாற்றம், பள்ளி வேன்
+Fish and meat shop|මාළු සහ මස් කඩය|மீன் மற்றும் இறைச்சிக் கடை
+Fish, chicken, beef, mutton|මාළු, කුකුල් මස්, හරක් මස්, එළු මස්|மீன், கோழி, மாடு, ஆடு
+Fruit and vegetable stall|පලතුරු සහ එළවළු කඩය|பழம் மற்றும் காய்கறிக் கடை
+Bananas, mangoes, carrots, greens|කෙසෙල්, අඹ, කැරට්, පලා|வாழை, மாம்பழம், கேரட், கீரை
+Food cart or stall|කෑම කරත්තය හෝ කඩය|உணவு வண்டி அல்லது கடை
+Kottu, isso wade, burgers, gram|කොත්තු, ඉස්සෝ වඩේ, බර්ගර්, කඩල|கொத்து, இறால் வடை, பர்கர், கடலை
+Tea, spices and dry food|තේ, කුළුබඩු සහ වියළි කෑම|தேயிலை, மசாலா, உலர் உணவு
+Tea, cashew, dates, spices|තේ, කජු, රට ඉඳි, කුළුබඩු|தேயிலை, முந்திரி, பேரீச்சை, மசாலா
+Cosmetics and perfume|රූපලාවන්‍ය බඩු සහ සුවඳ විලවුන්|அழகுப் பொருள் மற்றும் வாசனை
+Creams, make-up, perfume|ක්‍රීම්, මේකප්, සුවඳ විලවුන්|கிரீம், மேக்கப், வாசனை திரவியம்
+Jewellery and watches|ආභරණ සහ ඔරලෝසු|நகை மற்றும் கடிகாரம்
+Gold, silver, fancy, watches|රන්, රිදී, ෆැන්සි, ඔරලෝසු|தங்கம், வெள்ளி, ஃபேன்சி, கடிகாரம்
+Baby and child things|ළදරු සහ ළමා බඩු|குழந்தைப் பொருட்கள்
+Baby clothes, nappies, toys|ළදරු ඇඳුම්, නැපි, සෙල්ලම් බඩු|குழந்தை உடை, நாப்கின், பொம்மை
+Bridal and suit hire|මංගල ඇඳුම් සහ සූට් කුලියට|மணப்பெண் உடை, சூட் வாடகை
+Bridal wear, suits, saree dressing|මංගල ඇඳුම්, සූට්, සාරි ඇන්දවීම|மணப்பெண் உடை, சூட், சேலை அலங்காரம்
+Spa, nails and massage|ස්පා, නිය සහ සම්බාහන|ஸ்பா, நகம் மற்றும் மசாஜ்
+Massage, facials, nail art|සම්බාහන, ෆේෂල්, නේල් ආට්|மசாஜ், ஃபேஷியல், நெயில் ஆர்ட்
+Computers and CCTV|පරිගණක සහ CCTV|கணினி மற்றும் CCTV
+Laptops, printers, cameras|ලැප්ටොප්, ප්‍රින්ටර්, කැමරා|மடிக்கணினி, பிரிண்டர், கேமரா
+Electrician, plumber, AC repair|විදුලි, නල සහ AC වැඩ|மின், குழாய், ஏசி வேலை
+Work at houses and shops|ගෙවල් සහ කඩවල වැඩ|வீடு, கடைகளில் வேலை
+Design, websites and IT|ඩිසයින්, වෙබ් අඩවි සහ IT|வடிவமைப்பு, இணையதளம், IT
+Logos, websites, social media|ලෝගෝ, වෙබ් අඩවි, සමාජ මාධ්‍ය|லோகோ, இணையதளம், சமூக ஊடகம்
+Lawyer, accountant or office work|නීතිඥ, ගණකාධිකාරී හෝ කාර්යාල වැඩ|வழக்கறிஞர், கணக்காளர், அலுவலக வேலை
+Fees, papers, tax, translations|ගාස්තු, ලියකියවිලි, බදු, පරිවර්තන|கட்டணம், ஆவணம், வரி, மொழிபெயர்ப்பு
+Photographer and video|ඡායාරූප සහ වීඩියෝ|புகைப்படம் மற்றும் வீடியோ
+Weddings, birthdays, studio|මංගල, උපන්දින, ස්ටූඩියෝ|திருமணம், பிறந்தநாள், ஸ்டுடியோ
+Daycare and preschool|දිවා සුරැකුම් සහ පෙර පාසල|பகல் பராமரிப்பு, முன்பள்ளி
+Monthly fees, meals, trips|මාසික ගාස්තු, කෑම, චාරිකා|மாதக் கட்டணம், உணவு, சுற்றுலா
+Cleaning, garden and security work|පිරිසිදු, වත්ත සහ ආරක්ෂක සේවා|சுத்தம், தோட்டம், பாதுகாப்பு சேவை
+For houses and offices|ගෙවල් සහ කාර්යාලවලට|வீடு, அலுவலகங்களுக்கு
+Hardware shop|හාඩ්වෙයාර් කඩය|ஹார்ட்வேர் கடை
+Cement, nails, pipes, tools|සිමෙන්ති, ඇණ, බට, ආයුධ|சிமெந்து, ஆணி, குழாய், கருவி
+Paint shop|පින්තාරු කඩය|பெயிண்ட் கடை
+Paint, brushes, thinner|පින්තාරු, බුරුසු, තිනර්|பெயிண்ட், தூரிகை, தின்னர்
+Electrical shop|විදුලි බඩු කඩය|மின்பொருள் கடை
+Bulbs, wire, switches, fans|බල්බ්, වයර්, ස්විච්, ෆෑන්|பல்ப், வயர், சுவிட்ச், மின்விசிறி
+Furniture shop|ගෘහ භාණ්ඩ කඩය|தளபாடக் கடை
+Beds, sofas, tables, mattresses|ඇඳන්, සෝෆා, මේස, මෙට්ට|கட்டில், சோபா, மேசை, மெத்தை
+Tiles, bathroom and glass|ටයිල්, නාන කාමර සහ වීදුරු|டைல்ஸ், குளியலறை, கண்ணாடி
+Tiles, basins, taps, mirrors|ටයිල්, බේසම්, කරාම, කණ්ණාඩි|டைல்ஸ், பேசின், குழாய், கண்ணாடி
+Curtains and carpets|තිර රෙදි සහ කාපට්|திரைச்சீலை மற்றும் கம்பளம்
+Curtains, blinds, bed sheets|තිර, බ්ලයින්ඩ්ස්, ඇඳ ඇතිරිලි|திரை, பிளைண்ட்ஸ், படுக்கை விரிப்பு
+Builder or contractor|ගොඩනැගිලි කොන්ත්‍රාත්|கட்டிட ஒப்பந்தக்காரர்
+Houses, repairs, painting, tiling|ගෙවල්, අලුත්වැඩියා, පින්තාරු, ටයිල්|வீடு, பழுது, பெயிண்ட், டைல்ஸ்
+Land and houses for sale|විකිණීමට ඉඩම් සහ ගෙවල්|விற்பனைக்கு காணி, வீடு
+Land, houses, broker fees|ඉඩම්, ගෙවල්, තැරැව් ගාස්තු|காணி, வீடு, தரகுக் கட்டணம்
+Rooms, houses and shops for rent|කුලියට කාමර, ගෙවල් සහ කඩ|வாடகைக்கு அறை, வீடு, கடை
+Monthly rent, boarding, shops|මාසික කුලිය, බෝඩිං, කඩ|மாத வாடகை, போர்டிங், கடை
+Rooms and guest house|කාමර සහ ගෙස්ට් හවුස්|அறைகள் மற்றும் விருந்தினர் இல்லம்
+Rooms by the night, villas, homestay|රෑකට කාමර, විලා, හෝම්ස්ටේ|இரவு அறை, வில்லா, ஹோம்ஸ்டே
+Travel, tours and tickets|සංචාර සහ ටිකට්|சுற்றுலா மற்றும் டிக்கெட்
+Tours, air tickets, visas, safaris|චාරිකා, ගුවන් ටිකට්, වීසා, සෆාරි|சுற்றுலா, விமான டிக்கெட், விசா, சஃபாரி
+Wedding hall and events|මංගල ශාලා සහ උත්සව|திருமண மண்டபம், விழாக்கள்
+Halls, decorations, planning|ශාලා, සැරසිලි, සංවිධානය|மண்டபம், அலங்காரம், ஏற்பாடு
+Hire of tents, chairs and sounds|කූඩාරම්, පුටු සහ සවුන්ඩ් කුලියට|கூடாரம், நாற்காலி, சவுண்ட் வாடகை
+Tents, chairs, sounds, tools|කූඩාරම්, පුටු, සවුන්ඩ්, මෙවලම්|கூடாரம், நாற்காலி, சவுண்ட், கருவி
+Music, DJ and dancing|සංගීත, DJ සහ නැටුම්|இசை, DJ மற்றும் நடனம்
+Bands, DJs, drummers, dancers|සංගීත කණ්ඩායම්, DJ, බෙර, නැටුම්|இசைக்குழு, DJ, மேளம், நடனம்
+Doctor or clinic|වෛද්‍ය මධ්‍යස්ථානය|மருத்துவர் அல்லது கிளினிக்
+Visits, tests, medicine|හමුවීම්, පරීක්ෂණ, බෙහෙත්|சந்திப்பு, பரிசோதனை, மருந்து
+Dentist|දන්ත වෛද්‍ය|பல் மருத்துவர்
+Filling, cleaning, braces|පිරවීම, පිරිසිදු කිරීම, බ්‍රේසස්|நிரப்புதல், சுத்தம், பிரேஸ்
+Pharmacy|ෆාමසිය|மருந்தகம்
+Medicine, baby things, first aid|බෙහෙත්, ළදරු බඩු, ප්‍රථමාධාර|மருந்து, குழந்தைப் பொருள், முதலுதவி
+Glasses and eye care|ඇස් කණ්ණාඩි|மூக்குக் கண்ணாடி
+Frames, lenses, eye tests|රාමු, කාච, ඇස් පරීක්ෂා|பிரேம், லென்ஸ், கண் பரிசோதனை
+Gym, yoga and sports|ජිම්, යෝගා සහ ක්‍රීඩා|ஜிம், யோகா, விளையாட்டு
+Members, courts, swimming, coaching|සාමාජිකයෝ, පිටි, පිහිනුම්, පුහුණුව|உறுப்பினர், மைதானம், நீச்சல், பயிற்சி
+Sports and music shop|ක්‍රීඩා සහ සංගීත භාණ්ඩ|விளையாட்டு மற்றும் இசைக் கடை
+Bats, balls, trophies, guitars|පිති, බෝල, කුසලාන, ගිටාර්|மட்டை, பந்து, கோப்பை, கிட்டார்
+Pets, fish and pet food|සුරතල් සතුන්, මාළු සහ කෑම|செல்லப்பிராணி, மீன், உணவு
+Dogs, birds, fish tanks, food|බල්ලෝ, කුරුල්ලෝ, මාළු ටැංකි, කෑම|நாய், பறவை, மீன் தொட்டி, உணவு
+Animal doctor|පශු වෛද්‍ය|கால்நடை மருத்துவர்
+Vaccines, treatment, grooming|එන්නත්, ප්‍රතිකාර, පිරිසිදු කිරීම|தடுப்பூசி, சிகிச்சை, சீர்படுத்தல்
+Farm machine work|ගොවිපළ යන්ත්‍ර වැඩ|பண்ணை இயந்திர வேலை
+Tractor, harvester, digger|ට්‍රැක්ටර්, බූතයා, බැකෝ|டிராக்டர், அறுவடை, தோண்டி
+Used things and antiques|පාවිච්චි කළ බඩු සහ පුරාවස්තු|பழைய பொருட்கள், பழம்பொருள்
+Used furniture, phones, old things|පරණ ගෘහ භාණ්ඩ, ෆෝන්, පැරණි බඩු|பழைய தளபாடம், போன், பழம்பொருள்
+Temple, church and religious things|ආගමික භාණ්ඩ|சமயப் பொருட்கள்
+Lamps, pirikara, statues, flowers|පහන්, පිරිකර, පිළිම, මල්|விளக்கு, சிலை, பூக்கள்
+Farm shop|ගොවි බඩු කඩය|விவசாயப் பொருள் கடை
+Fertiliser, seeds, farm tools|පොහොර, බීජ, ගොවි ආයුධ|உரம், விதை, பண்ணைக் கருவி
+Online shop|ඔන්ලයින් කඩය|ஆன்லைன் கடை
+Sell on Facebook, WhatsApp, TikTok|Facebook, WhatsApp, TikTok හරහා|Facebook, WhatsApp, TikTok வழியாக
+Teaching at home|ගෙදර පන්ති|வீட்டு வகுப்புகள்
+Tuition, music, sewing classes|ටියුෂන්, සංගීත, මැසුම් පන්ති|டியூஷன், இசை, தையல் வகுப்பு
+Beauty work from home|ගෙදර රූපලාවන්‍ය|வீட்டு அழகு வேலை
+Mehendi, bridal, hair, nails|මෙහෙන්දි, මංගල, කොණ්ඩ, නිය|மெஹந்தி, மணப்பெண், முடி, நகம்
+Home garden, eggs and pets|ගෙවත්ත, බිත්තර සහ සතුන්|வீட்டுத் தோட்டம், முட்டை, விலங்கு
+Vegetables, eggs, plants, mushrooms|එළවළු, බිත්තර, පැළ, හතු|காய்கறி, முட்டை, செடி, காளான்
+Vehicles|වාහන|வாகனங்கள்
+Imported cars, vans, lorries, bikes|ගෙන්වන කාර්, වෑන්, ලොරි, බයික්|இறக்குமதி கார், வேன், லொறி, பைக்
+Tractors and machines|ට්‍රැක්ටර් සහ යන්ත්‍ර|டிராக்டர் மற்றும் இயந்திரம்
+Tractors, generators, water pumps|ට්‍රැක්ටර්, ජෙනරේටර්, වතුර පොම්ප|டிராக்டர், ஜெனரேட்டர், நீர் பம்ப்
+Lorry bodies, trailers and boats|ලොරි බොඩි, ට්‍රේලර් සහ බෝට්ටු|லொறி பாடி, டிரெய்லர், படகு
+Made to order|ඇණවුමට හදනවා|ஆர்டருக்கு செய்யப்படும்
+Engine oil and car care|එන්ජින් ඔයිල් සහ වාහන රැකවරණ|எஞ்சின் எண்ணெய், வாகன பராமரிப்பு
+Oils, grease, polish, coolant|ඔයිල්, ග්‍රීස්, පොලිෂ්, කූලන්ට්|எண்ணெய், கிரீஸ், பாலிஷ், கூலன்ட்
+Noodles, papadam and dry food|නූඩ්ල්ස්, පපඩම් සහ වියළි කෑම|நூடுல்ஸ், அப்பளம், உலர் உணவு
+Papadam, string hopper flour, soya|පපඩම්, ඉඳිආප්ප පිටි, සෝයා|அப்பளம், இடியப்ப மா, சோயா
+Honey, treacle and jaggery|මී පැණි, පැණි සහ හකුරු|தேன், பாணி, வெல்லம்
+Bee honey, kithul treacle|මී පැණි, කිතුල් පැණි|தேன், கித்துல் பாணி
+Sambol, curry and ready to cook|සම්බෝල, කරි සහ ලේසි කෑම|சம்பல், கறி, தயார் உணவு
+Seeni sambol, cut vegetables|සීනි සම්බෝල, කපපු එළවළු|சீனி சம்பல், வெட்டிய காய்கறி
+Sugar, salt, dhal and oil|සීනි, ලුණු, පරිප්පු සහ තෙල්|சீனி, உப்பு, பருப்பு, எண்ணெய்
+Big bags for shops|කඩවලට ලොකු මලු|கடைகளுக்கு பெரிய மூட்டை
+Baking things|කේක් හදන බඩු|பேக்கிங் பொருட்கள்
+Icing, moulds, flavours, boxes|අයිසිං, අච්චු, එසන්ස්, පෙට්ටි|ஐசிங், அச்சு, எசன்ஸ், பெட்டி
+Betel, arecanut and tobacco leaf|බුලත්, පුවක් සහ දුම්කොළ|வெற்றிலை, பாக்கு, புகையிலை
+For shops and stalls|කඩ සහ තට්ටුවලට|கடைகள், பெட்டிக் கடைகளுக்கு
+Mushrooms|හතු|காளான்
+Fresh mushrooms and seed bags|නැවුම් හතු සහ බීජ බෑග්|புதிய காளான் மற்றும் விதைப் பை
+Seeds, fertiliser and farm tools|බීජ, පොහොර සහ ගොවි ආයුධ|விதை, உரம், பண்ணைக் கருவி
+For farm shops and farmers|ගොවි කඩවලට සහ ගොවීන්ට|பண்ணைக் கடை, விவசாயிகளுக்கு
+Live animals|පණ ඇති සතුන්|உயிருள்ள விலங்குகள்
+Chicks, goats, cows, pigs, fish|කුකුල් පැටව්, එළුවන්, හරකුන්, ඌරන්|குஞ்சு, ஆடு, மாடு, பன்றி
+Curtains, sheets and mattresses|තිර, ඇතිරිලි සහ මෙට්ට|திரை, விரிப்பு, மெத்தை
+Bed sheets, pillows, towels|ඇඳ ඇතිරිලි, කොට්ට, තුවා|படுக்கை விரிப்பு, தலையணை, துண்டு
+Thread, buttons and lace|නූල්, බොත්තම් සහ රේන්ද|நூல், பொத்தான், லேஸ்
+For tailors and garments|ටේලර්ලාට සහ ගාමන්ට්වලට|தையல் கடை, ஆடைத் தொழிற்சாலைக்கு
+Timber and boards|දැව සහ බෝඩ්|மரம் மற்றும் பலகை
+Planks, plywood, poles|ලෑලි, ප්ලයිවුඩ්, කණු|பலகை, பிளைவுட், கம்பம்
+Roofing, steel and pipes|වහල, යකඩ සහ බට|கூரை, இரும்பு, குழாய்
+Roof sheets, steel bars, PVC|වහල තහඩු, කම්බි, PVC|கூரைத் தகடு, கம்பி, PVC
+Tiles, glass and bathroom|ටයිල්, වීදුරු සහ නාන කාමර|டைல்ஸ், கண்ணாடி, குளியலறை
+Tiles, granite, glass, basins|ටයිල්, ග්‍රැනයිට්, වීදුරු, බේසම්|டைல்ஸ், கிரானைட், கண்ணாடி, பேசின்
+Kitchen pantries and ceilings|පැන්ට්‍රි සහ සිවිලිං|சமையலறை கேபினட், கூரை
+Pantries, ceilings, partitions|පැන්ට්‍රි, සිවිලිං, පාටිෂන්|கேபினட், சீலிங், தடுப்பு
+Solar panels and batteries|සූර්ය පැනල් සහ බැටරි|சூரிய மின்பலகை, பேட்டரி
+Panels, inverters, solar lights|පැනල්, ඉන්වර්ටර්, සූර්ය ලයිට්|பேனல், இன்வெர்ட்டர், சூரிய விளக்கு
+Medicine and hospital goods|බෙහෙත් සහ රෝහල් භාණ්ඩ|மருந்து மற்றும் மருத்துவப் பொருள்
+For pharmacies and clinics|ෆාමසි සහ සායනවලට|மருந்தகம், கிளினிக்குகளுக்கு
+Tissue, nappies and pads|ටිෂූ, නැපි සහ පෑඩ්|டிஷ்யூ, நாப்கின், பேட்
+Tissue, toilet rolls, baby things|ටිෂූ, ටොයිලට් රෝල්, ළදරු බඩු|டிஷ்யூ, டாய்லெட் ரோல், குழந்தைப் பொருள்
+Phones and computers|ෆෝන් සහ පරිගණක|போன் மற்றும் கணினி
+For phone and computer shops|ෆෝන් සහ පරිගණක කඩවලට|போன், கணினிக் கடைகளுக்கு
+Fridges, TVs and home electric|ශීතකරණ, TV සහ විදුලි උපකරණ|குளிர்சாதனம், டிவி, மின்சாதனம்
+For electric goods shops|විදුලි භාණ්ඩ කඩවලට|மின்சாதனக் கடைகளுக்கு
+Sports goods and trophies|ක්‍රීඩා භාණ්ඩ සහ කුසලාන|விளையாட்டுப் பொருள், கோப்பை
+Bats, balls, medals, team shirts|පිති, බෝල, පදක්කම්, කණ්ඩායම් ටී ෂර්ට්|மட்டை, பந்து, பதக்கம், அணி டீ சர்ட்
+Name boards and signs|නාම පුවරු|பெயர்ப் பலகைகள்
+Light boards, stickers, rubber stamps|ලයිට් බෝඩ්, ස්ටිකර්, මුද්‍රා|விளக்குப் பலகை, ஸ்டிக்கர், முத்திரை
+Gifts, frames and party things|තෑගි, රාමු සහ සාද බඩු|பரிசு, பிரேம், விருந்துப் பொருள்
+Mugs, frames, balloons, cards|මග්, රාමු, බැලුම්, කාඩ්|கோப்பை, பிரேம், பலூன், அட்டை
+Scrap and recycling|පරණ යකඩ සහ ප්‍රතිචක්‍රීකරණය|பழைய இரும்பு, மறுசுழற்சி
+Iron, plastic, paper, bottles|යකඩ, ප්ලාස්ටික්, කඩදාසි, බෝතල්|இரும்பு, பிளாஸ்டிக், காகிதம், போத்தல்
+Things to send abroad|පිටරට යවන දේවල්|ஏற்றுமதிப் பொருட்கள்
+Coir, spices, tea, dried fruit|කොහු, කුළුබඩු, තේ, වියළි පලතුරු|தும்பு, மசாலா, தேயிலை, உலர் பழம்
+Day|දවස|நாள்
+Week|සතිය|வாரம்
+Hires|හයර්|ஹயர்கள்
+Trip|ගමන|பயணம்
+Visit|හමුවීම|வருகை
+Page|පිටුව|பக்கம்
+Acre|අක්කරය|ஏக்கர்
+House and building|ගෙවල් සහ ගොඩනැගිලි|வீடு மற்றும் கட்டிடம்
+Properties|දේපළ|சொத்துக்கள்
+Perch|පර්චසය|பேர்ச்
+Places|තැන්|இடங்கள்
+Health, sport and pets|සෞඛ්‍ය, ක්‍රීඩා සහ සතුන්|சுகாதாரம், விளையாட்டு, விலங்குகள்
+Rooms, trips and events|කාමර, චාරිකා සහ උත්සව|அறை, பயணம், விழாக்கள்
+Rooms|කාමර|அறைகள்
+Night|රෑ|இரவு
+Trips|චාරිකා|பயணங்கள்
+Person|කෙනා|நபர்
+Vehicles and machines|වාහන සහ යන්ත්‍ර|வாகனம் மற்றும் இயந்திரம்
+Anything else|වෙන දෙයක්|வேறு எதுவும்
+Year|වර්ෂය|ஆண்டு
+Registration number|ලියාපදිංචි අංකය|பதிவு எண்
+Chassis number|චැසි අංකය|சேஸ் எண்
+Engine number|එන්ජින් අංකය|எஞ்சின் எண்
+Kilometres done|දුවලා තියෙන කිලෝමීටර්|ஓடிய கிலோமீட்டர்
+Fuel type|ඉන්ධන වර්ගය|எரிபொருள் வகை
+Gear|ගියර්|கியர்
+Owners before|කලින් අයිතිකාරයෝ|முந்தைய உரிமையாளர்கள்
+Auction grade|වෙන්දේසි ශ්‍රේණිය|ஏல தரம்
+Tyre size|ටයර් සයිස් එක|டயர் அளவு
+Colour or shade|පාට|நிறம்
+Weight in grams|බර ග්‍රෑම් වලින්|எடை கிராமில்
+Watts|වොට්ස්|வாட்ஸ்
+Strength|මාත්‍රාව|மருந்து அளவு
+Where it is|තියෙන තැන|இருக்கும் இடம்
+Land size|ඉඩමේ ප්‍රමාණය|காணி அளவு
+Deed number|ඔප්පු අංකය|உறுதி எண்
+Breed|වර්ගය|இனம்
+Age|වයස|வயது
+Vaccines given|දීපු එන්නත්|போட்ட தடுப்பூசிகள்
+Condition|තත්ත්වය|நிலை
+Their ID card number|ඔවුන්ගේ හැඳුනුම්පත් අංකය|அவர்களின் அடையாள அட்டை எண்
+Leasing company|ලීසිං සමාගම|லீசிங் நிறுவனம்
+Given with it|එක්ක දුන්නු දේවල්|கூடவே கொடுத்தவை
+Driving licence number|රියදුරු බලපත්‍ර අංකය|ஓட்டுநர் உரிம எண்
+From|සිට|இருந்து
+Until|දක්වා|வரை
+Kilometres when taken|ගෙනියනකොට කිලෝමීටර්|எடுத்தபோது கிலோமீட்டர்
+Deposit to give back|ආපසු දෙන්න ඕන තැන්පතුව|திருப்பிக் கொடுக்கும் வைப்பு
+From where to where|කොහේ සිට කොහේටද|எங்கிருந்து எங்கு
+Day of the work|වැඩේ දවස|வேலை நாள்
+Where is the work|වැඩේ කොහෙද|வேலை எங்கு
+Next visit|ඊළඟ හමුවීම|அடுத்த வருகை
+What it is for|මොකටද|எதற்காக
+Room number|කාමර අංකය|அறை எண்
+Check in|එන දවස|வரும் நாள்
+Check out|යන දවස|செல்லும் நாள்
+Passport number|විදේශ ගමන් බලපත්‍ර අංකය|கடவுச்சீட்டு எண்
+Patient name|රෝගියාගේ නම|நோயாளி பெயர்
+Doctor|වෛද්‍යවරයා|மருத்துவர்
+Lens power|කාචයේ බලය|லென்ஸ் பவர்
+Member number|සාමාජික අංකය|உறுப்பினர் எண்
+Animal and its name|සතා සහ නම|விலங்கும் பெயரும்
+Courier and parcel number|කුරියර් සහ පාර්සල් අංකය|கூரியர் மற்றும் பார்சல் எண்
+Timber permit number|දැව බලපත්‍ර අංකය|மர அனுமதி எண்
+Container number|කන්ටේනර් අංකය|கொள்கலன் எண்
+Country|රට|நாடு
+Soap and polish|සබන් සහ පොලිෂ්|சோப்பு மற்றும் பாலிஷ்
+Oils and creams|තෙල් සහ ක්‍රීම්|எண்ணெய் மற்றும் கிரீம்
+Software|සොෆ්ට්වෙයාර්|மென்பொருள்
+Camera repairs|කැමරා හැදීම|கேமரா பழுது
+Food for children|ළමයින්ගේ කෑම|குழந்தைகள் உணவு
+Toys and books|සෙල්ලම් බඩු සහ පොත්|பொம்மை மற்றும் புத்தகம்
+Cleaning things|පිරිසිදු කරන බඩු|சுத்தம் செய்யும் பொருட்கள்
+Uniforms|නිල ඇඳුම්|சீருடைகள்
+Daily wages|දවසේ කුලිය|தினக் கூலி
+House repairs|ගෙවල් අලුත්වැඩියා|வீட்டுப் பழுது
+Booking site fees|බුකින් වෙබ් අඩවි ගාස්තු|முன்பதிவு தளக் கட்டணம்
+Decorations|සැරසිලි|அலங்காரங்கள்
+Instrument repairs|සංගීත භාණ්ඩ හැදීම|இசைக்கருவி பழுது
+Medicines|බෙහෙත්|மருந்துகள்
+Port and duty fees|වරාය සහ තීරු ගාස්තු|துறைமுகம் மற்றும் சுங்கக் கட்டணம்
+Bottles and labels|බෝතල් සහ ලේබල්|போத்தல் மற்றும் லேபிள்
+Rice & curry|බත් සහ කරි|சோறு கறி
+Kottu & roti|කොත්තු සහ රොටි|கொத்து மற்றும் ரொட்டி
+Short eats|ෂෝට් ඊට්ස්|சிற்றுண்டி
+Hot drinks|උණු බීම|சூடான பானம்
+Cold drinks|සීතල බීම|குளிர்பானம்
+To eat|කන්න|சாப்பிட
+Eggs, meat & fish|බිත්තර, මස් සහ මාළු|முட்டை, இறைச்சி, மீன்
+Vegetables & fruit|එළවළු සහ පලතුරු|காய்கறி மற்றும் பழம்
+Every day|හැමදාම ඕන දේ|தினமும் தேவை
+Bread|පාන්|பாண்
+Sweets|රසකැවිලි|இனிப்புகள்
+Ice cream|අයිස්ක්‍රීම්|ஐஸ்கிரீம்
+Fish|මාළු|மீன்
+Fruit|පලතුරු|பழங்கள்
+Vegetables|එළවළු|காய்கறிகள்
+Dry food|වියළි කෑම|உலர் உணவு
+Hair|කොණ්ඩය|முடி
+Beauty|රූපලාවන්‍ය|அழகு
+Ladies|කාන්තා|பெண்கள்
+Gents|පිරිමි|ஆண்கள்
+Children|ළමා|குழந்தைகள்
+Shoes|සපත්තු|காலணிகள்
+Bags|බෑග්|பைகள்
+Sewing|මැසීම|தையல்
+Fixing|හැදීම|சரிசெய்தல்
+Washing|සේදීම|துவைத்தல்
+Dry cleaning|ඩ්‍රයි ක්ලීනින්|உலர் சலவை
+Face|මුහුණ|முகம்
+Hair and body|කොණ්ඩය සහ ඇඟ|முடி மற்றும் உடல்
+Gold and silver|රන් සහ රිදී|தங்கம் மற்றும் வெள்ளி
+Watches|ඔරලෝසු|கடிகாரங்கள்
+Work|වැඩ|வேலை
+For babies|ළදරුවන්ට|குழந்தைகளுக்கு
+Toys|සෙල්ලම් බඩු|பொம்மைகள்
+Hire|කුලියට|வாடகை
+Spa|ස්පා|ஸ்பா
+Nails|නිය|நகங்கள்
+Parts|කොටස්|பாகங்கள்
+Oil|තෙල්|எண்ணெய்
+Cars|කාර්|கார்கள்
+Vans and lorries|වෑන් සහ ලොරි|வேன் மற்றும் லொறி
+Bikes|බයික්|பைக்குகள்
+Scooters|ස්කූටර|ஸ்கூட்டர்கள்
+Three wheelers|ත්‍රීවීල්|முச்சக்கரவண்டிகள்
+Parts and work|කොටස් සහ වැඩ|பாகங்கள் மற்றும் வேலை
+Tyres|ටයර්|டயர்கள்
+Batteries|බැටරි|பேட்டரிகள்
+Wash|සේදීම|கழுவுதல்
+By the day|දවසට|நாள் கணக்கில்
+Extra|අමතර|கூடுதல்
+Every month|මාසෙන් මාසෙට|ஒவ்வொரு மாதமும்
+Phones|ෆෝන්|போன்கள்
+Accessories|අමතර උපාංග|உபகரணங்கள்
+Copies and prints|කොපි සහ ප්‍රින්ට්|நகல் மற்றும் அச்சு
+To sell|විකුණන්න|விற்க
+Computers|පරිගණක|கணினிகள்
+Cameras|කැමරා|கேமராக்கள்
+Things used|පාවිච්චි කරන බඩු|பயன்படுத்தும் பொருட்கள்
+Websites|වෙබ් අඩවි|இணையதளங்கள்
+Fees|ගාස්තු|கட்டணங்கள்
+Events|උත්සව|விழாக்கள்
+Studio|ස්ටූඩියෝ|ஸ்டுடியோ
+Building|ගොඩනැගිලි|கட்டிடம்
+Small things|පොඩි බඩු|சிறிய பொருட்கள்
+Lights|ලයිට්|விளக்குகள்
+Wiring|වයරින්|வயரிங்
+Bigger things|ලොකු බඩු|பெரிய பொருட்கள்
+Tiles|ටයිල්|டைல்ஸ்
+Bathroom|නාන කාමරය|குளியலறை
+Curtains|තිර රෙදි|திரைச்சீலைகள்
+For the home|ගෙදරට|வீட்டிற்கு
+For sale|විකිණීමට|விற்பனைக்கு
+Flowers|මල්|பூக்கள்
+Gifts|තෑගි|பரிசுகள்
+Books|පොත්|புத்தகங்கள்
+To write|ලියන්න|எழுத
+Kitchen|කුස්සිය|சமையலறை
+For the garden|වත්තට|தோட்டத்திற்கு
+Used things|පාවිච්චි කළ බඩු|பழைய பொருட்கள்
+Things|බඩු|பொருட்கள்
+For plants|පැළවලට|செடிகளுக்கு
+Tools and food|ආයුධ සහ කෑම|கருவி மற்றும் உணவு
+Visits|හමුවීම්|வருகைகள்
+Tests|පරීක්ෂණ|பரிசோதனைகள்
+Medicine|බෙහෙත්|மருந்து
+Glasses|කණ්ණාඩි|கண்ணாடிகள்
+Members|සාමාජිකයෝ|உறுப்பினர்கள்
+Sports|ක්‍රීඩා|விளையாட்டு
+Music|සංගීතය|இசை
+Animals|සතුන්|விலங்குகள்
+Food and things|කෑම සහ බඩු|உணவு மற்றும் பொருட்கள்
+Care|රැකවරණය|பராமரிப்பு
+Papers|ලියකියවිලි|ஆவணங்கள்
+Hall|ශාලාව|மண்டபம்
+Meals|කෑම වේල්|சாப்பாடு
+Crafts|අත්කම්|கைவினை
+Popular things|ජනප්‍රිය දේවල්|பிரபலமானவை
+From the garden|වත්තෙන්|தோட்டத்திலிருந்து
+Bread and buns|පාන් සහ බනිස්|பாண் மற்றும் பணிஸ்
+Snacks in packets|පැකට් ස්නැක්ස්|பொதி நொறுக்குத்தீனி
+Powders|කුඩු|தூள்கள்
+Whole|කුඩු නොකළ|முழுசாக
+Rice|හාල්|அரிசி
+Flour|පිටි|மாவு
+Bottles|බෝතල්|போத்தல்கள்
+Milk|කිරි|பால்
+Curd and yoghurt|මී කිරි සහ යෝගට්|தயிர் மற்றும் யோகட்
+Frozen|ෆ්‍රෝසන්|உறைந்தவை
+Fresh|නැවුම්|புதியவை
+Tea|තේ|தேயிலை
+Coffee|කෝපි|காபி
+Coconut|පොල්|தேங்காய்
+Packets|පැකට්|பக்கெட்டுகள்
+For events|උත්සවවලට|விழாக்களுக்கு
+Sweet things|පැණි රස දේවල්|இனிப்பானவை
+Ready to eat|කන්න ලෑස්ති|சாப்பிடத் தயார்
+Ready to cook|උයන්න ලෑස්ති|சமைக்கத் தயார்
+Big bags|ලොකු මලු|பெரிய மூட்டைகள்
+Baking|කේක් සහ පාන් හැදීම|பேக்கிங்
+Eggs|බිත්තර|முட்டை
+Chicken|කුකුල් මස්|கோழி
+Dried|වියළි|உலர்ந்தவை
+Farm|ගොවිපළ|பண்ணை
+Pets|සුරතල් සතුන්|செல்லப்பிராணிகள்
+Leaves|කොළ|இலைகள்
+To send abroad|පිටරට යවන්න|வெளிநாட்டுக்கு அனுப்ப
+By metre|මීටරයට|மீட்டர் கணக்கில்
+Ready|ලෑස්ති|தயார்
+For beds|ඇඳවලට|படுக்கைக்கு
+Sewing things|මහන බඩු|தையல் பொருட்கள்
+Soap and liquids|සබන් සහ දියර|சோப்பு மற்றும் திரவம்
+To clean|පිරිසිදු කරන්න|சுத்தம் செய்ய
+To light|පත්තු කරන්න|ஏற்ற
+Bedroom|නිදන කාමරය|படுக்கையறை
+Sitting and dining|සාලය සහ කෑම කාමරය|வரவேற்பறை மற்றும் சாப்பாட்டறை
+Bricks and blocks|ගඩොල් සහ බ්ලොක්|செங்கல் மற்றும் பிளாக்
+Loads|ලෝඩ්|லோடுகள்
+Clay|මැටි|களிமண்
+Plastic and metal|ප්ලාස්ටික් සහ ලෝහ|பிளாஸ்டிக் மற்றும் உலோகம்
+Timber|දැව|மரம்
+Roof|වහල|கூரை
+Steel and pipes|යකඩ සහ බට|இரும்பு மற்றும் குழாய்
+Tiles and stone|ටයිල් සහ ගල්|டைல்ஸ் மற்றும் கல்
+Solar|සූර්ය බලය|சூரிய சக்தி
+Cars and vans|කාර් සහ වෑන්|கார் மற்றும் வேன்
+Others|වෙනත් දේවල්|மற்றவை
+Factory|කර්මාන්තශාලාව|தொழிற்சாலை
+Skin|සම|தோல்
+Herbal|ඖෂධ පැළෑටි|மூலிகை
+Boxes|පෙට්ටි|பெட்டிகள்
+Printing|මුද්‍රණය|அச்சு
+Electrical|විදුලි|மின்
+To burn|පුච්චන්න|எரிக்க
+Common goods|සාමාන්‍ය බඩු|பொதுவான பொருட்கள்
+Hospital goods|රෝහල් භාණ්ඩ|மருத்துவப் பொருட்கள்
+Prizes|ත්‍යාග|பரிசுக் கோப்பைகள்
+Signs|පුවරු|பலகைகள்
+Party|සාදය|விருந்து
+Scrap|පරණ යකඩ|பழைய இரும்பு
 ''';
