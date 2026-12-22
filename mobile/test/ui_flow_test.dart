@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kade_pos/data/businesses.dart';
 import 'package:kade_pos/data/models.dart';
 import 'package:kade_pos/main.dart';
+import 'package:kade_pos/ui/brand.dart';
 import 'package:kade_pos/ui/invoice_pdf.dart';
 import 'package:kade_pos/ui/invoices_screen.dart';
 import 'package:kade_pos/state/app_state.dart';
@@ -28,7 +29,7 @@ Future<void> loadFonts() async {
   const mf = '/opt/sdk/flutter/bin/cache/artifacts/material_fonts';
   await load('Roboto', ['$mf/Roboto-Regular.ttf', '$mf/Roboto-Medium.ttf', '$mf/Roboto-Bold.ttf', '/usr/share/fonts/truetype/noto/NotoSansSinhala-Regular.ttf']);
   await load('MaterialIcons', ['$mf/MaterialIcons-Regular.otf']);
-  await load('PlusJakartaSans', ['assets/fonts/PlusJakartaSans-ExtraBold.ttf']);
+  await load('Outfit', ['assets/fonts/Outfit-Bold.ttf']);
   await load('monospace', ['/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf']);
 }
 
@@ -170,11 +171,18 @@ void main() {
     await t.tap(find.text('Features'));
     await settle(t);
     await snap('09-features');
+    await t.pageBack();
+    await settle(t);
+    await tapVisible(t, find.text('About Mudalali'));
+    await settle(t);
+    expect(find.text(brandCaption), findsOneWidget);
+    await snap('32-about');
   });
 
   testWidgets('first run: business details, invoice, payment, second business', (t) async {
     final app = await boot(t, null);
-    expect(find.text('Welcome to Mudalali'), findsOneWidget);
+    expect(find.text('MUDALALI'), findsOneWidget);
+    expect(find.text(brandCaption), findsOneWidget);
     await snap('10-setup');
     await t.enterText(find.widgetWithText(TextField, 'Business name *'), 'Perera Hardware');
     await t.enterText(find.widgetWithText(TextField, 'Owner name'), 'Nimal Perera');
