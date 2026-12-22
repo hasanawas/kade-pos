@@ -119,13 +119,13 @@ void main() {
       await setupShop(repo, type: t, shopName: 'Demo', ownerName: 'Owner', ownerPin: '1234', demo: true);
       expect((await repo.products()).length, greaterThanOrEqualTo(10));
       expect((await repo.config())!.type, t);
-      if (t.isSupplier) continue; // sells by invoice, not at the till; see the supplier demo test
+      if (t != BusinessType.home) expect(await repo.staffByPin('0000'), isNotNull);
+      if (t.isSupplier || t == BusinessType.home) continue; // sells by invoice, not at the till; see the supplier demo test
       final r = await repo.report(DateTime.now().subtract(const Duration(days: 30)), DateTime.now().add(const Duration(days: 1)));
       expect(r.bills, greaterThan(50));
       expect(r.profitCents, greaterThan(0));
       expect((await repo.config())!.type, t);
     }
-    expect(await repo.staffByPin('0000'), isNotNull);
   });
 
   test('invoice numbers, stock, payments, cancel', () async {
@@ -397,17 +397,74 @@ void main() {
     expect((await r.topProducts(DateTime(n.year, n.month - 3), DateTime(n.year, n.month + 1))).length, 4);
   });
 
-  test('roles: shop, supplier, both', () async {
-    for (final (role, type) in [(BusinessRole.shop, BusinessType.grocery), (BusinessRole.supplier, BusinessType.grocery), (BusinessRole.both, BusinessType.grocery)]) {
+  test('typed prices: no stock moves, discount in percent follows the bill, returns one line', () async {
+    final staff = (await repo.staff()).first.id;
+    final cart = Cart(lines: [
+      CartLine(key: 'a', productId: '${typedPrefix}a', name: 'Typed price', unit: 'each', qty: 3, unitPriceCents: 12000),
+    ])..billDiscountPct = 10;
+    expect(cart.billDiscountCents, 3600);
+    cart.lines.add(CartLine(key: 'b', productId: '${typedPrefix}b', name: 'Typed price', unit: 'each', qty: 1, unitPriceCents: 4000));
+    expect(cart.billDiscountCents, 4000, reason: '10% of the bigger bill');
+    final back = Cart.decode(cart.encode());
+    expect((back.billDiscountPct, back.totalCents(0)), (10, 36000));
+    cart.billDiscountCents = 1000;
+    expect((cart.billDiscountPct, cart.totalCents(0)), (0, 39000));
+
+    final sale = await repo.completeSale(cart, [PaymentInput('cash', 39000)], staffId: staff);
+    expect((await repo.stockLevels()).keys.where(isTypedPrice), isEmpty);
+    final n = DateTime.now();
+    final from = DateTime(n.year, n.month, n.day), to = DateTime(n.year, n.month, n.day + 1);
+    expect(await repo.hasTypedSales(from, to), isTrue);
+    final split = await repo.salesSplit(from, to);
+    expect((split.total, split.cash, split.unpaid), (39000, 39000, 0));
+    expect((await repo.report(from, to)).top.length, 1, reason: 'typed prices are one line in the report');
+    final items = await repo.saleItems(sale.id);
+    await repo.returnItems(sale, [(item: items[1], qty: 1)], staffId: staff, approvedBy: staff, reason: 'x');
+    expect((await repo.returnedQty(sale.id)).length, 1);
+    expect((await repo.recentBills()).map((b) => b.status), ['Return', 'Paid']);
+    final st = await repo.stats(from, to);
+    expect(st.sales, 39000 - 4000);
+    expect(st.topProfit, isEmpty, reason: 'the cost is not known');
+    expect(st.byHour.reduce((a, b) => a + b), 35000);
+  });
+
+  test('an advance on an order moves to its invoice', () async {
+    final staff = (await repo.staff()).first.id;
+    final n = DateTime.now();
+    final o = await repo.saveInvoice(kind: InvoiceKind.salesOrder, customerName: 'Mrs. Perera', issueDate: n, dueDate: DateTime(n.year, n.month, n.day + 4),
+        lines: [InvoiceLine(description: 'Birthday cake', unitPriceCents: 350000, costCents: 210000)], staffId: staff);
+    expect(o.payStatus, 'Not paid');
+    await repo.addInvoicePayment(o.id, method: 'cash', amountCents: 100000, staffId: staff);
+    expect((await repo.ordersToDeliver()).single.payStatus, 'Advance paid');
+    await expectLater(repo.addInvoicePayment(o.id, method: 'cash', amountCents: 300000, staffId: staff), throwsA(isA<PosException>()));
+    final before = await repo.accounts(DateTime(n.year, n.month), DateTime(n.year, n.month + 1));
+    expect((before.inTotal, before.income), (100000, 0), reason: 'the money is in, the sale is not made yet');
+    final inv = await repo.convertQuotation((await repo.invoice(o.id))!, staff, 14);
+    expect((inv.paidCents, inv.balanceCents), (100000, 250000));
+    expect((await repo.invoice(o.id))!.paidCents, 0);
+    final after = await repo.accounts(DateTime(n.year, n.month), DateTime(n.year, n.month + 1));
+    expect((after.inTotal, after.income, after.grossProfit), (100000, 350000, 140000));
+    await expectLater(repo.addInvoicePayment(o.id, method: 'cash', amountCents: 100, staffId: staff), throwsA(isA<PosException>()));
+  });
+
+  test('home business demo: orders with and without an advance, low ingredients', () async {
+    final r = await freshRepo();
+    await setupShop(r, type: BusinessType.home, shopName: 'Sithara Cakes', ownerName: 'Owner', demo: true);
+    expect((await r.ordersToDeliver()).map((o) => o.payStatus).toSet(), {'Not paid', 'Advance paid', 'Fully paid'});
+    expect((await r.dashboardCounts()).lowStock, 1);
+  });
+
+  test('roles: shop, supplier, both, home', () async {
+    for (final (role, type) in [(BusinessRole.shop, BusinessType.grocery), (BusinessRole.supplier, BusinessType.grocery), (BusinessRole.both, BusinessType.grocery), (BusinessRole.home, BusinessType.retail)]) {
       final r = await freshRepo();
       await setupShop(r, type: type, shopName: 'X', ownerName: 'Owner', role: role);
       final c = (await r.config())!;
       expect(c.role, role);
-      expect(c.type, role == BusinessRole.supplier ? BusinessType.manufacturer : BusinessType.grocery);
-      expect(c.portal, role == BusinessRole.shop ? Portal.shop : Portal.supplier);
+      expect(c.type, switch (role) { BusinessRole.supplier => BusinessType.manufacturer, BusinessRole.home => BusinessType.home, _ => BusinessType.grocery });
+      expect(c.portal, switch (role) { BusinessRole.shop => Portal.shop, BusinessRole.home => Portal.home, _ => Portal.supplier });
       c.lastPortal = Portal.shop;
       await r.saveConfig(c);
-      expect((await r.config())!.portal, role == BusinessRole.supplier ? Portal.supplier : Portal.shop, reason: 'only "both" can switch');
+      expect((await r.config())!.portal, switch (role) { BusinessRole.supplier => Portal.supplier, BusinessRole.home => Portal.home, _ => Portal.shop }, reason: 'only "both" can switch');
     }
   });
 

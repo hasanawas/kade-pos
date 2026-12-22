@@ -14,6 +14,7 @@ IconData roleIcon(BusinessRole r) => switch (r) {
       BusinessRole.shop => Icons.storefront,
       BusinessRole.supplier => Icons.local_shipping,
       BusinessRole.both => Icons.compare_arrows,
+      BusinessRole.home => Icons.home_work,
     };
 
 IconData businessIcon(BusinessType t) => switch (t) {
@@ -22,6 +23,7 @@ IconData businessIcon(BusinessType t) => switch (t) {
       BusinessType.retail => Icons.store,
       BusinessType.services => Icons.content_cut,
       BusinessType.manufacturer => Icons.factory,
+      BusinessType.home => Icons.home_work,
     };
 
 /// The business logo in a rounded square, or the business-type icon if there is no logo.
@@ -56,7 +58,8 @@ Future<Uint8List?> pickLogo(BuildContext context) async {
   return bytes;
 }
 
-/// The first page: the business name and details and the kind of business.
+/// The first page: only the business name and what it does. Logo, phone and address are asked for
+/// when a detailed bill is wanted, and can be added in Settings.
 /// No account or login: the app opens straight in. A PIN lock can be turned on in Settings.
 /// Also used to add another business later.
 class SetupScreen extends StatefulWidget {
@@ -66,16 +69,10 @@ class SetupScreen extends StatefulWidget {
 }
 
 class _SetupScreenState extends State<SetupScreen> {
-  final BusinessType type = BusinessType.retail;
   final name = TextEditingController();
-  final owner = TextEditingController();
-  final phone = TextEditingController();
-  final email = TextEditingController();
-  final address = TextEditingController();
-  final taxNo = TextEditingController();
   String country = 'lk', currency = 'Rs';
+  bool pickCurrency = false;
   BusinessRole role = BusinessRole.shop;
-  Uint8List? logo;
   bool busy = false;
 
   Future<void> create() async {
@@ -84,12 +81,7 @@ class _SetupScreenState extends State<SetupScreen> {
     if (currency.isEmpty) return toast(context, 'Enter the currency symbol', error: true);
     setState(() => busy = true);
     try {
-      await app.createBusiness(
-        logo: logo, type: type, name: name.text.trim(), address: address.text.trim(), phone: phone.text.trim(), email: email.text.trim(),
-        taxNo: taxNo.text.trim(), currency: currency, country: country,
-        ownerName: owner.text.trim().isEmpty ? 'Owner' : owner.text.trim(), demo: false,
-        role: role,
-      );
+      await app.createBusiness(type: BusinessType.retail, name: name.text.trim(), currency: currency, country: country, ownerName: 'Owner', role: role);
     } catch (e) {
       if (mounted) {
         setState(() => busy = false);
@@ -110,79 +102,47 @@ class _SetupScreenState extends State<SetupScreen> {
               leading: IconButton(icon: const Icon(Icons.close), onPressed: busy ? null : () => app.startAddingBusiness(false)),
             )
           : null,
+      // Always in sight, however small the phone.
+      bottomNavigationBar: SafeArea(
+        minimum: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+        child: Center(heightFactor: 1, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 520), child: FilledButton.icon(
+                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
+                onPressed: busy ? null : create,
+                icon: busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.arrow_forward),
+                label: Text(adding ? 'Create business' : 'Start'),
+              ))),
+      ),
       body: ListView(padding: EdgeInsets.zero, children: [
         if (!adding) const _Hero(),
         Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 560),
             child: Padding(
-              padding: EdgeInsets.fromLTRB(20, adding ? 16 : 20, 20, 32 + MediaQuery.paddingOf(context).bottom),
+              padding: EdgeInsets.fromLTRB(20, adding ? 16 : 20, 20, 12),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               if (!adding && context.read<AppState>().cloudAvailable) ...[
                 const GoogleRestoreCard(),
                 const SizedBox(height: 20),
               ],
-              Text('What do you do?', style: text.titleMedium),
-              const SizedBox(height: 8),
-              for (final r in BusinessRole.values)
-                _Choice(icon: roleIcon(r), title: r.label, hint: r.hint, selected: role == r, onTap: () => setState(() => role = r)),
-              const SizedBox(height: 20),
-              Text('Business details', style: text.titleMedium),
+              Text('What is your shop or business called?', style: text.titleMedium!.copyWith(fontWeight: FontWeight.w700)),
               const SizedBox(height: 10),
-              Row(children: [
-                GestureDetector(
-                  onTap: () async {
-                    final b = await pickLogo(context);
-                    if (b != null) setState(() => logo = b);
-                  },
-                  child: logo == null
-                      ? Container(
-                          width: 72,
-                          height: 72,
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: brandSecondary, width: 2),
-                          ),
-                          child: const Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                            Icon(Icons.add_a_photo, color: brandSecondary),
-                            Text('Logo', style: TextStyle(fontSize: 12, color: brandSecondary)),
-                          ]),
-                        )
-                      : BrandAvatar(logo: logo, type: role == BusinessRole.supplier ? BusinessType.manufacturer : type, size: 72),
-                ),
-                const SizedBox(width: 14),
-                const Expanded(child: Text('Add your logo or shop photo. It appears in the app and on every invoice and receipt you send.')),
-              ]),
-              const SizedBox(height: 14),
-              TextField(controller: name, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Business name *', prefixIcon: Icon(Icons.storefront))),
-              const SizedBox(height: 12),
-              TextField(controller: owner, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Owner name', prefixIcon: Icon(Icons.person))),
-              const SizedBox(height: 12),
-              TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Phone', prefixIcon: Icon(Icons.phone))),
-              const SizedBox(height: 12),
-              TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email', prefixIcon: Icon(Icons.email))),
-              const SizedBox(height: 12),
-              TextField(controller: address, textCapitalization: TextCapitalization.words, maxLines: 2, minLines: 1, decoration: const InputDecoration(labelText: 'Address', prefixIcon: Icon(Icons.place))),
-              const SizedBox(height: 12),
-              TextField(controller: taxNo, decoration: const InputDecoration(labelText: 'VAT / BR number', prefixIcon: Icon(Icons.badge))),
-              const SizedBox(height: 12),
-              CurrencyField(country: country, symbol: currency, onChanged: (c, s) {
-                country = c;
-                currency = s;
-              }),
-              const SizedBox(height: 24),
-              const Padding(
-                padding: EdgeInsets.only(left: 4),
-                child: Text('You can change the shop type and every feature later in Settings.', style: TextStyle(color: Colors.grey)),
-              ),
-              const SizedBox(height: 16),
-              FilledButton.icon(
-                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-                onPressed: busy ? null : create,
-                icon: busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.arrow_forward),
-                label: Text(adding ? 'Create business' : 'Start'),
-              ),
+              TextField(controller: name, textCapitalization: TextCapitalization.words, style: const TextStyle(fontSize: 18), decoration: const InputDecoration(labelText: 'Business name', prefixIcon: Icon(Icons.storefront))),
+              const SizedBox(height: 22),
+              Text('What do you do?', style: text.titleMedium!.copyWith(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 10),
+              for (final r in const [BusinessRole.shop, BusinessRole.supplier, BusinessRole.both, BusinessRole.home])
+                _Choice(icon: roleIcon(r), title: r.label, hint: r.hint, selected: role == r, onTap: () => setState(() => role = r)),
+              const SizedBox(height: 4),
+              if (pickCurrency)
+                CurrencyField(country: country, symbol: currency, onChanged: (c, s) {
+                  country = c;
+                  currency = s;
+                })
+              else
+                Row(children: [
+                  const Expanded(child: Text('Money: Sri Lankan rupees (Rs)', style: TextStyle(color: Color(0xFF5B6B7E), fontSize: 14))),
+                  TextButton(onPressed: () => setState(() => pickCurrency = true), child: const Text('Change', style: TextStyle(color: Color(0xFF0B5F58), fontWeight: FontWeight.w700))),
+                ]),
               ]),
             ),
           ),
@@ -198,26 +158,16 @@ class _Hero extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         decoration: const BoxDecoration(gradient: brandGradient, borderRadius: BorderRadius.vertical(bottom: Radius.circular(32))),
-        padding: EdgeInsets.fromLTRB(24, MediaQuery.paddingOf(context).top + 28, 24, 30),
+        padding: EdgeInsets.fromLTRB(24, MediaQuery.paddingOf(context).top + 22, 24, 22),
         child: Column(children: [
-          const BrandMark(size: 84),
+          const BrandMark(size: 72),
           const SizedBox(height: 12),
           const BrandName(),
           const SizedBox(height: 16),
           const Text(brandCaption, textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontFamily: 'Outfit', fontSize: 29, fontWeight: FontWeight.w700, height: 1.1)),
           const SizedBox(height: 8),
           Text(brandPromise, textAlign: TextAlign.center, style: TextStyle(color: Colors.white.withValues(alpha: 0.82), fontSize: 15, height: 1.35)),
-          const SizedBox(height: 18),
-          for (final (icon, title, _) in brandBenefits)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 5),
-              child: Row(children: [
-                Icon(icon, size: 20, color: const Color(0xFF5EEAD4)),
-                const SizedBox(width: 12),
-                Expanded(child: Text(title, style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600))),
-              ]),
-            ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
           Text('Works without internet. No account needed.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 13)),
         ]),
       );
@@ -305,7 +255,7 @@ class _GoogleRestoreCardState extends State<GoogleRestoreCard> {
                         final n = await app.connectCloud();
                         if (!context.mounted) return;
                         if (n == 0) {
-                          toast(context, 'Signed in as ${app.cloudEmail}. Nothing saved there yet: fill in your business below and it will be saved to this account.');
+                          toast(context, 'Signed in as ${app.cloudEmail}. Nothing saved there yet: type your business name below and it will be saved to this account.');
                         }
                       } catch (e) {
                         if (context.mounted) toast(context, e.toString(), error: true);

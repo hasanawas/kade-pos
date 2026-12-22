@@ -6,9 +6,11 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../data/currencies.dart';
 import '../data/models.dart';
+import '../data/repo.dart';
 import '../state/app_state.dart';
 import 'bills_screen.dart';
 import 'common.dart';
+import 'dashboard.dart';
 import 'invoices_screen.dart';
 import 'receipt.dart';
 
@@ -23,6 +25,48 @@ Future<String?> askPhone(BuildContext context, {String initial = '', String titl
   final v = await askText(context, title, label: context.read<AppState>().config!.country == 'lk' ? 'Phone, e.g. 077 123 4567' : 'Phone', initial: initial, keyboard: TextInputType.phone);
   if (v == null || v.replaceAll(RegExp(r'[^0-9]'), '').length < 7) return null;
   return v;
+}
+
+/// "Send bill" on the first page: make a new one, or pick one of the latest to send again.
+Future<void> chooseBillToSend(BuildContext context, AppState app) async {
+  final recent = await app.repo.recentBills(limit: 8);
+  if (!context.mounted) return;
+  final pick = await showModalBottomSheet<Object>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (c) => SafeArea(
+      child: SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Text('Send a bill', textAlign: TextAlign.center, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 6),
+          if (app.features.invoices) ...[
+            ListTile(leading: const IconBox(Icons.add, strong: true), title: const Text('Make a new invoice', style: TextStyle(fontWeight: FontWeight.w700)), subtitle: const Text('Then send it by WhatsApp, email, PDF or print'), onTap: () => Navigator.pop(c, 'new')),
+            ListTile(leading: const IconBox(Icons.note_add), title: const Text('Other bill types', style: TextStyle(fontWeight: FontWeight.w700)), subtitle: const Text('Quotation, receipt, delivery note and more'), onTap: () => Navigator.pop(c, 'types')),
+          ],
+          if (recent.isNotEmpty) const Padding(padding: EdgeInsets.fromLTRB(16, 12, 16, 4), child: Text('Or send one of these', style: TextStyle(fontWeight: FontWeight.w700))),
+          for (final b in recent)
+            LineRow(title: b.party, sub: '${b.number} · ${friendlyDay(b.at)}', value: app.money(b.totalCents), status: b.status, statusColor: billStatusColor(b.status), onTap: () => Navigator.pop(c, b)),
+          if (recent.isEmpty && !app.features.invoices) const Padding(padding: EdgeInsets.all(24), child: Text('No bills yet. Make a sale first.', textAlign: TextAlign.center)),
+          const SizedBox(height: 8),
+        ]),
+      ),
+    ),
+  );
+  if (pick == null || !context.mounted) return;
+  switch (pick) {
+    case 'new':
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => const InvoiceEditor(kind: InvoiceKind.invoice)));
+    case 'types':
+      await startNewDoc(context, app);
+    case RecentBill b when b.till:
+      final r = await loadReceipt(app, b.id);
+      if (context.mounted) await sendBill(context, app, r);
+    case RecentBill b:
+      final inv = (await app.repo.invoice(b.id))!;
+      final doc = await loadInvoiceDoc(app, inv);
+      if (context.mounted) await printOrSharePdf(context, app, doc, invoice: inv);
+  }
 }
 
 /// Sends a till bill to the customer: WhatsApp, PDF invoice, plain text or the printer.

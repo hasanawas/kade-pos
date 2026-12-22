@@ -10,22 +10,24 @@ import 'invoices_screen.dart';
 import 'payment_picker.dart';
 
 class CustomersScreen extends StatefulWidget {
-  const CustomersScreen({super.key});
+  /// Opens as the credit book: only who owes money, the biggest first.
+  final bool owing;
+  const CustomersScreen({super.key, this.owing = false});
   @override
   State<CustomersScreen> createState() => _CustomersScreenState();
 }
 
 class _CustomersScreenState extends State<CustomersScreen> {
   String q = '';
-  String show = 'all'; // all, shops, public, owing
+  late String show = widget.owing ? 'owing' : 'all'; // all, shops, public, owing
   String? route;
-  bool byOwed = false;
+  late bool byOwed = widget.owing;
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final wholesale = app.features.wholesale;
     return Scaffold(
-      appBar: AppBar(title: Text(wholesale ? 'Customers and shops' : 'Customers and credit'), actions: [
+      appBar: AppBar(title: Text(widget.owing ? 'Credit book' : (wholesale ? 'Customers and shops' : 'Customers')), actions: [
         IconButton(
           tooltip: byOwed ? 'Sort by name' : 'Who owes most first',
           icon: Icon(byOwed ? Icons.sort_by_alpha : Icons.trending_down),
@@ -70,6 +72,9 @@ class _CustomersScreenState extends State<CustomersScreen> {
                   ),
               ]),
             ),
+            if (shown.isEmpty)
+              EmptyState(Icons.menu_book, list.isEmpty ? 'No customers yet.' : (show == 'owing' && q.isEmpty ? 'Nobody owes you money.' : 'Nobody found.'),
+                  action: list.isEmpty ? 'Add a customer' : null, onAction: () => edit(app, null)),
             for (final c in shown)
               ListTile(
                 leading: CircleAvatar(

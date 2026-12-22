@@ -8,7 +8,8 @@ Future<void> setupShop(Repo repo, {required BusinessType type, required String s
   await repo.wipe();
   // A supplier on its own is always the manufacturer type; a shop that also supplies keeps its shop type.
   if (role == BusinessRole.supplier) type = BusinessType.manufacturer;
-  if (role == BusinessRole.shop && type == BusinessType.manufacturer) type = BusinessType.retail;
+  if (role == BusinessRole.home) type = BusinessType.home;
+  if (role == BusinessRole.shop && (type == BusinessType.manufacturer || type == BusinessType.home)) type = BusinessType.retail;
   final features = Features.preset(type);
   if (role != null) features.applyRole(role);
   await repo.saveConfig(ShopConfig(
@@ -28,7 +29,7 @@ Future<void> setupShop(Repo repo, {required BusinessType type, required String s
     receiptFooter: type == BusinessType.restaurant ? 'Thank you! Come again.' : 'Thank you, come again!',
   ));
   await repo.saveStaff(name: ownerName, role: Role.owner, pin: ownerPin, active: true, maxDiscountPct: 100);
-  if (demo) await _loadDemo(repo, features.supplierSide ? BusinessType.manufacturer : type);
+  if (demo) await _loadDemo(repo, type != BusinessType.home && features.supplierSide ? BusinessType.manufacturer : type);
 }
 
 typedef _Item = (String name, String local, String cat, String unit, bool weight, int cost, int price, double stock);
@@ -129,12 +130,13 @@ const _services = <_Item>[
 
 Future<void> _loadDemo(Repo repo, BusinessType type) async {
   if (type == BusinessType.manufacturer) return _loadSupplierDemo(repo);
+  if (type == BusinessType.home) return _loadHomeDemo(repo);
   final items = switch (type) {
     BusinessType.grocery => _grocery,
     BusinessType.restaurant => _restaurant,
     BusinessType.retail => _retail,
     BusinessType.services => _services,
-    BusinessType.manufacturer => const <_Item>[],
+    BusinessType.manufacturer || BusinessType.home => const <_Item>[],
   };
   final cats = <String, String>{};
   final products = <Product>[];
@@ -224,6 +226,48 @@ String _ean(int n) {
   return '$base${(10 - sum % 10) % 10}';
 }
 
+
+/// A home baker: cakes to order, some with an advance paid, and ingredients to watch.
+Future<void> _loadHomeDemo(Repo repo) async {
+  final now = DateTime.now();
+  DateTime day(int d) => DateTime(now.year, now.month, now.day + d);
+  final owner = (await repo.staff()).firstWhere((s) => s.role == Role.owner);
+  final cakes = await repo.saveCategory(name: 'Cakes'), sweets = await repo.saveCategory(name: 'Sweets', color: 1), raw = await repo.saveCategory(name: 'Ingredients', color: 2);
+  Future<Product> add(String name, Category c, int cost, int price, {double? stock, double low = 0, String unit = 'each'}) => repo.saveProduct(
+        Product(id: newId(), name: name, categoryId: c.id, unit: unit, costCents: cost * 100, priceCents: price * 100, trackStock: stock != null, reorderLevel: low, isMaterial: stock != null, createdAt: nowIso()),
+        openingStock: stock ?? 0,
+      );
+  final birthday = await add('Birthday cake 1 kg', cakes, 2100, 3500);
+  final chocolate = await add('Chocolate cake 1 kg', cakes, 2400, 4200);
+  final ribbon = await add('Ribbon cake 500 g', cakes, 700, 1300);
+  final cup = await add('Cupcake', sweets, 85, 150);
+  final butterCake = await add('Butter cake 500 g', cakes, 750, 1400);
+  final rolls = await add('Fish roll', sweets, 55, 100);
+  await add('Wheat flour', raw, 200, 0, stock: 12, low: 5, unit: 'kg');
+  await add('Butter', raw, 1900, 0, stock: 1, low: 2, unit: 'kg');
+  await add('Icing sugar', raw, 420, 0, stock: 6, low: 2, unit: 'kg');
+  await add('Cake box', raw, 90, 0, stock: 25, low: 10);
+
+  final people = {
+    for (final (n, ph) in [('Mrs. Perera', '0771234567'), ('Fathima', '0764567890'), ('Dilini', '0712223344'), ('Kumari', '0759988776')]) n: await repo.saveCustomer(name: n, phone: ph),
+  };
+  InvoiceLine line(Product p, double q) => InvoiceLine(productId: p.id, description: p.name, qty: q, unit: p.unit, unitPriceCents: p.priceCents, costCents: p.costCents);
+  Future<Invoice> doc(InvoiceKind k, String who, int made, int due, List<InvoiceLine> l) => repo.saveInvoice(
+        kind: k, customerId: people[who]!.id, customerName: who, customerPhone: people[who]!.phone, issueDate: day(made), dueDate: day(due), lines: l, staffId: owner.id);
+  for (final (who, ago, l) in [
+    ('Kumari', 12, [line(ribbon, 2), line(rolls, 20)]), ('Dilini', 9, [line(birthday, 1)]), ('Mrs. Perera', 6, [line(butterCake, 3)]),
+    ('Fathima', 4, [line(cup, 36)]), ('Kumari', 2, [line(chocolate, 1), line(cup, 12)]), ('Dilini', 1, [line(rolls, 50)]),
+  ]) {
+    final inv = await doc(InvoiceKind.invoice, who, -ago, 14 - ago, l);
+    if (ago != 4) await repo.addInvoicePayment(inv.id, method: 'cash', amountCents: inv.totalCents, staffId: owner.id);
+  }
+  final a = await doc(InvoiceKind.salesOrder, 'Mrs. Perera', -1, 4, [line(birthday, 1), InvoiceLine(description: 'Name topper', unitPriceCents: 40000, costCents: 15000)]);
+  await repo.addInvoicePayment(a.id, method: 'cash', amountCents: 100000, note: 'Advance', staffId: owner.id);
+  final b = await doc(InvoiceKind.salesOrder, 'Fathima', -1, 6, [line(cup, 24)]);
+  await repo.addInvoicePayment(b.id, method: 'bank', amountCents: b.totalCents, staffId: owner.id);
+  await doc(InvoiceKind.salesOrder, 'Dilini', 0, 2, [line(chocolate, 1)]);
+  await repo.addExpense(category: 'Gas', description: 'Gas cylinder', amountCents: 385000, staffId: owner.id, at: DateTime(now.year, now.month, now.day - 3, 10).toUtc().toIso8601String());
+}
 
 /// A small biscuit and snack factory that sells to shops on three routes.
 Future<void> _loadSupplierDemo(Repo repo) async {

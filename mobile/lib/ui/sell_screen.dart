@@ -1,5 +1,5 @@
-import 'dart:typed_data';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -7,6 +7,7 @@ import '../data/models.dart';
 import '../data/repo.dart';
 import '../state/app_state.dart';
 import 'common.dart';
+import 'dashboard.dart';
 import 'photos.dart';
 import 'pay_screen.dart';
 import 'receipt.dart';
@@ -20,7 +21,14 @@ class SellScreen extends StatefulWidget {
   State<SellScreen> createState() => _SellScreenState();
 }
 
+/// Three ways to fill a bill: type a price like on a calculator, tap items, or scan.
+enum _Way { type, pick }
+
 class _SellScreenState extends State<SellScreen> {
+  /// A calculator first. Places with a menu start on their menu.
+  late _Way way = context.read<AppState>().features.menuGrid ? _Way.pick : _Way.type;
+  String typed = '';
+  bool busy = false;
   final search = TextEditingController();
   final searchFocus = FocusNode();
   List<Product> products = [];
@@ -85,57 +93,211 @@ class _SellScreenState extends State<SellScreen> {
 
     final title = c.tableName.isNotEmpty ? c.tableName : (f.tables ? 'Takeaway' : 'New bill');
     final searching = search.text.trim().isNotEmpty;
-    final showGrid = f.menuGrid && !searching;
 
     return Scaffold(
       appBar: AppBar(
         title: Text(title),
         actions: [
-          if (f.barcode) IconButton(tooltip: 'Scan barcode', onPressed: scan, icon: const Icon(Icons.qr_code_scanner)),
+          if (f.credit) _customer(app),
           if (f.tables)
-            TextButton.icon(onPressed: () => openTables(app), icon: const Icon(Icons.table_restaurant), label: Text('Tables${openCount > 0 ? ' ($openCount)' : ''}'))
-          else
-            IconButton(tooltip: 'Bills on hold', onPressed: openCount == 0 ? null : () => openHeld(app), icon: Badge(isLabelVisible: openCount > 0, label: Text('$openCount'), child: const Icon(Icons.pause_circle_outline))),
+            TextButton.icon(
+              style: TextButton.styleFrom(foregroundColor: Colors.white),
+              onPressed: () => openTables(app),
+              icon: const Icon(Icons.table_restaurant),
+              label: Text('Tables${openCount > 0 ? ' ($openCount)' : ''}'),
+            ),
+          PopupMenuButton<String>(
+            tooltip: 'More choices',
+            icon: Badge(isLabelVisible: !f.tables && openCount > 0, label: Text('$openCount'), child: const Icon(Icons.more_vert)),
+            onSelected: (v) => switch (v) { 'hold' => holdOrSave(app), 'held' => openHeld(app), 'pay' => pay(app), _ => clear(app) },
+            itemBuilder: (_) => [
+              PopupMenuItem(value: 'pay', enabled: !c.isEmpty, child: const Text('Card, cheque or work out change')),
+              PopupMenuItem(value: 'hold', enabled: !c.isEmpty, child: Text(f.tables ? 'Save order' : 'Keep this bill for later')),
+              if (!f.tables) PopupMenuItem(value: 'held', enabled: openCount > 0, child: Text('Bills kept for later${openCount > 0 ? ' ($openCount)' : ''}')),
+              PopupMenuItem(value: 'clear', enabled: !c.isEmpty, child: const Text('Clear this bill')),
+            ],
+          ),
         ],
       ),
       body: Column(children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-          child: TextField(
-            controller: search,
-            focusNode: searchFocus,
-            decoration: InputDecoration(
-              prefixIcon: const Icon(Icons.search),
-              hintText: f.barcode ? 'Scan or type item name' : 'Search items',
-              suffixIcon: searching ? IconButton(onPressed: () => setState(search.clear), icon: const Icon(Icons.close)) : null,
+        _ways(app),
+        if (way == _Way.type)
+          Expanded(
+            child: Focus(
+              autofocus: true,
+              onKeyEvent: (_, e) => _hardKey(app, e),
+              child: Column(children: [
+                Expanded(child: _lines(app)),
+                if (f.discounts && !c.isEmpty) _discountRow(app),
+                _Keypad(typed: typed, currency: app.config!.currency, onKey: (k) => press(app, k)),
+              ]),
             ),
-            onChanged: (_) => setState(() {}),
-            onSubmitted: (v) {
-              lookup(v);
-              searchFocus.requestFocus();
-            },
+          )
+        else ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+            child: TextField(
+              controller: search,
+              focusNode: searchFocus,
+              decoration: InputDecoration(
+                prefixIcon: const Icon(Icons.search),
+                hintText: 'Search items',
+                suffixIcon: searching ? IconButton(onPressed: () => setState(search.clear), icon: const Icon(Icons.close)) : null,
+              ),
+              onChanged: (_) => setState(() {}),
+              onSubmitted: (v) {
+                lookup(v);
+                searchFocus.requestFocus();
+              },
+            ),
           ),
-        ),
-        if (showGrid && cats.isNotEmpty)
-          SizedBox(
-            height: 48,
-            child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 8), children: [
-              Padding(padding: const EdgeInsets.all(4), child: ChoiceChip(label: const Text('All'), selected: cat == null, onSelected: (_) => setState(() => cat = null))),
-              for (final k in cats)
-                Padding(padding: const EdgeInsets.all(4), child: ChoiceChip(label: Text(k.name), selected: cat == k.id, onSelected: (_) => setState(() => cat = k.id))),
-            ]),
-          ),
-        Expanded(
-          child: searching
-              ? _results(app)
-              : showGrid
-                  ? _grid(app)
-                  : _cartList(app),
-        ),
-        _bottomBar(app, showCartButton: showGrid || searching),
+          if (!searching && cats.length > 1)
+            SizedBox(
+              height: 48,
+              child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12), children: [
+                Padding(padding: const EdgeInsets.all(4), child: ChoiceChip(label: const Text('All'), selected: cat == null, onSelected: (_) => setState(() => cat = null))),
+                for (final k in cats)
+                  Padding(padding: const EdgeInsets.all(4), child: ChoiceChip(label: Text(k.name), selected: cat == k.id, onSelected: (_) => setState(() => cat = k.id))),
+              ]),
+            ),
+          Expanded(child: searching ? _results(app) : _grid(app)),
+        ],
+        if (MediaQuery.viewInsetsOf(context).bottom == 0) _bottomBar(app),
       ]),
     );
   }
+
+  Widget _ways(AppState app) {
+    Widget part(IconData icon, String label, bool on, VoidCallback onTap) => Expanded(
+          child: Material(
+            color: on ? Colors.white : Colors.transparent,
+            elevation: on ? 1 : 0,
+            shadowColor: brandPrimary.withValues(alpha: 0.4),
+            borderRadius: BorderRadius.circular(9),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(9),
+              onTap: onTap,
+              child: SizedBox(
+                height: 44,
+                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Icon(icon, size: 19, color: on ? inkTeal : inkSoft),
+                  const SizedBox(width: 6),
+                  Text(label, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: on ? brandPrimary : const Color(0xFF55677B))),
+                ]),
+              ),
+            ),
+          ),
+        );
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(color: const Color(0xFFE6ECF2), borderRadius: BorderRadius.circular(12)),
+      child: Row(children: [
+        part(Icons.dialpad, 'Type price', way == _Way.type, () => setState(() => way = _Way.type)),
+        part(Icons.touch_app, 'Pick items', way == _Way.pick, () => setState(() => way = _Way.pick)),
+        if (app.features.barcode) part(Icons.qr_code_scanner, 'Scan', false, scan),
+      ]),
+    );
+  }
+
+  // ---------------- Typing a price ----------------
+
+  /// "120" is a price, "120×3" is three of them.
+  (int, double)? get _typedValue {
+    final parts = typed.split('×');
+    final cents = toCents(parts.first);
+    final n = parts.length == 1 || parts[1].isEmpty ? 1.0 : (double.tryParse(parts[1]) ?? 0);
+    return cents <= 0 || n <= 0 ? null : (cents, round3(n));
+  }
+
+  void press(AppState app, String k) {
+    if (k == 'add') {
+      if (!addTyped(app)) toast(context, 'Type a price first', error: true);
+      return;
+    }
+    setState(() {
+      final part = typed.split('×').last;
+      if (k == 'back') {
+        if (typed.isNotEmpty) typed = typed.substring(0, typed.length - 1);
+      } else if (k == '×') {
+        if (part.isNotEmpty && !typed.contains('×')) typed += k;
+      } else if (k == '.') {
+        if (!part.contains('.')) typed += part.isEmpty ? '0.' : '.';
+      } else {
+        if (part.contains('.') && part.length - part.indexOf('.') + k.length > 3) return; // two decimals
+        if (part.length + k.length > 9) return;
+        if (part == '0' || (part.isEmpty && k == '00')) {
+          if (part == '0') typed = typed.substring(0, typed.length - 1);
+          typed += k == '00' ? '0' : k;
+        } else {
+          typed += k;
+        }
+      }
+    });
+  }
+
+  /// A Bluetooth scanner or a real keyboard: long numbers ending in Enter are barcodes, short ones are prices.
+  String _keys = '';
+  KeyEventResult _hardKey(AppState app, KeyEvent e) {
+    if (e is! KeyDownEvent) return KeyEventResult.ignored;
+    if (e.logicalKey == LogicalKeyboardKey.enter || e.logicalKey == LogicalKeyboardKey.numpadEnter) {
+      final code = _keys;
+      _keys = '';
+      if (code.length >= 6 && !code.contains('.')) {
+        setState(() => typed = '');
+        lookup(code);
+      } else if (code.isNotEmpty) {
+        press(app, 'add');
+      } else {
+        return KeyEventResult.ignored;
+      }
+      return KeyEventResult.handled;
+    }
+    if (e.logicalKey == LogicalKeyboardKey.backspace) {
+      if (_keys.isNotEmpty) _keys = _keys.substring(0, _keys.length - 1);
+      press(app, 'back');
+      return KeyEventResult.handled;
+    }
+    final ch = e.character ?? '';
+    if (!RegExp(r'^[0-9.]$').hasMatch(ch)) return KeyEventResult.ignored;
+    _keys += ch;
+    press(app, ch);
+    return KeyEventResult.handled;
+  }
+
+  /// Puts the typed price on the bill. Returns false when there is nothing to add.
+  bool addTyped(AppState app) {
+    final v = _typedValue;
+    if (v == null) return false;
+    final id = newId();
+    app.cart.lines.add(CartLine(key: id, productId: '$typedPrefix$id', name: 'Typed price', unit: 'each', qty: v.$2, unitPriceCents: v.$1));
+    setState(() => typed = '');
+    app.cartChanged();
+    return true;
+  }
+
+  Widget _lines(AppState app) {
+    if (!app.cart.isEmpty) {
+      return FlatCard(child: CartLinesView(onChanged: app.cartChanged));
+    }
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 40),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('Type the price of each thing', textAlign: TextAlign.center, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: brandText)),
+          const SizedBox(height: 4),
+          Text('Tap Add after each one. For three of the same, type 120 × 3.', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey.shade700, fontSize: 14)),
+        ]),
+      ),
+    );
+  }
+
+  Widget _discountRow(AppState app) => DiscountRow(
+        cents: app.cart.billDiscountCents,
+        pct: app.cart.billDiscountPct,
+        onTap: () => billDiscount(app),
+        margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      );
 
   Widget _results(AppState app) {
     final r = results(search.text);
@@ -196,37 +358,6 @@ class _SellScreenState extends State<SellScreen> {
     );
   }
 
-  Widget _cartList(AppState app) {
-    if (!app.cart.isEmpty) return CartLinesView(onChanged: () => app.cartChanged());
-    final scanner = app.features.barcode;
-    if (products.isEmpty) return _noItems(app);
-    // An empty bill shows the ways to start one: scan, or tap an item.
-    return ListView(padding: const EdgeInsets.only(bottom: 12), children: [
-      if (scanner)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-          child: FilledButton.icon(
-            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(64), backgroundColor: brandSecondary, foregroundColor: brandPrimary),
-            onPressed: scan,
-            icon: const Icon(Icons.qr_code_scanner, size: 28),
-            label: const Text('Scan items', style: TextStyle(fontSize: 18)),
-          ),
-        ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-        child: Text(scanner ? 'Or tap an item to sell it' : 'Tap an item to sell it', style: const TextStyle(fontWeight: FontWeight.w700)),
-      ),
-      for (final p in products.take(60))
-        ListTile(
-          leading: ProductThumb(photos[p.id]),
-          title: Text(p.name),
-          subtitle: Text('${app.money(p.priceCents)}${p.soldByWeight ? ' per ${p.unit}' : ''}'),
-          trailing: const Icon(Icons.add_circle_outline, size: 28),
-          onTap: () => add(p),
-        ),
-    ]);
-  }
-
   Widget _noItems(AppState app) => EmptyState(
         Icons.inventory_2,
         app.isManager ? 'Add what you sell first. Then you can sell it from here.' : 'No items yet. Ask the owner to add them.',
@@ -234,51 +365,65 @@ class _SellScreenState extends State<SellScreen> {
         onAction: addItem,
       );
 
-  Widget _bottomBar(AppState app, {required bool showCartButton}) {
+  Widget _bottomBar(AppState app) {
     final c = app.cart;
     final f = app.features;
-    final total = c.totalCents(app.config!.servicePct);
+    final pending = _typedValue;
+    final extra = pending == null ? 0 : (pending.$1 * pending.$2).round();
+    // The total counts the price being typed too, so nothing is missed.
+    final service = app.config!.servicePct;
+    final total = c.totalCents(service) + (extra * (1 - c.billDiscountPct / 100) * (1 + service / 100)).round();
+    final ready = !busy && (!c.isEmpty || extra > 0);
     return Material(
-      elevation: 3,
-      surfaceTintColor: Colors.transparent,
-      shadowColor: Colors.black26,
+      color: Colors.white,
       child: SafeArea(
         top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+        child: Container(
+          decoration: const BoxDecoration(border: Border(top: BorderSide(color: hairline))),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Row(children: [
-              if (f.credit) Expanded(child: _customerChip(app)) else const Spacer(),
-              if (f.discounts && !c.isEmpty)
-                TextButton.icon(onPressed: () => billDiscount(app), icon: const Icon(Icons.percent, size: 18), label: Text(c.billDiscountCents > 0 ? '-${amount(c.billDiscountCents)}' : 'Discount')),
-              if (!c.isEmpty)
-                IconButton(
-                  tooltip: f.tables ? 'Save order' : 'Hold bill',
-                  onPressed: () => holdOrSave(app),
-                  icon: Icon(f.tables ? Icons.save : Icons.pause),
-                ),
-              if (!c.isEmpty)
-                IconButton(tooltip: 'Clear', onPressed: () => clear(app), icon: const Icon(Icons.delete_outline)),
-            ]),
-            Row(children: [
-              if (showCartButton && !c.isEmpty)
+              if (way == _Way.pick && !c.isEmpty) ...[
                 OutlinedButton(
                   onPressed: () => showModalBottomSheet(context: context, isScrollControlled: true, showDragHandle: true, builder: (_) => const CartSheet()),
-                  child: Text('${qtyText(c.itemCount, 'each')} items'),
+                  child: Text('${qtyText(c.itemCount, 'each')} ${c.itemCount == 1 ? 'item' : 'items'}'),
                 ),
-              if (f.kitchenTickets && !c.isEmpty) ...[
                 const SizedBox(width: 8),
-                IconButton.outlined(tooltip: 'Send to kitchen', onPressed: () => sendToKitchen(app), icon: const Icon(Icons.soup_kitchen)),
+                if (f.kitchenTickets) IconButton.outlined(tooltip: 'Send to kitchen', onPressed: () => sendToKitchen(app), icon: const Icon(Icons.soup_kitchen)),
+                if (f.discounts) TextButton(onPressed: () => billDiscount(app), child: Text(c.billDiscountCents > 0 ? '-${amount(c.billDiscountCents)}' : 'Discount', style: const TextStyle(color: inkTeal, fontWeight: FontWeight.w700))),
               ],
+              if (way == _Way.type || c.isEmpty) Text(c.discountCents > 0 ? 'Total after ${amount(c.discountCents)} off' : 'Total', style: const TextStyle(color: inkSoft, fontSize: 15)),
               const SizedBox(width: 8),
               Expanded(
-                child: FilledButton(
-                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-                  onPressed: c.isEmpty ? null : () => pay(app),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text('Pay  ${app.money(total)}', maxLines: 1, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-                  ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(app.money(total), style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w800, color: brandText)),
+                ),
+              ),
+            ]),
+            const SizedBox(height: 8),
+            Row(children: [
+              if (f.credit) ...[
+                Expanded(
+                  flex: 2,
+                  child: OutlinedButton(style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(54)), onPressed: ready ? () => quickPay(app, 'credit') : null, child: const Text('On credit', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
+                ),
+                const SizedBox(width: 10),
+              ] else ...[
+                Expanded(
+                  flex: 2,
+                  child: OutlinedButton(style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(54)), onPressed: ready ? () => pay(app) : null, child: const Text('Card or other', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700))),
+                ),
+                const SizedBox(width: 10),
+              ],
+              Expanded(
+                flex: 3,
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54), backgroundColor: brandSecondary, foregroundColor: brandPrimary),
+                  onPressed: ready ? () => quickPay(app, 'cash') : null,
+                  icon: const Icon(Icons.payments),
+                  label: const Text('Paid cash', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
                 ),
               ),
             ]),
@@ -288,36 +433,76 @@ class _SellScreenState extends State<SellScreen> {
     );
   }
 
-  Widget _customerChip(AppState app) {
-    return FutureBuilder<List<Customer>>(
-      future: app.repo.customers(),
-      builder: (_, snap) {
-        final name = snap.data?.where((x) => x.id == app.cart.customerId).firstOrNull?.name;
-        return Align(
-          alignment: Alignment.centerLeft,
-          child: ActionChip(
-            avatar: const Icon(Icons.person, size: 18),
-            label: Text(name ?? 'Add customer', overflow: TextOverflow.ellipsis),
-            onPressed: () async {
-              final picked = await pickCustomer(context, app, snap.data ?? []);
-              if (picked == null) return;
-              app.cart.customerId = picked.isEmpty ? null : picked;
-              app.cartChanged();
-            },
-          ),
-        );
-      },
-    );
+  /// The customer on this bill, or a button to add one.
+  Widget _customer(AppState app) => FutureBuilder<List<Customer>>(
+        future: app.repo.customers(),
+        builder: (_, snap) {
+          final name = snap.data?.where((x) => x.id == app.cart.customerId).firstOrNull?.name;
+          Future<void> choose() async {
+            final picked = await pickCustomer(context, app, snap.data ?? []);
+            if (picked == null) return;
+            app.cart.customerId = picked.isEmpty ? null : picked;
+            app.cartChanged();
+          }
+
+          if (name == null) return IconButton(tooltip: 'Add customer', onPressed: choose, icon: const Icon(Icons.person_add));
+          return TextButton.icon(
+            style: TextButton.styleFrom(foregroundColor: Colors.white),
+            onPressed: choose,
+            icon: const Icon(Icons.person, size: 18),
+            label: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 110), child: Text(name, overflow: TextOverflow.ellipsis)),
+          );
+        },
+      );
+
+  /// One tap to finish: all of it in cash, or all of it in the credit book.
+  Future<void> quickPay(AppState app, String method) async {
+    if (busy) return;
+    addTyped(app);
+    final c = app.cart;
+    final total = c.totalCents(app.config!.servicePct);
+    if (method == 'credit') {
+      if (c.customerId == null) {
+        final all = await app.repo.customers();
+        if (!mounted) return;
+        final id = await pickCustomer(context, app, all, title: 'Who will pay later?', walkIn: false);
+        if (id == null || id.isEmpty) return;
+        c.customerId = id;
+        app.cartChanged();
+      }
+      final who = (await app.repo.customers()).where((x) => x.id == c.customerId).firstOrNull;
+      final owes = await app.repo.customerBalance(c.customerId!);
+      if (!mounted) return;
+      if (who != null && who.creditLimitCents > 0 && owes + total > who.creditLimitCents) {
+        return toast(context, '${who.name} would owe ${app.money(owes + total)}, above the limit of ${app.money(who.creditLimitCents)}', error: true);
+      }
+    }
+    setState(() => busy = true);
+    try {
+      final sale = await app.repo.completeSale(c, [PaymentInput(method, total)], staffId: app.staff!.id, shiftId: app.shift?.id, servicePct: app.config!.servicePct);
+      if (mounted) await _done(app, sale);
+    } catch (e) {
+      if (mounted) toast(context, '$e', error: true);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> _done(AppState app, Sale sale) async {
+    app.setCart(Cart());
+    app.changed();
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => ReceiptScreen(saleId: sale.id, justPaid: true)));
   }
 
   Future<void> billDiscount(AppState app) async {
     final c = app.cart;
-    final base = c.subtotalCents - c.lineDiscountCents;
-    final cents = await discountDialog(context, app, 'Bill discount', base);
-    if (cents == null) return;
+    final base = c.discountBaseCents;
+    final d = await discountDialog(context, app, 'whole bill', base, cents: c.billDiscountCents, pct: c.billDiscountPct);
+    if (d == null) return;
     if (!mounted) return;
-    if (!await discountAllowed(context, app, cents, base)) return;
-    c.billDiscountCents = cents;
+    if (!await discountAllowed(context, app, d.cents, base)) return;
+    c.billDiscountCents = d.cents;
+    c.billDiscountPct = d.pct;
     app.cartChanged();
   }
 
@@ -356,11 +541,10 @@ class _SellScreenState extends State<SellScreen> {
   }
 
   Future<void> pay(AppState app) async {
+    addTyped(app);
     final sale = await Navigator.push<Sale>(context, MaterialPageRoute(builder: (_) => const PayScreen()));
     if (sale == null || !mounted) return;
-    app.setCart(Cart());
-    app.changed();
-    await Navigator.push(context, MaterialPageRoute(builder: (_) => ReceiptScreen(saleId: sale.id, justPaid: true)));
+    await _done(app, sale);
   }
 
   Future<void> openHeld(AppState app) async {
@@ -419,6 +603,90 @@ Future<bool> addToCart(BuildContext context, AppState app, Product p) async {
   }
   app.cartChanged();
   return true;
+}
+
+/// The discount on a bill, always in sight: tap to give one as an amount or a percentage.
+class DiscountRow extends StatelessWidget {
+  final int cents;
+  final double pct;
+  final VoidCallback onTap;
+  final EdgeInsetsGeometry margin;
+  const DiscountRow({super.key, required this.cents, required this.pct, required this.onTap, this.margin = EdgeInsets.zero});
+  @override
+  Widget build(BuildContext context) => FlatCard(
+        margin: margin,
+        padding: const EdgeInsets.fromLTRB(14, 11, 12, 11),
+        onTap: onTap,
+        child: Row(children: [
+          const Expanded(child: Text('Discount', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: brandText))),
+          Text(cents == 0 ? '${context.watch<AppState>().config!.currency} or %' : '-${amount(cents)}${pct > 0 ? '  (${numText(pct)}%)' : ''}',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: cents == 0 ? inkTeal : inkRed)),
+          const SizedBox(width: 4),
+          const Icon(Icons.chevron_right, size: 20, color: inkSoft),
+        ]),
+      );
+}
+
+/// The calculator: big keys, with the price being typed above them.
+class _Keypad extends StatelessWidget {
+  final String typed, currency;
+  final void Function(String key) onKey;
+  const _Keypad({required this.typed, required this.currency, required this.onKey});
+
+  @override
+  Widget build(BuildContext context) {
+    // Smaller keys on short phones, so the bill stays in sight.
+    final h = MediaQuery.sizeOf(context).height < 720 ? 42.0 : 50.0;
+    Widget key(String k, {Widget? face, bool side = false, double? height, String? name}) => Padding(
+          padding: const EdgeInsets.all(4),
+          child: Semantics(
+            label: name,
+            button: true,
+            child: Material(
+              color: side ? mint : Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: side ? const Color(0xFFCFE6E3) : hairline)),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () => onKey(k),
+                child: SizedBox(height: height ?? h, child: Center(child: face ?? Text(k, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: side ? inkTeal : brandText)))),
+              ),
+            ),
+          ),
+        );
+    Widget col(List<Widget> c) => Expanded(child: Column(children: c));
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+      child: Column(children: [
+        Container(
+          margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          height: 50,
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: brandSecondary, width: 2)),
+          child: Row(children: [
+            Text(typed.isEmpty ? 'Type a price' : currency, style: const TextStyle(color: inkSoft, fontSize: 15)),
+            Expanded(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Text(typed.isEmpty ? '0' : typed.replaceAll('×', ' × '), key: const ValueKey('typed'), style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: typed.isEmpty ? Colors.black26 : brandText)),
+              ),
+            ),
+          ]),
+        ),
+        const SizedBox(height: 4),
+        Row(children: [
+          col([key('1'), key('4'), key('7'), key('00')]),
+          col([key('2'), key('5'), key('8'), key('0')]),
+          col([key('3'), key('6'), key('9'), key('.')]),
+          col([
+            key('back', side: true, name: 'Delete', face: const Icon(Icons.backspace_outlined, color: inkTeal, size: 22)),
+            key('×', side: true, name: 'Times'),
+            key('add', side: true, height: h * 2 + 8, face: const Text('Add', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: inkTeal))),
+          ]),
+        ]),
+      ]),
+    );
+  }
 }
 
 /// The lines of the current bill, with tap-to-edit.
@@ -527,7 +795,7 @@ Future<void> editLine(BuildContext context, AppState app, CartLine l, VoidCallba
               icon: const Icon(Icons.percent),
               label: const Text('Discount'),
               onPressed: () async {
-                final cents = await discountDialog(c, app, l.name, l.grossCents);
+                final cents = (await discountDialog(c, app, l.name, l.grossCents, cents: l.discountCents))?.cents;
                 if (cents == null || !c.mounted) return;
                 if (!await discountAllowed(c, app, cents, l.grossCents)) return;
                 l.discountCents = cents;
@@ -610,10 +878,15 @@ Future<double?> weighDialog(BuildContext context, Product p, AppState app) {
   );
 }
 
-Future<int?> discountDialog(BuildContext context, AppState app, String label, int baseCents) {
-  final ctl = TextEditingController();
-  var pct = false;
-  return showDialog<int>(
+/// Asks for a discount as an amount or a percentage. [pct] is 0 when an amount was chosen. Returns null if cancelled.
+Future<({int cents, double pct})?> discountDialog(BuildContext context, AppState app, String label, int baseCents, {int cents = 0, double pct = 0}) {
+  final ctl = TextEditingController(text: pct > 0 ? numText(pct) : (cents > 0 ? fromCents(cents) : ''));
+  final now = pct;
+  return _discountDialog(context, app, label, baseCents, ctl, now > 0);
+}
+
+Future<({int cents, double pct})?> _discountDialog(BuildContext context, AppState app, String label, int baseCents, TextEditingController ctl, bool pct) {
+  return showDialog<({int cents, double pct})>(
     context: context,
     builder: (c) => StatefulBuilder(builder: (c, set) {
       final cents = pct ? ((baseCents * (double.tryParse(ctl.text) ?? 0)) / 100).round() : toCents(ctl.text);
@@ -634,8 +907,8 @@ Future<int?> discountDialog(BuildContext context, AppState app, String label, in
           Text(ok ? 'New price ${app.money(baseCents - cents)}' : 'Too much', style: const TextStyle(fontWeight: FontWeight.bold)),
         ]),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, 0), child: const Text('Remove discount')),
-          FilledButton(onPressed: ok ? () => Navigator.pop(c, cents) : null, child: const Text('Apply')),
+          TextButton(onPressed: () => Navigator.pop(c, (cents: 0, pct: 0.0)), child: const Text('No discount')),
+          FilledButton(onPressed: ok ? () => Navigator.pop(c, (cents: cents, pct: pct ? double.tryParse(ctl.text) ?? 0.0 : 0.0)) : null, child: const Text('Apply')),
         ],
       );
     }),
@@ -651,7 +924,7 @@ Future<bool> discountAllowed(BuildContext context, AppState app, int cents, int 
 }
 
 /// Returns a customer id, '' for walk-in, or null if cancelled.
-Future<String?> pickCustomer(BuildContext context, AppState app, List<Customer> customers) {
+Future<String?> pickCustomer(BuildContext context, AppState app, List<Customer> customers, {String? title, bool walkIn = true}) {
   return showModalBottomSheet<String>(
     context: context,
     showDragHandle: true,
@@ -663,11 +936,12 @@ Future<String?> pickCustomer(BuildContext context, AppState app, List<Customer> 
         return SizedBox(
           height: MediaQuery.of(c).size.height * 0.7,
           child: Column(children: [
+            if (title != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700))),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Name or phone'), onChanged: (v) => set(() => q = v)),
             ),
-            ListTile(leading: const Icon(Icons.person_outline), title: const Text('Walk-in customer'), onTap: () => Navigator.pop(c, '')),
+            if (walkIn) ListTile(leading: const Icon(Icons.person_outline), title: const Text('Walk-in customer'), onTap: () => Navigator.pop(c, '')),
             ListTile(
               leading: const Icon(Icons.person_add),
               title: const Text('New customer'),
