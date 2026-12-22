@@ -244,7 +244,7 @@ extension InvoiceKindX on InvoiceKind {
 
 /// How invoices look. Every part can be switched on or off.
 class InvoiceStyle {
-  String template; // classic, modern, simple
+  String template; // modern, classic, side, elegant, simple
   int color;
   String paper; // a4, a5, letter
   bool showLogo, showSignature, showItemNo, showDiscount, showBank, showTerms, showTaxNo, showQr, showPhotos;
@@ -693,6 +693,9 @@ class ShopConfig {
   InvoiceStyle style;
   Map<String, String> docNotes;
 
+  /// How till bills look: modern, table, elegant, big or plain.
+  String billDesign;
+
   ShopConfig({
     required this.type, required this.features, required this.shopName, this.address = '', this.phone = '',
     this.receiptHeader = '', this.receiptFooter = 'Thank you, come again!', this.currency = 'Rs', this.country = 'lk', this.billPrefix = 'A',
@@ -700,7 +703,7 @@ class ShopConfig {
     this.ownerName = '', this.email = '', this.taxNo = '', this.invoicePrefix = 'INV-', this.quotePrefix = 'QT-',
     this.invoiceTerms = 'Payment due within 14 days.', this.bankDetails = '', this.taxPct = 0,
     this.nextInvoiceNo = 1, this.nextQuoteNo = 1, this.dueDays = 14, this.pinLock = false, this.lastBackupAt = '',
-    Map<String, String>? docPrefixes, Map<String, int>? docNext, List<String>? enabledDocs, InvoiceStyle? style, Map<String, String>? docNotes,
+    Map<String, String>? docPrefixes, Map<String, int>? docNext, List<String>? enabledDocs, InvoiceStyle? style, Map<String, String>? docNotes, this.billDesign = 'modern',
   })  : docPrefixes = docPrefixes ?? {},
         docNext = docNext ?? {},
         enabledDocs = enabledDocs ?? ['invoice', 'quotation', 'receipt', 'delivery', 'creditNote'],
@@ -748,7 +751,7 @@ class ShopConfig {
 
   Map<String, Object?> toJson() => {
         'type': type.name, 'features': features.toJson(), 'shopName': shopName, 'address': address, 'phone': phone,
-        'receiptHeader': receiptHeader, 'receiptFooter': receiptFooter, 'currency': currency, 'country': country, 'billPrefix': billPrefix,
+        'receiptHeader': receiptHeader, 'receiptFooter': receiptFooter, 'currency': currency, 'country': country, 'billPrefix': billPrefix, 'billDesign': billDesign,
         'tableCount': tableCount, 'servicePct': servicePct, 'managerApproval': managerApproval, 'nextBillNo': nextBillNo,
         'ownerName': ownerName, 'email': email, 'taxNo': taxNo, 'invoicePrefix': invoicePrefix, 'quotePrefix': quotePrefix,
         'invoiceTerms': invoiceTerms, 'bankDetails': bankDetails, 'taxPct': taxPct, 'nextInvoiceNo': nextInvoiceNo,
@@ -771,6 +774,8 @@ class ShopConfig {
       // Businesses made before the currency list: Rs meant Sri Lanka, anything else was typed by hand.
       country: (j['country'] ?? ((j['currency'] ?? 'Rs') == 'Rs' ? 'lk' : '')) as String,
       billPrefix: (j['billPrefix'] ?? 'A') as String,
+      // Businesses from before there was a choice keep the bill they know.
+      billDesign: (j['billDesign'] ?? 'plain') as String,
       tableCount: (j['tableCount'] ?? 0) as int,
       servicePct: ((j['servicePct'] ?? 0) as num).toDouble(),
       managerApproval: (j['managerApproval'] ?? true) as bool,

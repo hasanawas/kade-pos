@@ -591,4 +591,29 @@ Customer's WhatsApp number|පාරිභෝගිකයාගේ WhatsApp අ�
 No bills yet. Make a sale first.|තාම බිල් නැහැ. මුලින්ම බිලක් හදන්න.|இன்னும் பில் இல்லை. முதலில் ஒரு விற்பனை செய்யவும்.
 New sale|අලුත් බිලක්|புதிய பில்
 Bill it. Track it. Grow it.|Bill it. Track it. Grow it.|Bill it. Track it. Grow it.
+Invoice details|ඉන්වොයිස් විස්තර|இன்வாய்ஸ் விவரம்
+Paper size, VAT, bank details, numbers|කඩදාසි ප්‍රමාණය, VAT, බැංකු විස්තර, අංක|தாள் அளவு, VAT, வங்கி விவரம், எண்கள்
+See it big|ලොකුවට බලන්න|பெரிதாகப் பார்
+Preview|බලන්න|முன்னோட்டம்
+Colour|පාට|நிறம்
+Modern|නවීන|நவீனம்
+Table|වගුව|அட்டவணை
+Elegant|අලංකාර|நேர்த்தி
+Big letters|ලොකු අකුරු|பெரிய எழுத்து
+Plain|සරල|எளிமை
+Classic|සම්ප්‍රදායික|பாரம்பரியம்
+Side stripe|පැත්තේ පාට තීරුව|பக்க வண்ணப் பட்டை
+Simple|සරල|எளிமை
+Your colour and logo on top|උඩින් ඔබේ පාටයි ලෝගෝ එකයි|மேலே உங்கள் நிறமும் லோகோவும்
+Lines and boxes, like a bill book|බිල් පොතක වගේ ඉරි සහ කොටු|பில் புத்தகம் போல கோடுகளும் கட்டங்களும்
+Logo in the middle, thin lines|ලෝගෝ එක මැද, සිහින් ඉරි|நடுவில் லோகோ, மெல்லிய கோடுகள்
+Large words, easy to read|ලොකු අකුරු, කියවන්න ලේසියි|பெரிய எழுத்துகள், படிக்க எளிது
+Fastest on small printers|පොඩි ප්‍රින්ටර් වලට ඉක්මන්ම එක|சிறிய பிரிண்டர்களில் வேகமானது
+Colour band on top with your logo|උඩින් පාට තීරුවක් ඔබේ ලෝගෝ එකත් එක්ක|மேலே வண்ணப் பட்டை, உங்கள் லோகோவுடன்
+White page, coloured table|සුදු පිටුව, පාට වගුව|வெள்ளைப் பக்கம், வண்ண அட்டவணை
+Colour down the side, soft boxes|පැත්තෙන් පාට, ලා පාට කොටු|பக்கத்தில் நிறம், மென்மையான கட்டங்கள்
+Name in the middle, thin lines|නම මැද, සිහින් ඉරි|நடுவில் பெயர், மெல்லிய கோடுகள்
+Black and white, saves ink|කළු සුදු, තීන්ත ඉතුරුයි|கருப்பு வெள்ளை, மை மிச்சம்
+Send as a picture|පින්තූරයක් විදිහට යවන්න|படமாக அனுப்பு
+The bill in your design, on WhatsApp or any app|ඔබේ මෝස්තරයෙන් බිල, WhatsApp හෝ ඕන ඇප් එකකින්|உங்கள் வடிவமைப்பில் பில், WhatsApp அல்லது எந்த ஆப்பிலும்
 ''';

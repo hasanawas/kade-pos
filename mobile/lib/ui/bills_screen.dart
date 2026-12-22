@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../data/models.dart';
 import '../state/app_state.dart';
 import 'common.dart';
+import 'design_screen.dart';
 import 'dashboard.dart';
 import 'invoice_pdf.dart';
 import 'invoices_screen.dart';
@@ -115,12 +116,11 @@ class _BillDetailScreenState extends State<BillDetailScreen> {
       builder: (context, snap) {
         if (!snap.hasData) return const Scaffold(body: Center(child: CircularProgressIndicator()));
         final r = snap.data!;
-        final text = receiptText(r, copy: true);
         return Scaffold(
-          appBar: AppBar(title: Text('Bill ${r.sale.billNo}')),
+          appBar: AppBar(title: Text('Bill ${r.sale.billNo}'), actions: [if (app.isOwner) const DesignButton()]),
           body: ListView(padding: const EdgeInsets.all(16), children: [
             if (r.sale.voidReason != null) Card(color: Colors.orange.shade50, child: ListTile(title: Text(r.sale.status == 'voided' ? 'Cancelled' : 'Return'), subtitle: Text(r.sale.voidReason!))),
-            Card(child: Padding(padding: const EdgeInsets.all(16), child: SelectableText(text, style: const TextStyle(fontFamily: 'monospace', fontSize: 13)))),
+            BillPaper(r, copy: true),
           ]),
           bottomNavigationBar: SafeArea(
             child: Padding(

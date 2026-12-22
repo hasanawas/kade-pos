@@ -11,7 +11,9 @@ import 'package:kade_pos/ui/businesses_screen.dart';
 import 'package:kade_pos/ui/item_picker.dart';
 import 'package:kade_pos/ui/l10n.dart';
 import 'package:kade_pos/ui/stats_screen.dart';
+import 'package:kade_pos/ui/bill_slip.dart';
 import 'package:kade_pos/ui/brand.dart';
+import 'package:kade_pos/ui/design_screen.dart';
 import 'package:kade_pos/ui/invoice_pdf.dart';
 import 'package:kade_pos/ui/invoices_screen.dart';
 import 'package:kade_pos/state/app_state.dart';
@@ -400,7 +402,7 @@ void main() {
     expect(doc.length, greaterThan(1000));
     if (shots) {
       File('test/screenshots/invoice-modern.pdf').writeAsBytesSync(doc);
-      for (final tpl in ['classic', 'simple']) {
+      for (final tpl in ['classic', 'side', 'elegant', 'simple']) {
         app.config!.style.template = tpl;
         File('test/screenshots/invoice-$tpl.pdf').writeAsBytesSync((await t.runAsync(() async => invoicePdf(app.config!, await loadInvoiceDoc(app, inv))))!);
       }
@@ -846,6 +848,50 @@ void main() {
     await settle(t);
     await snap('71-small-bill');
     expect(find.text('Paid cash').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('designs: five for bills, five for invoices, picked by picture', (t) async {
+    final app = await boot(t, BusinessType.grocery, role: BusinessRole.shop);
+    await t.tap(find.text('More'));
+    await settle(t);
+    await tapVisible(t, find.text('Bill design'));
+    await settle(t);
+    await snap('90-bill-designs');
+    for (final (id, name, _) in billDesigns) {
+      await t.scrollUntilVisible(find.text(name), 150, scrollable: find.descendant(of: find.byType(TabBarView), matching: find.byType(Scrollable)).at(1));
+      await t.ensureVisible(find.text(name));
+      await settle(t);
+      await t.tap(find.text(name));
+      await settle(t);
+      expect(app.config!.billDesign, id);
+      await t.scrollUntilVisible(find.text('See it big'), 200, scrollable: find.descendant(of: find.byType(TabBarView), matching: find.byType(Scrollable)).at(1));
+      await t.tap(find.text('See it big'));
+      await settle(t);
+      await snap('91-bill-$id');
+      if (id == 'modern') {
+        // The picture that is sent or printed.
+        late Uint8List png;
+        final work = slipPicture(t.element(find.byType(BillSlip).last), billSlip(app, sampleBill(app.config!))).then((v) => png = v);
+        for (var i = 0; i < 5; i++) {
+          await settle(t, 4);
+        }
+        await t.runAsync(() => work);
+        expect(png.sublist(1, 4), 'PNG'.codeUnits);
+        expect((await t.runAsync(() => slipPdf(png)))!.length, greaterThan(1000));
+        if (shots) File('test/screenshots/91-picture.png').writeAsBytesSync(png);
+      }
+      await t.pageBack();
+      await settle(t);
+      await t.drag(find.byType(TabBarView), const Offset(0, 900));
+      await settle(t);
+    }
+    await t.tap(find.text('Invoices'));
+    await settle(t, 20);
+    await snap('92-invoice-designs');
+    await t.tap(find.text('Elegant'));
+    await settle(t);
+    expect(app.config!.style.template, 'elegant');
+    expect((await t.runAsync(() => app.repo.config()))!.billDesign, 'plain', reason: 'saved');
   });
 
   testWidgets('language: chosen on the first page, changed from Home, remembered', (t) async {

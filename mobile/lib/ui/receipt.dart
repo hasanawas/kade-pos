@@ -10,6 +10,7 @@ import 'package:share_plus/share_plus.dart';
 import '../data/models.dart';
 import '../state/app_state.dart';
 import 'common.dart';
+import 'design_screen.dart';
 import 'send.dart';
 
 class ReceiptData {
@@ -52,7 +53,7 @@ String receiptText(ReceiptData r, {bool copy = false, int width = 32}) {
   if (copy) b.writeln(center('*** COPY ***'));
   b.writeln(row('Bill ${r.sale.billNo}', DateFormat('dd/MM/yy HH:mm').format(r.sale.createdAt)));
   if (r.sale.tableName.isNotEmpty) b.writeln(r.sale.tableName);
-  b.writeln('Cashier: ${r.staffName}');
+  if (r.staffName.isNotEmpty) b.writeln('Cashier: ${r.staffName}');
   if (r.customerName != null) b.writeln('Customer: ${r.customerName}');
   if (r.originalBillNo != null) b.writeln('For bill ${r.originalBillNo}');
   b.writeln(line);
@@ -128,16 +129,15 @@ class ReceiptScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final app = context.read<AppState>();
+    final app = context.watch<AppState>();
     return FutureBuilder<ReceiptData>(
       future: loadReceipt(app, saleId),
       builder: (context, snap) {
         if (!snap.hasData) return const Scaffold(body: Center(child: CircularProgressIndicator()));
         final r = snap.data!;
-        final text = receiptText(r, copy: !justPaid);
         final change = r.payments.fold(0, (s, p) => s + p.changeCents);
         return Scaffold(
-          appBar: AppBar(title: Text('Bill ${r.sale.billNo}')),
+          appBar: AppBar(title: Text('Bill ${r.sale.billNo}'), actions: [if (app.isOwner) const DesignButton()]),
           body: ListView(padding: const EdgeInsets.all(16), children: [
             if (justPaid)
               Card(
@@ -150,12 +150,8 @@ class ReceiptScreen extends StatelessWidget {
                   ]),
                 ),
               ),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: SelectableText(text, style: const TextStyle(fontFamily: 'monospace', fontSize: 13, height: 1.3)),
-              ),
-            ),
+            if (justPaid) const SizedBox(height: 12),
+            BillPaper(r, copy: !justPaid),
           ]),
           bottomNavigationBar: SafeArea(
             child: Padding(

@@ -1,5 +1,6 @@
 import 'ui.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:printing/printing.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -8,7 +9,9 @@ import '../data/models.dart';
 import '../data/repo.dart';
 import '../state/app_state.dart';
 import 'bills_screen.dart';
+import 'bill_slip.dart';
 import 'common.dart';
+import 'design_screen.dart';
 import 'dashboard.dart';
 import 'invoices_screen.dart';
 import 'receipt.dart';
@@ -84,6 +87,12 @@ Future<void> sendBill(BuildContext context, AppState app, ReceiptData r) async {
           onTap: () => Navigator.pop(c, 'whatsapp'),
         ),
         ListTile(
+          leading: const Icon(Icons.image, color: Color(0xFF3B82F6)),
+          title: const Text('Send as a picture'),
+          subtitle: const Text('The bill in your design, on WhatsApp or any app'),
+          onTap: () => Navigator.pop(c, 'picture'),
+        ),
+        ListTile(
           leading: const Icon(Icons.picture_as_pdf, color: Color(0xFFDC2626)),
           title: const Text('Send as a PDF invoice'),
           subtitle: const Text('With your logo, on WhatsApp, email or print'),
@@ -102,10 +111,17 @@ Future<void> sendBill(BuildContext context, AppState app, ReceiptData r) async {
       if (phone == null || !context.mounted) return;
       // Triple backticks keep the columns lined up in WhatsApp.
       await whatsappTo(context, phone, 'Thank you for shopping at ${r.cfg.shopName}!\n```\n$text\n```');
+    case 'picture':
+      final png = await slipPicture(context, billSlip(app, r));
+      final name = 'Bill-${r.sale.billNo}.png';
+      await SharePlus.instance.share(ShareParams(files: [XFile.fromData(png, name: name, mimeType: 'image/png')], fileNameOverrides: [name]));
     case 'pdf':
       await printOrSharePdf(context, app, billAsDoc(r));
     case 'text':
       await SharePlus.instance.share(ShareParams(text: text, subject: 'Bill ${r.sale.billNo} from ${r.cfg.shopName}'));
+    case 'print' when r.cfg.billDesign != 'plain':
+      final bytes = await slipPdf(await slipPicture(context, billSlip(app, r)));
+      await Printing.layoutPdf(name: 'Bill ${r.sale.billNo}', onLayout: (_) async => bytes);
     case 'print':
       await shareOrPrint(context, 'Bill ${r.sale.billNo}', text, printOnly: true);
   }

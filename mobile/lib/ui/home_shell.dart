@@ -12,6 +12,7 @@ import 'expenses_screen.dart';
 import 'invoices_screen.dart';
 import 'suppliers_screen.dart';
 import 'customers_screen.dart';
+import 'design_screen.dart';
 import 'dashboard.dart';
 import 'invoice_settings.dart';
 import 'send.dart';
@@ -188,7 +189,8 @@ class _MoreScreenState extends State<MoreScreen> {
       ('Business', [
         if (app.isOwner) ...[
           go(Icons.store, 'Your details', const BusinessSettings(), 'logo address phone name currency'),
-          go(Icons.palette, 'Bill design', const InvoiceSettings(), 'template colour bank vat numbers'),
+          go(Icons.palette, 'Bill design', DesignScreen(invoices: !f.retail), 'template look style colour receipt picture'),
+          go(Icons.description, 'Invoice details', const InvoiceSettings(), 'template paper bank vat numbers terms'),
           go(Icons.toggle_on, 'Features', const FeatureSettings(), 'turn on off tables kitchen weight production barcode'),
           go(Icons.backup, 'Backup', const BackupSettings(), 'google drive restore save'),
           go(Icons.badge, 'Staff and PIN', const StaffSettings(), 'cashier manager lock password'),

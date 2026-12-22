@@ -5,10 +5,34 @@ import 'package:provider/provider.dart';
 import '../data/models.dart';
 import '../state/app_state.dart';
 import 'common.dart';
+import 'design_screen.dart';
 import 'invoice_pdf.dart';
 import 'settings_screen.dart';
 
-const _colors = [0xFF15304B, 0xFF14B8A6, 0xFF3B82F6, 0xFF111827, 0xFF166534, 0xFF7F1D1D, 0xFF6D28D9, 0xFFC2410C];
+/// Shows a made-up invoice as it will look with these settings.
+Future<void> previewInvoice(BuildContext context, AppState app, ShopConfig c) async {
+  final lines = [
+    InvoiceLine(description: 'Sample item one', qty: 2, unitPriceCents: 125000),
+    InvoiceLine(description: 'Sample service', qty: 1, unitPriceCents: 350000, discountCents: 25000),
+    InvoiceLine(description: 'Delivery', qty: 1, unitPriceCents: 50000),
+  ];
+  final sub = lines.fold<int>(0, (s, l) => s + l.totalCents);
+  final taxCents = (sub * c.taxPct / 100).round();
+  final now = DateTime.now();
+  final d = InvoiceDoc(
+    kind: InvoiceKind.invoice, number: '${c.invoicePrefix}0001', date: now, dueDate: DateTime(now.year, now.month, now.day + c.dueDays),
+    customerName: 'Sample Customer', customerPhone: '077 123 4567', customerAddress: 'No. 1, Main Street, Colombo',
+    lines: lines, subtotalCents: sub, taxCents: taxCents, taxPct: c.taxPct, totalCents: sub + taxCents, paidCents: 100000,
+    notes: c.docNotes['invoice'] ?? '',
+    payments: [(label: 'Cash', cents: 100000, at: now)],
+  );
+  final bytes = await invoicePdf(c, d, logo: await app.repo.logo());
+  if (!context.mounted) return;
+  await Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(
+        appBar: AppBar(title: const Text('Preview')),
+        body: PdfPreview(build: (_) async => bytes, canChangeOrientation: false, canChangePageFormat: false, canDebug: false, allowPrinting: false, allowSharing: false),
+      )));
+}
 
 /// Which documents the business uses, how they look and how they are numbered.
 class InvoiceSettings extends StatefulWidget {
@@ -63,31 +87,6 @@ class _InvoiceSettingsState extends State<InvoiceSettings> {
     }
   }
 
-  Future<void> preview(AppState app) async {
-    apply();
-    final lines = [
-      InvoiceLine(description: 'Sample item one', qty: 2, unitPriceCents: 125000),
-      InvoiceLine(description: 'Sample service', qty: 1, unitPriceCents: 350000, discountCents: 25000),
-      InvoiceLine(description: 'Delivery', qty: 1, unitPriceCents: 50000),
-    ];
-    final sub = lines.fold<int>(0, (s, l) => s + l.totalCents);
-    final taxCents = (sub * c.taxPct / 100).round();
-    final now = DateTime.now();
-    final d = InvoiceDoc(
-      kind: InvoiceKind.invoice, number: '${c.invoicePrefix}0001', date: now, dueDate: DateTime(now.year, now.month, now.day + c.dueDays),
-      customerName: 'Sample Customer', customerPhone: '077 123 4567', customerAddress: 'No. 1, Main Street, Colombo',
-      lines: lines, subtotalCents: sub, taxCents: taxCents, taxPct: c.taxPct, totalCents: sub + taxCents, paidCents: 100000,
-      notes: c.docNotes['invoice'] ?? '',
-      payments: [(label: 'Cash', cents: 100000, at: now)],
-    );
-    final bytes = await invoicePdf(c, d, logo: await app.repo.logo());
-    if (!mounted) return;
-    await Navigator.push(context, MaterialPageRoute(builder: (_) => Scaffold(
-          appBar: AppBar(title: const Text('Preview')),
-          body: PdfPreview(build: (_) async => bytes, canChangeOrientation: false, canChangePageFormat: false, canDebug: false, allowPrinting: false, allowSharing: false),
-        )));
-  }
-
   @override
   Widget build(BuildContext context) {
     final app = context.read<AppState>();
@@ -109,7 +108,10 @@ class _InvoiceSettingsState extends State<InvoiceSettings> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Invoices and other bills'), actions: [
-        TextButton(onPressed: () => preview(app), style: TextButton.styleFrom(foregroundColor: Colors.white), child: const Text('Preview')),
+        TextButton(onPressed: () {
+          apply();
+          previewInvoice(context, app, c);
+        }, style: TextButton.styleFrom(foregroundColor: Colors.white), child: const Text('Preview')),
       ]),
       bottomNavigationBar: SafeArea(
         child: Padding(
@@ -131,47 +133,8 @@ class _InvoiceSettingsState extends State<InvoiceSettings> {
           ),
 
         head('Design'),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(value: 'modern', label: Text('Modern'), icon: Icon(Icons.view_agenda)),
-              ButtonSegment(value: 'classic', label: Text('Classic'), icon: Icon(Icons.article)),
-              ButtonSegment(value: 'simple', label: Text('Simple'), icon: Icon(Icons.notes)),
-            ],
-            selected: {st.template},
-            onSelectionChanged: (s) => setState(() => st.template = s.first),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-          child: Text(switch (st.template) {
-            'modern' => 'Coloured header band with your logo. Looks great on WhatsApp.',
-            'classic' => 'White page with a coloured title and table.',
-            _ => 'Black and white. Best for cheap printers and photocopies.',
-          }, style: const TextStyle(color: Colors.grey)),
-        ),
-        if (st.template != 'simple')
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: Wrap(spacing: 10, runSpacing: 10, children: [
-              for (final col in _colors)
-                GestureDetector(
-                  onTap: () => setState(() => st.color = col),
-                  child: Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: Color(col),
-                      shape: BoxShape.circle,
-                      border: Border.all(color: st.color == col ? brandSecondary : Colors.white, width: 3),
-                      boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 2)],
-                    ),
-                    child: st.color == col ? const Icon(Icons.check, color: Colors.white, size: 18) : null,
-                  ),
-                ),
-            ]),
-          ),
+        InvoiceDesignPicker(cfg: c, onPick: (t) => setState(() => st.template = t)),
+        if (st.template != 'simple') DesignColors(color: st.color, onPick: (v) => setState(() => st.color = v)),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
           child: Row(children: [
