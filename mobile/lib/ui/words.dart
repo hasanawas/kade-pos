@@ -1395,7 +1395,6 @@ Prizes|ත්‍යාග|பரிசுக் கோப்பைகள்
 Signs|පුවරු|பலகைகள்
 Party|සාදය|விருந்து
 Scrap|පරණ යකඩ|பழைய இரும்பு
-Choose a picture|පින්තූරයක් තෝරන්න|படத்தைத் தேர்ந்தெடுக்க
 No picture found. You can take a photo instead.|පින්තූරයක් හම්බුණේ නැහැ. ෆොටෝ එකක් ගන්න පුළුවන්.|படம் கிடைக்கவில்லை. புகைப்படம் எடுக்கலாம்.
 Use the usual picture|සාමාන්‍ය පින්තූරය දාන්න|வழக்கமான படத்தைப் பயன்படுத்துக
 Change the picture|පින්තූරය වෙනස් කරන්න|படத்தை மாற்றுக
@@ -1416,4 +1415,24 @@ Building and tools|ගොඩනැගිලි සහ ආයුධ|கட்ட�
 Phones and office|ෆෝන් සහ කාර්යාලය|போன் மற்றும் அலுவலகம்
 Health, sport and fun|සෞඛ්‍ය, ක්‍රීඩා සහ විනෝදය|சுகாதாரம், விளையாட்டு, மகிழ்ச்சி
 Places, work and other|තැන්, වැඩ සහ වෙනත්|இடம், வேலை மற்றும் பிற
+Choose from Mudalali|Mudalali එකෙන් තෝරන්න|Mudalali இலிருந்து தேர்ந்தெடுக்க
+Photos of many things, ready to use|ලෑස්ති කරපු ෆොටෝ ගොඩක්|பயன்படுத்தத் தயாரான பல புகைப்படங்கள்
+Photos|ෆොටෝ|புகைப்படங்கள்
+Drawings|ඇඳපු පින්තූර|வரைபடங்கள்
+For this item|මේ බඩුවට|இந்தப் பொருளுக்கு
+For your business|ඔබේ ව්‍යාපාරයට|உங்கள் வணிகத்திற்கு
+Who took the photos|ෆොටෝ ගත්තේ කවුද|புகைப்படம் எடுத்தவர்கள்
+Thank you to the people who share these photos for everyone to use. We cut each one to a square and made it smaller.|හැමෝටම පාවිච්චි කරන්න මේ ෆොටෝ දුන්න අයට ස්තූතියි. අපි ඒවා හතරැස් කරලා පොඩි කළා.|அனைவரும் பயன்படுத்த இந்தப் புகைப்படங்களைப் பகிர்ந்தவர்களுக்கு நன்றி. அவற்றைச் சதுரமாக வெட்டிச் சிறிதாக்கினோம்.
+Meals and short eats|කෑම සහ ෂෝට් ඊට්ස්|உணவு மற்றும் சிற்றுண்டி
+Bakery and sweets|බේකරි සහ රසකැවිලි|பேக்கரி மற்றும் இனிப்பு
+Paper, gifts and events|කඩදාසි, තෑගි සහ උත්සව|காகிதம், பரிசு, விழா
+Meat, fish and eggs|මස්, මාළු සහ බිත්තර|இறைச்சி, மீன், முட்டை
+Dairy and groceries|කිරි සහ සිල්ලර බඩු|பால் மற்றும் மளிகை
+Beauty, health and baby|රූපලාවන්‍ය, සෞඛ්‍ය සහ ළදරු|அழகு, ஆரோக்கியம், குழந்தை
+Clothes, cloth and jewellery|ඇඳුම්, රෙදි සහ ආභරණ|உடை, துணி, நகை
+Phones, computers and electrical|ෆෝන්, කොම්පියුටර් සහ විදුලි බඩු|போன், கணினி, மின்சாதனம்
+Vehicles and parts|වාහන සහ කොටස්|வாகனங்கள் மற்றும் பாகங்கள்
+Building, hardware and home|ගොඩනැගිලි, හාඩ්වෙයා සහ ගෙදර|கட்டிடம், ஹார்டுவேர், வீடு
+Farm, plants and animals|ගොවිපළ, පැළ සහ සතුන්|பண்ணை, செடி, விலங்கு
+Services and places|සේවා සහ තැන්|சேவைகள் மற்றும் இடங்கள்
 ''';

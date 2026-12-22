@@ -1,3 +1,4 @@
+import 'picture_gallery.dart';
 import 'ui.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -138,7 +139,9 @@ class AboutScreen extends StatelessWidget {
           label: const Text('Tell another mudalali'),
           onPressed: () => SharePlus.instance.share(ShareParams(text: shareMessage, subject: 'Mudalali: $brandCaption')),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 6),
+        TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const PhotoCredits())), child: const Text('Who took the photos')),
+        const SizedBox(height: 6),
         const Text('Mudalali 1.0. Works without internet. Your data stays on this phone unless you back it up.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF5B6B7E))),
       ]),
     );

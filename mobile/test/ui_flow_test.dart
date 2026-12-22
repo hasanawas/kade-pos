@@ -7,11 +7,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kade_pos/data/businesses.dart';
 import 'package:kade_pos/data/industries.dart';
 import 'package:kade_pos/data/models.dart';
+import 'package:kade_pos/data/pictures.dart';
 import 'package:kade_pos/data/repo.dart';
 import 'package:kade_pos/main.dart';
 import 'package:kade_pos/ui/businesses_screen.dart';
 import 'package:kade_pos/ui/expenses_screen.dart';
 import 'package:kade_pos/ui/item_picker.dart';
+import 'package:kade_pos/ui/picture_gallery.dart';
 import 'package:kade_pos/ui/products_screen.dart';
 import 'package:kade_pos/ui/starter_list.dart';
 import 'package:kade_pos/ui/l10n.dart';
@@ -1198,6 +1200,14 @@ void main() {
     await snap('55-car-invoice');
   });
 
+  testWidgets('pictures: the app names who took each photo', (t) async {
+    await boot(t, BusinessType.grocery);
+    Navigator.push(t.element(find.byType(Scaffold).first), MaterialPageRoute<void>(builder: (_) => const PhotoCredits()));
+    await settle(t, 30);
+    expect(find.byType(ListTile), findsWidgets);
+    await snap('65-photo-credits');
+  });
+
   testWidgets('pictures: the ready list has pictures and every row can be changed', (t) async {
     final app = await boot(t, null);
     await pickKind(t, 'Shop owner', 'Bakery');
@@ -1221,12 +1231,18 @@ void main() {
     await t.tap(find.byTooltip('Change the picture').first);
     await settle(t, 20);
     await snap('62-picture-from');
-    await t.tap(find.text('Choose a picture'));
+    await t.tap(find.text('Choose from Mudalali'));
     await settle(t, 30);
+    expect(find.text('For this item'), findsOneWidget);
     await snap('63-pictures');
+    await t.tap(find.widgetWithText(ChoiceChip, 'Meals and short eats'));
+    await settle(t, 20);
+    expect(find.text('For this item'), findsNothing);
+    await snap('63-meals');
     await t.enterText(find.byType(TextField).last, 'croissant');
     await settle(t, 20);
-    await t.tap(find.byKey(const ValueKey('picture-1f950')));
+    await snap('63-search');
+    await t.tap(find.byKey(ValueKey('Photos ${photoAsset(photosFor('Croissant').first)}')));
     await settle(t, 30);
     expect(app.config!.ownReadyList.first.$2.first.photo, isNotEmpty);
     // Add one of your own, and take one off.

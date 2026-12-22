@@ -43,6 +43,8 @@ flutter:
     - assets/flags/
     # Pictures for the things people sell: Fluent Emoji by Microsoft (MIT).
     - assets/pictures/
+    # Real photos to pick from (Open Images, CC BY 2.0; CREDITS.txt names who took each).
+    - assets/photos/
   fonts:
     # The MUDALALI block letters and the big brand headings.
     - family: Outfit
