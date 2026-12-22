@@ -618,7 +618,6 @@ Send as a picture|පින්තූරයක් විදිහට යවන්
 The bill in your design, on WhatsApp or any app|ඔබේ මෝස්තරයෙන් බිල, WhatsApp හෝ ඕන ඇප් එකකින්|உங்கள் வடிவமைப்பில் பில், WhatsApp அல்லது எந்த ஆப்பிலும்
 Services|සේවා|சேவைகள்
 What is your business called?|ඔබේ ව්‍යාපාරයේ නම මොකක්ද?|உங்கள் வணிகத்தின் பெயர் என்ன?
-I have a small hotel|මට පොඩි හෝටලයක් තියෙනවා|எனக்கு சிறிய ஹோட்டல் உள்ளது
 Rice and curry, tea, short eats, café|බත්, තේ, කෙටි කෑම, කැෆේ|சோறு கறி, தேநீர், சிற்றுண்டி, கஃபே
 I have a salon|මට සැලෝන් එකක් තියෙනවා|எனக்கு சலூன் உள்ளது
 Haircuts, beauty, bridal|කොණ්ඩය කැපීම, රූපලාවන්‍ය, මනාලියන්|முடி வெட்டுதல், அழகு, மணப்பெண் அலங்காரம்
@@ -636,14 +635,13 @@ Save {0}|{0} ක් සේව් කරන්න|{0} சேமி
 Already added|දැනටමත් දාලා|ஏற்கனவே உள்ளது
 Count|ගාණ|எண்ணிக்கை
 You can add your own later with Add item.|පස්සේ "බඩුවක් එකතු කරන්න" එකෙන් ඔබේ දේවල් දාන්න පුළුවන්.|பிறகு "பொருள் சேர்" மூலம் உங்களுடையதைச் சேர்க்கலாம்.
-Small hotels|පොඩි හෝටල්|சிறிய ஹோட்டல்கள்
+Hotels|හෝටල්|ஹோட்டல்கள்
 Salons|සැලෝන්|சலூன்கள்
-Small suppliers|පොඩි සැපයුම්කරුවෝ|சிறிய சப்ளையர்கள்
 Sell to customers|පාරිභෝගිකයන්ට විකුණනවා|வாடிக்கையாளர்களுக்கு விற்பனை
 Supply shops|කඩවලට සපයනවා|கடைகளுக்கு சப்ளை
-Small hotel|පොඩි හෝටලය|சிறிய ஹோட்டல்
+Hotel|හෝටලය|ஹோட்டல்
 Salon|සැලෝන්|சலூன்
-Small shop|පොඩි කඩය|சிறிய கடை
+Shop|කඩය|கடை
 Something else|වෙන දෙයක්|வேறு ஏதாவது
 Rice and curry, tea, café|බත්, තේ, කැෆේ|சோறு கறி, தேநீர்
 Hair, beauty, bridal|කොණ්ඩය, රූපලාවන්‍ය|முடி, அழகு, மணப்பெண்
@@ -655,6 +653,6 @@ What you call the things you sell|ඔබ විකුණන දේවල් ව�
 kg left|kg තියෙන ගාණ|kg உள்ளது
 Per kg|1 kg මිල|1 kg விலை
 Home business|ගෙදර ව්‍යාපාරය|வீட்டு வணிகம்
-Small shops|පොඩි කඩ|சிறிய கடைகள்
 Home businesses and more|ගෙදර ව්‍යාපාර සහ තව|வீட்டு வணிகம், மேலும்
+Sell by the piece or by the kg, and see how many are left.|ගෙඩියට හෝ kg වලින් විකුණන්න, කීයක් ඉතුරුද බලන්න.|எண்ணிக்கையிலோ kg கணக்கிலோ விற்கவும், எத்தனை மீதம் என்று பார்க்கவும்.
 ''';

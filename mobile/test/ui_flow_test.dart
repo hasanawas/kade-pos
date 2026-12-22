@@ -896,7 +896,7 @@ void main() {
     expect((await t.runAsync(() => app.repo.config()))!.billDesign, 'plain', reason: 'saved');
   });
 
-  testWidgets('hotel, salon, small shop: first page, ready list, first bill', (t) async {
+  testWidgets('hotel, salon, shop: first page, ready list, first bill', (t) async {
     for (final (type, name, items) in [
       (BusinessType.restaurant, 'Hotel Sampath', ['Plain tea', 'Chicken kottu', 'Water bottle']),
       (BusinessType.services, 'Salon Nimali', ['Haircut (men)', 'Facial']),

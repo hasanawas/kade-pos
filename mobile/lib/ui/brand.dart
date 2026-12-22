@@ -126,10 +126,10 @@ class AboutScreen extends StatelessWidget {
         const SizedBox(height: 14),
         Text('Who it is for', style: text.titleMedium),
         const SizedBox(height: 4),
-        row(Icons.restaurant, 'Small hotels', 'Bills in a few taps, many open bills, and a credit book.'),
+        row(Icons.restaurant, 'Hotels', 'Bills in a few taps, many open bills, and a credit book.'),
         row(Icons.content_cut, 'Salons', 'Your services and prices, bills to send, and what you earn.'),
-        row(Icons.storefront, 'Small shops', 'A few things to sell, like eggs and chicken, by the piece or the kg.'),
-        row(Icons.local_shipping, 'Small suppliers', 'Take orders from shops, make products, deliver and collect.'),
+        row(Icons.storefront, 'Shops', 'Sell by the piece or by the kg, and see how many are left.'),
+        row(Icons.local_shipping, 'Suppliers', 'Take orders from shops, make products, deliver and collect.'),
         row(Icons.home_work, 'Home businesses and more', 'Orders, bills and profit for anything you make or do.'),
         const SizedBox(height: 18),
         FilledButton.icon(

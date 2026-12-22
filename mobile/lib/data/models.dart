@@ -558,8 +558,8 @@ enum BusinessType { grocery, restaurant, retail, services, manufacturer, home }
 
 extension BusinessTypeX on BusinessType {
   String get label => switch (this) {
-        BusinessType.grocery => 'Small shop',
-        BusinessType.restaurant => 'Small hotel',
+        BusinessType.grocery => 'Shop',
+        BusinessType.restaurant => 'Hotel',
         BusinessType.retail => 'Something else',
         BusinessType.services => 'Salon',
         BusinessType.manufacturer => 'Supplier',
