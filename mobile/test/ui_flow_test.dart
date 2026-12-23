@@ -14,6 +14,7 @@ import 'package:kade_pos/ui/businesses_screen.dart';
 import 'package:kade_pos/ui/expenses_screen.dart';
 import 'package:kade_pos/ui/item_picker.dart';
 import 'package:kade_pos/ui/picture_gallery.dart';
+import 'package:kade_pos/ui/accounts_screen.dart';
 import 'package:kade_pos/ui/products_screen.dart';
 import 'package:kade_pos/ui/starter_list.dart';
 import 'package:kade_pos/ui/l10n.dart';
@@ -166,7 +167,7 @@ void main() {
     // No PIN lock: the app opens straight on Home.
     final app = await boot(t, BusinessType.grocery);
     expect(find.textContaining('Sales today'), findsOneWidget);
-    for (final b in ['New bill', 'Credit book', 'Items', 'Send bill', 'Profit today', 'Customers owe you']) {
+    for (final b in ['New bill', 'Credit book', 'Items', 'Send bill', 'Your money', 'Money received', 'Customers owe you']) {
       expect(find.text(b, skipOffstage: false), findsOneWidget, reason: b);
     }
     await snap('00-home');
@@ -579,8 +580,20 @@ void main() {
     expect(find.byType(SegmentedButton<Portal>), findsOneWidget);
     expect(find.widgetWithText(NavigationDestination, 'Orders'), findsOneWidget);
     expect(find.widgetWithText(NavigationDestination, 'Credit'), findsNothing);
-    expect(find.text('2 orders'), findsOneWidget);
+    // The money for the month is open; Today shows the day's. The lines add up to the profit.
+    for (final (tab, range) in [('This month', Period.thisMonth.range), ('Today', Period.today.range)]) {
+      await tapVisible(t, find.text(tab));
+      await settle(t);
+      final a = (await t.runAsync(() => app.repo.accounts(range.$1, range.$2)))!;
+      expect(a.income + a.vat - a.vat - a.cogs - a.expenseTotal, a.netProfit);
+      expect(find.text(app.money(a.netProfit.abs())), findsWidgets, reason: tab);
+      expect(find.text(app.money(a.inTotal)), findsWidgets, reason: tab);
+      expect(find.text(app.money(a.toCollect)), findsWidgets, reason: tab);
+    }
     await snap('26-both-supplier');
+    await t.scrollUntilVisible(find.text('2 orders'), 200, scrollable: find.byType(Scrollable).first);
+    await t.scrollUntilVisible(find.text('My shop'), -200, scrollable: find.byType(Scrollable).first);
+    await settle(t);
 
     await t.tap(find.text('My shop'));
     await settle(t, 20);

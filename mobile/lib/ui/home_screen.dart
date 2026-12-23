@@ -38,7 +38,8 @@ typedef _Home = ({
   List<Product> fresh,
   int billsToday,
   int owing,
-  bool typed,
+  bool typedToday,
+  bool typedMonth,
 });
 
 /// The first page: sales on top, the four things done most, the main numbers, one small chart and the latest bills.
@@ -53,6 +54,7 @@ class HomeScreen extends StatelessWidget {
     final span = shop ? today : month;
     final credit = await repo.customerBalances();
     final unpaid = await repo.invoices(kind: InvoiceKind.invoice);
+    final services = app.config!.type == BusinessType.services;
     return (
       today: await repo.accounts(today.$1, today.$2),
       month: await repo.accounts(month.$1, month.$2),
@@ -68,7 +70,8 @@ class HomeScreen extends StatelessWidget {
         for (final e in credit.entries) if (e.value > 0) e.key,
         for (final i in unpaid) if (!i.cancelled && i.balanceCents > 0) i.customerId ?? i.customerName,
       }.length,
-      typed: shop && await repo.hasUnknownCosts(today.$1, today.$2, services: app.config!.type == BusinessType.services),
+      typedToday: await repo.hasUnknownCosts(today.$1, today.$2, services: services),
+      typedMonth: await repo.hasUnknownCosts(month.$1, month.$2, services: services),
     );
   }
 
@@ -114,6 +117,7 @@ class HomeScreen extends StatelessWidget {
             _header(context, app, d),
             const SizedBox(height: 12),
             ShortcutGrid(quick.take(4).toList(), strongFirst: true, iconSize: 54),
+            if (d != null && !fresh && app.isManager) _MoneyCard(d, open: open),
             // A new business sees the steps to start, not a page of zeros. Later only the next step shows.
             if (d != null && app.isOwner && !cfg.hideGuide) _Guide(counts: d.counts, full: fresh, onSell: portal == Portal.shop && f.retail ? sell : (f.orders ? newOrder : () => open(const InvoiceEditor(kind: InvoiceKind.invoice)))),
             if (d != null && !fresh) ...[
@@ -144,7 +148,7 @@ class HomeScreen extends StatelessWidget {
                   ]),
                 ),
               ],
-              if (app.isManager) StatGrid(_boxes(app, d, open, orders).take(4).toList()),
+              if (app.isManager) StatGrid(_boxes(app, d, open, orders)),
               if (app.isManager) ...[
                 SectionHead('Sales this week', link: 'See stats', onTap: () => open(const StatsScreen())),
                 FlatCard(
@@ -224,7 +228,7 @@ class HomeScreen extends StatelessWidget {
               if (s.other > 0) part('Card and bank', s.other),
               part('On credit', s.unpaid),
             ] else ...[
-              part('Received', s.cash + s.other),
+              part('Paid', s.cash + s.other),
               part('Not paid yet', s.unpaid),
             ],
           ]),
@@ -232,39 +236,129 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  /// The main numbers for this kind of business, most useful first.
+  /// What suppliers and home businesses need next to the money: the work waiting and the stock.
   List<StatBox> _boxes(AppState app, _Home d, void Function(Widget) open, VoidCallback orders) {
     final f = app.features;
     final portal = app.portal;
-    String people(int n, String one, String many) => n == 0 ? 'Nobody owes you' : '$n ${n == 1 ? one : many}';
     final low = d.counts.lowStock;
-    final stock = StatBox(portal == Portal.home ? 'Items you have' : (portal == Portal.supplier ? 'Products' : 'Items left'), Icons.inventory_2, '${d.counts.products} ${d.counts.products == 1 ? 'item' : 'items'}',
+    final stock = StatBox(portal == Portal.home ? 'Items you have' : 'Products', Icons.inventory_2, '${d.counts.products} ${d.counts.products == 1 ? 'item' : 'items'}',
         low == 0 ? 'Nothing is low' : '$low running low', noteColor: low == 0 ? null : inkRed, onTap: () => open(f.stock ? const StockScreen() : const ProductsScreen()));
-    final monthProfit = StatBox('Profit this month', Icons.trending_up, app.money(d.month.netProfit), 'After costs', noteColor: d.month.netProfit < 0 ? inkRed : null, onTap: () => open(const StatsScreen()));
-    final advanceDue = d.orders.fold<int>(0, (s, o) => s + o.balanceCents);
     return switch (portal) {
-      Portal.shop => [
-          StatBox('Profit today', Icons.trending_up, app.money(d.today.netProfit), d.typed ? 'Some costs not known' : 'After costs', onTap: () => open(const StatsScreen())),
-          if (f.credit || f.invoices)
-            StatBox('Customers owe you', Icons.menu_book, app.money(d.today.toCollect), people(d.owing, 'customer', 'customers'), onTap: () => open(const CustomersScreen(owing: true))),
-          if (f.expenses) StatBox('Expenses today', Icons.account_balance_wallet, app.money(d.today.expenseTotal), d.today.expenses.isEmpty ? 'None added' : d.today.expenses.keys.take(2).join(', '), onTap: () => open(const ExpensesScreen())),
-          monthProfit,
-          StatBox('Sales this month', Icons.calendar_month, app.money(d.month.income + d.month.vat), 'All bills', onTap: () => open(const StatsScreen())),
-        ],
+      Portal.shop => const [],
       Portal.supplier => [
           if (f.orders)
             StatBox('To deliver', Icons.local_shipping, '${d.orders.length} ${d.orders.length == 1 ? 'order' : 'orders'}', app.money(d.orders.fold(0, (s, o) => s + o.totalCents)), onTap: orders),
-          StatBox('Shops owe you', Icons.payments, app.money(d.month.toCollect), people(d.owing, 'shop', 'shops'), onTap: () => open(const CustomersScreen(owing: true))),
           stock,
-          monthProfit,
         ],
       Portal.home => [
           StatBox('Next order', Icons.event_note, d.orders.isEmpty ? 'None' : (d.orders.first.dueDate == null ? 'No date' : friendlyDay(d.orders.first.dueDate!)), d.orders.isEmpty ? 'No orders waiting' : 'For ${d.orders.first.customerName}', onTap: orders),
-          StatBox('Still to collect', Icons.payments, app.money(d.month.toCollect + advanceDue), 'Orders and bills', onTap: () => open(const InvoicesScreen(initialKind: InvoiceKind.invoice, initialStatus: 'owing'))),
-          monthProfit,
           stock,
         ],
     };
+  }
+}
+
+/// The money, today or this month: what was sold, what it cost, and what is left. The lines add up to the profit.
+/// Under them, the money that came in and what is owed both ways.
+class _MoneyCard extends StatefulWidget {
+  final _Home d;
+  final void Function(Widget) open;
+  const _MoneyCard(this.d, {required this.open});
+  @override
+  State<_MoneyCard> createState() => _MoneyCardState();
+}
+
+class _MoneyCardState extends State<_MoneyCard> {
+  /// Kept while the app is open. Shops start with today, the others with the month, as at the top of the page.
+  static final _month = <String, bool>{};
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    final d = widget.d, open = widget.open, f = app.features, portal = app.portal;
+    final key = '${app.business?.id}-${portal.name}';
+    final month = _month[key] ?? portal != Portal.shop;
+    final a = month ? d.month : d.today;
+    final profit = a.netProfit;
+    final toCollect = a.toCollect + (portal == Portal.home ? d.orders.fold<int>(0, (s, o) => s + o.balanceCents) : 0);
+
+    Widget line(String label, int cents, {bool minus = false, VoidCallback? onTap}) => InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            child: Row(children: [
+              Expanded(child: Text(label, style: const TextStyle(fontSize: 15, color: brandText))),
+              const SizedBox(width: 10),
+              Text('${minus && cents > 0 ? '− ' : ''}${app.money(cents)}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: brandText)),
+            ]),
+          ),
+        );
+    Widget box(String label, int cents, VoidCallback onTap, {Color? color}) => Expanded(
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                Text(label, maxLines: 3, style: const TextStyle(fontSize: 13, height: 1.2, color: inkSoft)),
+                const SizedBox(height: 4),
+                FittedBox(fit: BoxFit.scaleDown, child: Text(app.money(cents), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: color ?? brandText))),
+              ]),
+            ),
+          ),
+        );
+    const rule = VerticalDivider(width: 1, thickness: 1, color: hairline);
+    return Column(children: [
+      SectionHead('Your money', link: 'See all', onTap: () => open(const AccountsScreen())),
+      FlatCard(
+        child: Column(children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
+            child: SizedBox(
+              width: double.infinity,
+              child: SegmentedButton<bool>(
+                showSelectedIcon: false,
+                segments: const [ButtonSegment(value: false, label: Text('Today')), ButtonSegment(value: true, label: Text('This month'))],
+                selected: {month},
+                onSelectionChanged: (v) => setState(() => _month[key] = v.first),
+              ),
+            ),
+          ),
+          line('Sales', a.income + a.vat, onTap: () => open(const StatsScreen())),
+          if (a.vat != 0) line('VAT to pay', a.vat, minus: true),
+          if (a.cogs != 0) line('Cost of what you sold', a.cogs, minus: true),
+          if (f.expenses || a.expenseTotal != 0) line('Expenses', a.expenseTotal, minus: true, onTap: () => open(const ExpensesScreen())),
+          Container(
+            color: profit < 0 ? const Color(0xFFFDECEA) : mint,
+            margin: const EdgeInsets.only(top: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            child: Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(profit < 0 ? 'Loss' : 'Profit', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: brandText)),
+                  if (month ? d.typedMonth : d.typedToday) const Text('Some costs not known', style: TextStyle(fontSize: 13, color: inkAmber)),
+                ]),
+              ),
+              const SizedBox(width: 10),
+              ConstrainedBox(constraints: const BoxConstraints(maxWidth: 200), child: FittedBox(fit: BoxFit.scaleDown, child: Text(app.money(profit.abs()), style: TextStyle(fontSize: 23, fontWeight: FontWeight.w800, color: profit < 0 ? inkRed : inkTeal)))),
+            ]),
+          ),
+          IntrinsicHeight(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              box('Money received', a.inTotal, () => open(const AccountsScreen(initialTab: 1))),
+              if (f.credit || f.invoices || toCollect > 0) ...[
+                rule,
+                box(switch (portal) { Portal.shop => 'Customers owe you', Portal.supplier => 'Shops owe you', Portal.home => 'Still to collect' }, toCollect,
+                    () => open(portal == Portal.home ? const InvoicesScreen(initialKind: InvoiceKind.invoice, initialStatus: 'owing') : const CustomersScreen(owing: true)), color: toCollect > 0 ? inkAmber : null),
+              ],
+              if (f.suppliers || a.toPay > 0) ...[
+                rule,
+                box('You owe suppliers', a.toPay, () => open(const AccountsScreen(initialTab: 2)), color: a.toPay > 0 ? inkRed : null),
+              ],
+            ]),
+          ),
+        ]),
+      ),
+    ]);
   }
 }
 
