@@ -140,7 +140,7 @@ class _StarterListState extends State<StarterList> {
   }
 
   Future<void> picture(int group, ReadyItem i) async {
-    final b = await pickPhoto(context, canRemove: i.photo.isNotEmpty);
+    final b = await pickPhoto(context, canRemove: i.photo.isNotEmpty, name: i.name);
     if (b == null || !mounted) return;
     final list = groups[group].$2;
     list[list.indexOf(i)] = i.change(photo: b.isEmpty ? '' : base64Encode(b));
@@ -335,7 +335,7 @@ class _RowSheetState extends State<_RowSheet> {
               InkWell(
                 borderRadius: BorderRadius.circular(16),
                 onTap: () async {
-                  final b = await pickPhoto(context, canRemove: photo.isNotEmpty);
+                  final b = await pickPhoto(context, canRemove: photo.isNotEmpty, name: name.text);
                   if (b != null && mounted) setState(() => photo = b.isEmpty ? '' : base64Encode(b));
                 },
                 child: Column(children: [

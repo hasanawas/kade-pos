@@ -7,12 +7,13 @@ import 'ui.dart';
 
 /// Takes a photo with the camera or picks one from the gallery, made small enough
 /// to keep the phone's database light (about 600 pixels, JPEG).
-Future<Uint8List?> pickPhoto(BuildContext context, {bool canRemove = false}) async {
+/// [name] is the item it is for, so photos that suit it come first.
+Future<Uint8List?> pickPhoto(BuildContext context, {bool canRemove = false, String name = ''}) async {
   final source = await showModalBottomSheet<Object>(
     context: context,
     builder: (c) => SafeArea(
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        ListTile(leading: const Icon(Icons.emoji_symbols), title: const Text('Choose a picture'), onTap: () => Navigator.pop(c, 'picture')),
+        ListTile(leading: const Icon(Icons.collections), title: const Text('Choose from Mudalali'), subtitle: const Text('Photos of many things, ready to use'), onTap: () => Navigator.pop(c, 'picture')),
         ListTile(leading: const Icon(Icons.photo_camera), title: const Text('Take a photo'), onTap: () => Navigator.pop(c, ImageSource.camera)),
         ListTile(leading: const Icon(Icons.photo_library), title: const Text('Choose from gallery'), onTap: () => Navigator.pop(c, ImageSource.gallery)),
         if (canRemove) ListTile(leading: const Icon(Icons.undo), title: const Text('Use the usual picture'), onTap: () => Navigator.pop(c, 'remove')),
@@ -21,7 +22,7 @@ Future<Uint8List?> pickPhoto(BuildContext context, {bool canRemove = false}) asy
   );
   if (source == null) return null;
   if (source == 'remove') return Uint8List(0);
-  if (source == 'picture') return context.mounted ? await Navigator.push<Uint8List>(context, MaterialPageRoute(builder: (_) => const PictureGallery())) : null;
+  if (source == 'picture') return context.mounted ? await Navigator.push<Uint8List>(context, MaterialPageRoute(builder: (_) => PictureGallery(name: name))) : null;
   final f = await ImagePicker().pickImage(source: source as ImageSource, maxWidth: 600, maxHeight: 600, imageQuality: 75);
   return f == null ? null : await f.readAsBytes();
 }

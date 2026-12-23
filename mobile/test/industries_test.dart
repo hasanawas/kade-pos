@@ -6,6 +6,7 @@ import 'package:kade_pos/data/industries.dart';
 import 'package:kade_pos/data/industry_list.dart';
 import 'package:kade_pos/data/models.dart';
 import 'package:kade_pos/data/picture_words.dart';
+import 'package:kade_pos/data/photo_words.dart';
 import 'package:kade_pos/data/pictures.dart';
 import 'package:kade_pos/data/repo.dart';
 import 'package:kade_pos/data/db.dart';
@@ -39,7 +40,7 @@ void main() {
     addTearDown(() => appLang = AppLang.en);
     for (final l in [AppLang.si, AppLang.ta]) {
       appLang = l;
-      for (final (g, _) in pictureWords) {
+      for (final (g, _) in photoWords) {
         expect(tr(g), isNot(g), reason: '${l.name}: $g');
       }
       for (final i in industries) {
@@ -69,6 +70,28 @@ void main() {
     expect(pictureFor('Cup cakes (box of 12)'), pictureFor('Cup cake'));
     expect(pictureFor('බිත්තර'), pictureFor('Eggs'), reason: 'typed in Sinhala');
     expect(pictureFor('Qwerty'), isNull);
+  });
+
+  test('photos to choose from are in the app, named, and found by an item\'s name', () {
+    final credits = {for (final l in File('assets/photos/CREDITS.txt').readAsLinesSync()) int.parse(l.split('|').first): l.split('|')};
+    for (final (_, rows) in photoWords) {
+      for (final (_, ids) in rows) {
+        for (final id in ids) {
+          expect(File(photoAsset(id)).existsSync(), isTrue, reason: '$id');
+          expect(credits[id], hasLength(4), reason: '$id');
+        }
+      }
+    }
+    expect(photosFor('Special fish bun'), photosFor('Bun'));
+    expect(photosFor('බිත්තර'), photosFor('Eggs'));
+    expect(photosFor('Qwerty'), isEmpty);
+    expect(wordsMatch('ice', 'rice'), isFalse);
+    expect(wordsMatch('ice', 'ice cream'), isTrue);
+    final names = {for (final i in industries) for (final (_, l) in i.readyList(materials: true)) for (final x in l) x.name};
+    final none = [for (final n in names) if (photosFor(n).isEmpty) n]..sort();
+    // ignore: avoid_print
+    print('${names.length - none.length} of ${names.length} ready items have a photo. None for: ${none.join(', ')}');
+    expect(none.length, lessThan(names.length * 0.3));
   });
 
   test('a changed ready list is kept, and another industry starts afresh', () {

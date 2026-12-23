@@ -261,7 +261,7 @@ class _ProductFormState extends State<ProductForm> {
           InkWell(
             borderRadius: BorderRadius.circular(16),
             onTap: () async {
-              final b = await pickPhoto(context, canRemove: photo != null);
+              final b = await pickPhoto(context, canRemove: photo != null, name: name.text);
               if (b == null) return;
               setState(() {
                 photo = b.isEmpty ? null : b;
