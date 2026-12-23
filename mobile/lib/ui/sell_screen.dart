@@ -1006,9 +1006,9 @@ class _TablesScreenState extends State<TablesScreen> {
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(label, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
               const Spacer(),
-              Text(busy ? app.money(total) : 'Free', style: TextStyle(color: busy ? inkAmber : inkAccent)),
+              Text(busy ? app.money(total) : 'Free', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: busy ? inkAmber : inkAccent)),
             ]),
           ),
         ),
@@ -1019,7 +1019,8 @@ class _TablesScreenState extends State<TablesScreen> {
       appBar: AppBar(title: const Text('Tables and orders')),
       body: GridView(
         padding: const EdgeInsets.all(12),
-        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 140, mainAxisExtent: 84, crossAxisSpacing: 10, mainAxisSpacing: 10),
+        // Grows with the phone's letter size, so large letters are not cut.
+        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 140, mainAxisExtent: 34 + MediaQuery.textScalerOf(context).scale(50), crossAxisSpacing: 10, mainAxisSpacing: 10),
         children: [
           tile('Takeaway', null, () => Navigator.pop(context, Cart())),
           for (final n in names)

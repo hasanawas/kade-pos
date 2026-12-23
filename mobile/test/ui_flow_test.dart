@@ -49,7 +49,7 @@ Future<void> loadFonts() async {
     await l.load();
   }
 
-  const mf = '/opt/sdk/flutter/bin/cache/artifacts/material_fonts';
+  final mf = '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts';
   await load('Roboto', ['$mf/Roboto-Regular.ttf', '$mf/Roboto-Medium.ttf', '$mf/Roboto-Bold.ttf']);
   for (final l in ['Sinhala', 'Tamil']) {
     await load('Noto Sans $l', ['/usr/share/fonts/truetype/noto/NotoSans$l-Regular.ttf', '/usr/share/fonts/truetype/noto/NotoSans$l-Bold.ttf']);
@@ -150,6 +150,12 @@ void main() {
     await t.tap(find.textContaining('Tables'));
     await settle(t);
     await snap('02-tables');
+    t.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    await settle(t, 3);
+    expect(t.takeException(), isNull, reason: 'the tables page must fit large letters');
+    t.platformDispatcher.clearTextScaleFactorTestValue();
+    await settle(t, 3);
     await t.tap(find.text('Table 3'));
     await settle(t);
 
