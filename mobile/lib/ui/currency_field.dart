@@ -11,9 +11,9 @@ class Flag extends StatelessWidget {
         width: 30,
         height: 22,
         clipBehavior: Clip.antiAlias,
-        foregroundDecoration: BoxDecoration(border: Border.all(color: Colors.black12), borderRadius: BorderRadius.circular(4)),
+        foregroundDecoration: BoxDecoration(border: Border.all(color: hairline), borderRadius: BorderRadius.circular(4)),
         decoration: BoxDecoration(borderRadius: BorderRadius.circular(4)),
-        child: countryById(id) == null ? const Icon(Icons.public, size: 22, color: Colors.grey) : Image.asset('assets/flags/$id.png', fit: BoxFit.cover),
+        child: countryById(id) == null ? Icon(Icons.public, size: 22, color: inkSoft) : Image.asset('assets/flags/$id.png', fit: BoxFit.cover),
       );
 }
 
@@ -41,7 +41,7 @@ class _CurrencyFieldState extends State<CurrencyField> {
         const SizedBox(width: 12),
         Expanded(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis)),
         const SizedBox(width: 8),
-        Text(money, style: const TextStyle(color: Color(0xFF5B6B7E), fontSize: 14)),
+        Text(money, style: TextStyle(color: inkSoft, fontSize: 14)),
       ]);
 
   @override

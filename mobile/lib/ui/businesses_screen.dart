@@ -37,8 +37,8 @@ class BusinessesScreen extends StatelessWidget {
         for (final b in app.businesses)
           ListTile(
             leading: CircleAvatar(
-              backgroundColor: brandPrimary.withValues(alpha: 0.1),
-              child: Icon(businessIcon(b.type), color: brandPrimary),
+              backgroundColor: inkNavy.withValues(alpha: 0.1),
+              child: Icon(businessIcon(b.type), color: inkNavy),
             ),
             title: Text(b.name, style: const TextStyle(fontWeight: FontWeight.w600)),
             subtitle: Text(b.type.label),

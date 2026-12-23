@@ -1,18 +1,13 @@
 import 'package:provider/provider.dart';
 
 import '../state/app_state.dart';
-import 'common.dart';
+import 'look.dart';
 import 'ui.dart';
 
 /// Changes the language and redraws every open page where it is, so nothing typed is lost.
 Future<void> _use(BuildContext context, AppLang l) {
   final saved = context.read<AppState>().setLang(l);
-  void redraw(Element e) {
-    e.markNeedsBuild();
-    e.visitChildren(redraw);
-  }
-
-  WidgetsBinding.instance.rootElement?.visitChildren(redraw);
+  redrawApp();
   return saved;
 }
 
@@ -34,7 +29,7 @@ Future<void> chooseLanguage(BuildContext context) => showModalBottomSheet<void>(
             ),
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 4, 24, 20),
-            child: Text('Bills you send to customers stay in English.', style: TextStyle(color: Colors.grey.shade700)),
+            child: Text('Bills you send to customers stay in English.', style: TextStyle(color: inkSoft)),
           ),
         ]),
       ),

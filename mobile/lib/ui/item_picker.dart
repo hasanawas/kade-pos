@@ -122,7 +122,7 @@ class _ItemPickerState extends State<ItemPicker> {
                     ListTile(
                       selected: picked.containsKey(p.id),
                       selectedTileColor: brandSecondary.withValues(alpha: 0.1),
-                      selectedColor: brandText,
+                      selectedColor: ink,
                       leading: ProductThumb(photos[p.id], name: p.name),
                       title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w600)),
                       subtitle: Text('${app.money(widget.price(p))}${p.unit == 'each' ? '' : ' per ${p.unit}'}'),

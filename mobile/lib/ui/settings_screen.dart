@@ -15,6 +15,7 @@ import 'industry_picker.dart';
 import 'currency_field.dart';
 import 'stock_screen.dart';
 import 'language.dart';
+import 'look.dart';
 import 'invoice_settings.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -40,6 +41,7 @@ class SettingsScreen extends StatelessWidget {
           ListTile(leading: const Icon(Icons.history), title: const Text('History of changes'), subtitle: const Text('Cancelled bills, returns, item changes'), onTap: () => open(const AuditScreen())),
         ] else
           const ListTile(leading: Icon(Icons.lock), title: Text('Only the owner can change settings')),
+        ListTile(leading: Icon(appLook.icon), title: const Text('Dark or normal'), subtitle: Text(appLook.label), onTap: () => chooseLook(context)),
         ListTile(leading: const Icon(Icons.translate), title: const Text('Language'), subtitle: Text(appLang.label), onTap: () => chooseLanguage(context)),
         ListTile(leading: const Icon(Icons.info_outline), title: const Text('About Mudalali'), subtitle: const Text(brandCaption), onTap: () => open(const AboutScreen())),
       ]),
@@ -95,9 +97,9 @@ class _BusinessSettingsState extends State<BusinessSettings> {
         CurrencyField(country: c.country, symbol: c.currency, onChanged: (country, symbol) => c
           ..country = country
           ..currency = symbol),
-        const Padding(
+        Padding(
           padding: EdgeInsets.fromLTRB(4, 6, 4, 8),
-          child: Text('This changes the sign on every price and bill. It does not convert the amounts.', style: TextStyle(color: Colors.grey, fontSize: 13)),
+          child: Text('This changes the sign on every price and bill. It does not convert the amounts.', style: TextStyle(color: inkSoft, fontSize: 13)),
         ),
         head('Receipts'),
         f('receiptHeader', 'Extra line at the top of receipts'),
@@ -397,7 +399,7 @@ class BackupSettings extends StatelessWidget {
         ),
         const SizedBox(height: 40),
         TextButton.icon(
-          style: TextButton.styleFrom(foregroundColor: Colors.red.shade700),
+          style: TextButton.styleFrom(foregroundColor: inkRed),
           icon: const Icon(Icons.delete_forever),
           label: const Text('Delete this business'),
           onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BusinessesScreen(manage: true))),
@@ -419,9 +421,9 @@ class GoogleSyncCard extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            Icon(on ? Icons.cloud_done : Icons.cloud_outlined, color: on ? brandSecondary : brandPrimary, size: 28),
+            Icon(on ? Icons.cloud_done : Icons.cloud_outlined, color: on ? brandSecondary : inkNavy, size: 28),
             const SizedBox(width: 10),
-            const Expanded(child: Text('Automatic backup to Google', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: brandPrimary))),
+            Expanded(child: Text('Automatic backup to Google', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: inkNavy))),
           ]),
           const SizedBox(height: 8),
           if (!on) ...[
@@ -451,7 +453,7 @@ class GoogleSyncCard extends StatelessWidget {
                     : app.cloudSyncedAt == null
                         ? 'Not saved yet'
                         : 'Last saved ${uiDate('d MMM, h:mm a').format(app.cloudSyncedAt!.toLocal())}',
-                style: TextStyle(color: app.syncError != null ? Colors.red.shade700 : Colors.black54)),
+                style: TextStyle(color: app.syncError != null ? inkRed : inkSoft)),
             const SizedBox(height: 12),
             Row(children: [
               Expanded(
@@ -497,8 +499,8 @@ class _LogoPickerState extends State<LogoPicker> {
         Container(
           width: 64,
           height: 64,
-          decoration: BoxDecoration(border: Border.all(color: Colors.grey.shade300), borderRadius: BorderRadius.circular(8)),
-          child: snap.data == null ? const Icon(Icons.image_outlined, color: Colors.grey) : Image.memory(snap.data!, fit: BoxFit.contain),
+          decoration: BoxDecoration(border: Border.all(color: hairline), borderRadius: BorderRadius.circular(8)),
+          child: snap.data == null ? Icon(Icons.image_outlined, color: inkSoft) : Image.memory(snap.data!, fit: BoxFit.contain),
         ),
         const SizedBox(width: 12),
         Expanded(

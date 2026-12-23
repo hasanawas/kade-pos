@@ -9,6 +9,7 @@ import 'state/app_state.dart';
 import 'ui/common.dart';
 import 'ui/home_shell.dart';
 import 'ui/login_screen.dart';
+import 'ui/look.dart';
 import 'ui/setup_screen.dart';
 import 'ui/brand.dart';
 import 'ui/theme.dart';
@@ -81,8 +82,30 @@ class SplashScreen extends StatelessWidget {
       );
 }
 
-class KadePosApp extends StatelessWidget {
+class KadePosApp extends StatefulWidget {
   const KadePosApp({super.key});
+  @override
+  State<KadePosApp> createState() => _KadePosAppState();
+}
+
+class _KadePosAppState extends State<KadePosApp> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// The phone went dark or light by itself, for example at night.
+  @override
+  void didChangePlatformBrightness() {
+    if (appLook == AppLook.phone) redrawApp();
+  }
 
   @override
   Widget build(BuildContext context) {

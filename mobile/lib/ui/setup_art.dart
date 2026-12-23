@@ -1,5 +1,4 @@
 import '../data/models.dart';
-import 'common.dart';
 import 'ui.dart';
 
 /// The small picture on each first-page card: a shop, a delivery truck, or both.

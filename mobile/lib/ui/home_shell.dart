@@ -218,10 +218,10 @@ class _MoreScreenState extends State<MoreScreen> {
         if (app.isOwner && app.cloudEmail == null && _backupDue(cfg.lastBackupAt) && q.isEmpty)
           FlatCard(
             margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            color: const Color(0xFFFFF8E6),
-            border: const Color(0xFFF3E2B3),
+            color: tintAmber,
+            border: amberEdge,
             child: ListTile(
-              leading: const Icon(Icons.backup, color: inkAmber),
+              leading: Icon(Icons.backup, color: inkAmber),
               title: Text(cfg.lastBackupAt.isEmpty ? 'No backup yet' : 'Last backup was over a week ago', style: const TextStyle(fontWeight: FontWeight.w700)),
               subtitle: const Text('Save a copy in case the phone is lost'),
               onTap: () => open(const BackupSettings()),

@@ -207,7 +207,7 @@ class _SellScreenState extends State<SellScreen> {
         for (final o in _others(c)) chip(o['label'] as String, Cart.decode(o['cart_json'] as String).totalCents(service), false, () => switchBill(app, o)),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: ActionChip(avatar: const Icon(Icons.add, size: 18, color: inkTeal), label: const Text('Another bill'), onPressed: c.isEmpty ? null : () => switchBill(app, null)),
+          child: ActionChip(avatar: Icon(Icons.add, size: 18, color: inkTeal), label: const Text('Another bill'), onPressed: c.isEmpty ? null : () => switchBill(app, null)),
         ),
       ]),
     );
@@ -247,7 +247,7 @@ class _SellScreenState extends State<SellScreen> {
     final n = app.cart.itemCount;
     Widget part(IconData icon, String label, bool on, VoidCallback onTap) => Expanded(
           child: Material(
-            color: on ? Colors.white : Colors.transparent,
+            color: on ? cardBg : Colors.transparent,
             elevation: on ? 1 : 0,
             shadowColor: brandPrimary.withValues(alpha: 0.4),
             borderRadius: BorderRadius.circular(9),
@@ -259,7 +259,7 @@ class _SellScreenState extends State<SellScreen> {
                 child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                   Icon(icon, size: 19, color: on ? inkTeal : inkSoft),
                   const SizedBox(width: 6),
-                  Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(label, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: on ? brandPrimary : const Color(0xFF55677B))))),
+                  Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(label, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: on ? inkNavy : inkSoft)))),
                 ]),
               ),
             ),
@@ -268,7 +268,7 @@ class _SellScreenState extends State<SellScreen> {
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 12, 16, 10),
       padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(color: const Color(0xFFE6ECF2), borderRadius: BorderRadius.circular(12)),
+      decoration: BoxDecoration(color: wellBg, borderRadius: BorderRadius.circular(12)),
       child: Row(children: [
         part(Icons.inventory_2_outlined, app.config!.itemsWord, view == _View.items, () => setState(() => view = _View.items)),
         part(Icons.receipt_long, n == 0 ? 'This bill' : 'This bill (${numText(n)})', view == _View.bill, () => setState(() => view = _View.bill)),
@@ -346,7 +346,7 @@ class _SellScreenState extends State<SellScreen> {
         final p = shown[i];
         final n = inCart[p.id];
         return Material(
-          color: n != null ? brandPrimary.withValues(alpha: 0.12) : Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+          color: n != null ? inkNavy.withValues(alpha: 0.12) : (appDark ? cardBg : Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5)),
           borderRadius: BorderRadius.circular(10),
           child: InkWell(
             borderRadius: BorderRadius.circular(10),
@@ -365,7 +365,7 @@ class _SellScreenState extends State<SellScreen> {
                   ]),
                 const Spacer(),
                 if (app.features.stock && p.trackStock) _leftNote(p),
-                Text('${app.money(p.priceCents)}${perUnit(p.unit)}', maxLines: 1, style: const TextStyle(color: brandPrimary, fontWeight: FontWeight.w600)),
+                Text('${app.money(p.priceCents)}${perUnit(p.unit)}', maxLines: 1, style: TextStyle(color: inkNavy, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 6),
                 _PlusMinus(count: n == null ? null : leftText(n, p.unit), onPlus: () => add(p), onMinus: () => takeOne(app, p)),
               ]),
@@ -394,7 +394,7 @@ class _SellScreenState extends State<SellScreen> {
         child: InkWell(
           borderRadius: BorderRadius.circular(10),
           onTap: () => addOther(app),
-          child: const Padding(
+          child: Padding(
             padding: EdgeInsets.all(10),
             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
               Icon(Icons.edit_note, color: inkTeal, size: 30),
@@ -426,25 +426,25 @@ class _SellScreenState extends State<SellScreen> {
     final total = c.totalCents(app.config!.servicePct);
     final ready = !busy && !c.isEmpty;
     return Material(
-      color: Colors.white,
+      color: cardBg,
       child: SafeArea(
         top: false,
         child: Container(
-          decoration: const BoxDecoration(border: Border(top: BorderSide(color: hairline))),
+          decoration: BoxDecoration(border: Border(top: BorderSide(color: hairline))),
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Row(children: [
               if (!c.isEmpty) ...[
                 if (f.kitchenTickets) IconButton.outlined(tooltip: tr('Send to kitchen'), onPressed: () => sendToKitchen(app), icon: const Icon(Icons.soup_kitchen)),
-                if (f.discounts && view == _View.items) TextButton(onPressed: () => billDiscount(app), child: Text(c.billDiscountCents > 0 ? '-${amount(c.billDiscountCents)}' : 'Discount', style: const TextStyle(color: inkTeal, fontWeight: FontWeight.w700))),
+                if (f.discounts && view == _View.items) TextButton(onPressed: () => billDiscount(app), child: Text(c.billDiscountCents > 0 ? '-${amount(c.billDiscountCents)}' : 'Discount', style: TextStyle(color: inkTeal, fontWeight: FontWeight.w700))),
               ],
-              if (view == _View.bill || c.isEmpty) Text(c.discountCents > 0 ? 'Total after ${amount(c.discountCents)} off' : 'Total', style: const TextStyle(color: inkSoft, fontSize: 15)),
+              if (view == _View.bill || c.isEmpty) Text(c.discountCents > 0 ? 'Total after ${amount(c.discountCents)} off' : 'Total', style: TextStyle(color: inkSoft, fontSize: 15)),
               const SizedBox(width: 8),
               Expanded(
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerRight,
-                  child: Text(app.money(total), style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w800, color: brandText)),
+                  child: Text(app.money(total), style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800, color: ink)),
                 ),
               ),
             ]),
@@ -627,11 +627,11 @@ class DiscountRow extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(14, 11, 12, 11),
         onTap: onTap,
         child: Row(children: [
-          const Expanded(child: Text('Discount', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: brandText))),
+          Expanded(child: Text('Discount', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: ink))),
           Text(cents == 0 ? '${context.watch<AppState>().config!.currency} or %' : '-${amount(cents)}${pct > 0 ? '  (${numText(pct)}%)' : ''}',
               style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: cents == 0 ? inkTeal : inkRed)),
           const SizedBox(width: 4),
-          const Icon(Icons.chevron_right, size: 20, color: inkSoft),
+          Icon(Icons.chevron_right, size: 20, color: inkSoft),
         ]),
       );
 }
@@ -647,15 +647,15 @@ class _PlusMinus extends StatelessWidget {
           button: true,
           label: tr(name),
           child: Material(
-            color: strong ? brandSecondary : Colors.white,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9), side: BorderSide(color: strong ? brandSecondary : const Color(0xFFC9D4E0))),
-            child: InkWell(borderRadius: BorderRadius.circular(9), onTap: onTap, child: SizedBox(height: 34, width: 38, child: Icon(icon, size: 20, color: brandPrimary))),
+            color: strong ? brandSecondary : cardBg,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9), side: BorderSide(color: strong ? brandSecondary : edge)),
+            child: InkWell(borderRadius: BorderRadius.circular(9), onTap: onTap, child: SizedBox(height: 34, width: 38, child: Icon(icon, size: 20, color: strong ? brandPrimary : inkNavy))),
           ),
         );
     if (count == null) return Row(children: [Expanded(child: button(Icons.add, 'Add one', onPlus))]);
     return Row(children: [
       button(Icons.remove, 'Take one off', onMinus),
-      Expanded(child: FittedBox(fit: BoxFit.scaleDown, child: Text(' $count ', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: brandText)))),
+      Expanded(child: FittedBox(fit: BoxFit.scaleDown, child: Text(' $count ', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: ink)))),
       button(Icons.add, 'Add one', onPlus, strong: true),
     ]);
   }
@@ -818,7 +818,7 @@ Future<void> editLine(BuildContext context, AppState app, CartLine l, VoidCallba
             },
           ),
           OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(foregroundColor: Colors.red.shade700),
+            style: OutlinedButton.styleFrom(foregroundColor: inkRed),
             icon: const Icon(Icons.delete_outline),
             label: const Text('Remove'),
             onPressed: () {
@@ -998,7 +998,7 @@ class _TablesScreenState extends State<TablesScreen> {
       final busy = order != null;
       final total = busy ? Cart.decode(order['cart_json'] as String).totalCents(app.config!.servicePct) : 0;
       return Material(
-        color: busy ? Colors.orange.shade100 : brandSecondary.withValues(alpha: 0.12),
+        color: busy ? tintAmber : brandSecondary.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(12),
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
@@ -1008,7 +1008,7 @@ class _TablesScreenState extends State<TablesScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(label, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
               const Spacer(),
-              Text(busy ? app.money(total) : 'Free', style: TextStyle(color: busy ? Colors.orange.shade900 : const Color(0xFF0F766E))),
+              Text(busy ? app.money(total) : 'Free', style: TextStyle(color: busy ? inkAmber : inkTeal)),
             ]),
           ),
         ),

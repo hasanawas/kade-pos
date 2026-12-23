@@ -118,7 +118,7 @@ class _PictureGalleryState extends State<PictureGallery> {
                   key: ValueKey(only),
                   slivers: [
                     for (final (name, files, drawn) in groups) ...[
-                      SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.fromLTRB(18, 14, 18, 8), child: Text(name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: brandPrimary)))),
+                      SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.fromLTRB(18, 14, 18, 8), child: Text(name, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: inkNavy)))),
                       SliverPadding(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         sliver: SliverGrid.builder(
@@ -126,8 +126,8 @@ class _PictureGalleryState extends State<PictureGallery> {
                           itemCount: files.length,
                           itemBuilder: (_, i) => Material(
                             key: ValueKey('$name ${files[i]}'),
-                            color: Colors.white,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: Color(0xFFE7EDF3))),
+                            color: cardBg,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: hairline)),
                             clipBehavior: Clip.antiAlias,
                             child: InkWell(
                               onTap: () => pick(files[i]),

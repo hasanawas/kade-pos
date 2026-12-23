@@ -82,7 +82,7 @@ class _ShiftScreenState extends State<ShiftScreen> {
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
                       child: Text(diff == 0 ? 'Exact' : diff > 0 ? 'Over by ${app.money(diff)}' : 'Short by ${app.money(-diff)}',
-                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: diff < 0 ? Colors.red.shade700 : brandPrimary)),
+                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: diff < 0 ? inkRed : inkNavy)),
                     ),
                   const SizedBox(height: 12),
                   FilledButton(
@@ -103,7 +103,7 @@ class _ShiftScreenState extends State<ShiftScreen> {
                       dense: true,
                       title: Text(uiDate('d MMM HH:mm').format(s.openedAt)),
                       subtitle: Text('Expected ${amount(s.expectedCashCents ?? 0)} · counted ${amount(s.countedCashCents ?? 0)}'),
-                      trailing: Text(amount(s.differenceCents ?? 0), style: TextStyle(color: (s.differenceCents ?? 0) < 0 ? Colors.red.shade700 : null)),
+                      trailing: Text(amount(s.differenceCents ?? 0), style: TextStyle(color: (s.differenceCents ?? 0) < 0 ? inkRed : null)),
                     ),
                 ]);
               },

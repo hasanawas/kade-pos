@@ -7,6 +7,7 @@ import 'package:printing/printing.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../data/file_names.dart';
 import '../data/models.dart';
 import '../data/repo.dart';
 import '../state/app_state.dart';
@@ -67,9 +68,10 @@ class _AccountsScreenState extends State<AccountsScreen> {
               onPressed: () async {
                 final a = await app.repo.accounts(from, to);
                 final bytes = await accountsPdf(app, a, label);
+                final name = '${accountsFileName(app, a)}.pdf';
                 await SharePlus.instance.share(ShareParams(
-                  files: [XFile.fromData(bytes, name: 'profit-and-loss.pdf', mimeType: 'application/pdf')],
-                  fileNameOverrides: ['Profit and loss $label.pdf'],
+                  files: [XFile.fromData(bytes, name: name, mimeType: 'application/pdf')],
+                  fileNameOverrides: [name],
                   subject: '${app.config!.shopName}: profit and loss, ${label.toLowerCase()}',
                 ));
               },
@@ -136,7 +138,7 @@ Widget _line(BuildContext context, String label, int cents, {bool bold = false, 
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(label, style: TextStyle(fontWeight: bold ? FontWeight.bold : null, fontSize: bold ? 16 : 14)),
-          if (hint != null) Text(hint, style: const TextStyle(color: Colors.grey, fontSize: 12)),
+          if (hint != null) Text(hint, style: TextStyle(color: inkSoft, fontSize: 12)),
         ]),
       ),
       Text('${minus && cents != 0 ? '- ' : ''}${app.money(cents)}', style: TextStyle(fontWeight: bold ? FontWeight.bold : FontWeight.w500, fontSize: bold ? 16 : 14, color: color)),
@@ -149,7 +151,7 @@ Widget _card(String title, List<Widget> children, {Widget? trailing}) => Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [Expanded(child: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: brandPrimary))), ?trailing]),
+          Row(children: [Expanded(child: Text(title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: inkNavy))), ?trailing]),
           const SizedBox(height: 8),
           ...children,
         ]),
@@ -166,15 +168,15 @@ class _Profit extends StatelessWidget {
     return ListView(padding: const EdgeInsets.only(bottom: 24), children: [
       Card(
         margin: const EdgeInsets.all(12),
-        color: good ? const Color(0xFFE6F7F5) : Colors.red.shade50,
+        color: good ? mint : tintRed,
         child: Padding(
           padding: const EdgeInsets.all(20),
           child: Column(children: [
-            Text(good ? 'Profit' : 'Loss', style: TextStyle(color: good ? const Color(0xFF0F766E) : Colors.red.shade800, fontWeight: FontWeight.w600)),
+            Text(good ? 'Profit' : 'Loss', style: TextStyle(color: good ? inkTeal : inkRed, fontWeight: FontWeight.w600)),
             const SizedBox(height: 4),
-            Text(app.money(a.netProfit.abs()), style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: good ? const Color(0xFF0F766E) : Colors.red.shade800)),
+            Text(app.money(a.netProfit.abs()), style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: good ? inkTeal : inkRed)),
             const SizedBox(height: 4),
-            const Text('What is left after paying for goods and expenses', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey)),
+            Text('What is left after paying for goods and expenses', textAlign: TextAlign.center, style: TextStyle(color: inkSoft)),
           ]),
         ),
       ),
@@ -190,13 +192,13 @@ class _Profit extends StatelessWidget {
         _line(context, 'Profit before expenses', a.grossProfit, bold: true),
       ]),
       _card('Expenses', [
-        if (a.expenses.isEmpty) const Text('No expenses in this period', style: TextStyle(color: Colors.grey)),
+        if (a.expenses.isEmpty) Text('No expenses in this period', style: TextStyle(color: inkSoft)),
         for (final e in a.expenses.entries) _line(context, e.key, e.value, minus: true),
         const Divider(),
         _line(context, 'All expenses', a.expenseTotal, bold: true, minus: true),
       ]),
       _card('Profit left', [
-        _line(context, good ? 'Profit' : 'Loss', a.netProfit, bold: true, color: good ? const Color(0xFF0F766E) : Colors.red.shade700),
+        _line(context, good ? 'Profit' : 'Loss', a.netProfit, bold: true, color: good ? inkTeal : inkRed),
         if (a.vat != 0) _line(context, 'VAT you must pay to the government', a.vat, hint: 'Not part of your profit'),
         if (a.purchased != 0) _line(context, 'Goods you bought', a.purchased, hint: 'Counted as cost only when sold'),
       ]),
@@ -214,15 +216,15 @@ class _Money extends StatelessWidget {
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8),
         child: Row(children: [
-          Expanded(child: Kpi('Money in', context.read<AppState>().money(a.inTotal), color: const Color(0xFFE6F7F5))),
-          Expanded(child: Kpi('Money out', context.read<AppState>().money(a.outTotal), color: Colors.orange.shade50)),
+          Expanded(child: Kpi('Money in', context.read<AppState>().money(a.inTotal), color: mint)),
+          Expanded(child: Kpi('Money out', context.read<AppState>().money(a.outTotal), color: tintAmber)),
         ]),
       ),
       _card('By payment type', [
-        if (methods.isEmpty) const Text('Nothing in this period', style: TextStyle(color: Colors.grey)),
+        if (methods.isEmpty) Text('Nothing in this period', style: TextStyle(color: inkSoft)),
         for (final m in methods) ...[
           Row(children: [
-            Icon(paymentIcon(m), size: 20, color: brandPrimary),
+            Icon(paymentIcon(m), size: 20, color: inkNavy),
             const SizedBox(width: 8),
             Text(paymentLabels[m] ?? m, style: const TextStyle(fontWeight: FontWeight.w600)),
           ]),
@@ -232,9 +234,9 @@ class _Money extends StatelessWidget {
           const Divider(),
         ],
       ]),
-      const Padding(
+      Padding(
         padding: EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-        child: Text('Money in: counter payments, invoice payments and customers paying back. Money out: expenses and payments to suppliers.', style: TextStyle(color: Colors.grey, fontSize: 12)),
+        child: Text('Money in: counter payments, invoice payments and customers paying back. Money out: expenses and payments to suppliers.', style: TextStyle(color: inkSoft, fontSize: 12)),
       ),
     ]);
   }
@@ -265,18 +267,18 @@ class _Owed extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
             child: Row(children: [
-              Expanded(child: Kpi('To collect', app.money(collect), color: const Color(0xFFE6F7F5))),
-              Expanded(child: Kpi('To pay', app.money(toPay), color: toPay > 0 ? Colors.orange.shade50 : null)),
+              Expanded(child: Kpi('To collect', app.money(collect), color: mint)),
+              Expanded(child: Kpi('To pay', app.money(toPay), color: toPay > 0 ? tintAmber : null)),
             ]),
           ),
           Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Kpi('What your items cost you', app.money(value))),
           _card('Customers who owe you', [
-            if (credit.isEmpty && invs.isEmpty) const Text('Nobody owes you money', style: TextStyle(color: Colors.grey)),
+            if (credit.isEmpty && invs.isEmpty) Text('Nobody owes you money', style: TextStyle(color: inkSoft)),
             for (final c in credit) _line(context, c.$1, c.$2, hint: 'Credit book'),
-            for (final i in invs) _line(context, i.customerName, i.balanceCents, hint: '${i.number} · ${i.status}', color: i.status == 'Late' ? Colors.red.shade700 : null),
+            for (final i in invs) _line(context, i.customerName, i.balanceCents, hint: '${i.number} · ${i.status}', color: i.status == 'Late' ? inkRed : null),
           ]),
           _card('You owe suppliers', [
-            if (pay.isEmpty) const Text('You do not owe any supplier', style: TextStyle(color: Colors.grey)),
+            if (pay.isEmpty) Text('You do not owe any supplier', style: TextStyle(color: inkSoft)),
             for (final e in pay.entries) _line(context, e.key, e.value),
           ]),
         ]);
@@ -310,8 +312,8 @@ class _Cheques extends StatelessWidget {
           for (final c in list)
             ListTile(
               leading: CircleAvatar(
-                backgroundColor: c['dir'] == 'in' ? const Color(0xFFE6F7F5) : Colors.orange.shade50,
-                child: Icon(c['dir'] == 'in' ? Icons.call_received : Icons.call_made, color: c['dir'] == 'in' ? const Color(0xFF0F766E) : Colors.orange.shade800),
+                backgroundColor: c['dir'] == 'in' ? mint : tintAmber,
+                child: Icon(c['dir'] == 'in' ? Icons.call_received : Icons.call_made, color: c['dir'] == 'in' ? inkTeal : inkAmber),
               ),
               title: Text('${c['party'] == '' ? c['doc'] : c['party']}  ·  ${app.money(c['amount_cents'] as int)}'),
               subtitle: Text([c['reference'] as String? ?? '', '${c['doc']} · ${df.format(DateTime.parse(c['created_at'] as String).toLocal())}'].where((s) => s.isNotEmpty).join('\n')),
@@ -329,7 +331,7 @@ class _Cheques extends StatelessWidget {
                 ],
                 child: Chip(
                   label: Text(switch (c['status']) { 'cleared' => 'Cleared', 'bounced' => 'Returned by bank', _ => 'Pending' }),
-                  backgroundColor: switch (c['status']) { 'cleared' => const Color(0xFFE6F7F5), 'bounced' => Colors.red.shade50, _ => Colors.amber.shade50 },
+                  backgroundColor: switch (c['status']) { 'cleared' => mint, 'bounced' => tintRed, _ => tintAmber },
                 ),
               ),
             ),
@@ -401,8 +403,13 @@ Future<Uint8List> accountsPdf(AppState app, Accounts a, String periodLabel) asyn
   return doc.save();
 }
 
+String accountsFileName(AppState app, Accounts a) {
+  final day = DateFormat('yyyy-MM-dd');
+  return businessFileName(app.config!.shopName, 'Profit and Loss', number: '${day.format(a.from)} to ${day.format(a.to.subtract(const Duration(days: 1)))}');
+}
+
 /// Print the statement directly.
 Future<void> printAccounts(AppState app, Accounts a, String label) async {
   final bytes = await accountsPdf(app, a, label);
-  await Printing.layoutPdf(name: 'Profit and loss', onLayout: (_) async => bytes);
+  await Printing.layoutPdf(name: accountsFileName(app, a), onLayout: (_) async => bytes);
 }

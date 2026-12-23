@@ -10,6 +10,7 @@ import 'package:kade_pos/data/models.dart';
 import 'package:kade_pos/data/pictures.dart';
 import 'package:kade_pos/data/repo.dart';
 import 'package:kade_pos/main.dart';
+import 'package:kade_pos/ui/colors.dart';
 import 'package:kade_pos/ui/businesses_screen.dart';
 import 'package:kade_pos/ui/expenses_screen.dart';
 import 'package:kade_pos/ui/item_picker.dart';
@@ -31,6 +32,9 @@ import 'package:provider/provider.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 final shots = Platform.environment['SCREENSHOTS'] == '1';
+
+/// DARK=1 runs every page in dark mode, with its own pictures.
+final dark = Platform.environment['DARK'] == '1';
 
 Future<void> loadFonts() async {
   Future<void> load(String family, List<String> paths) async {
@@ -68,7 +72,7 @@ Future<void> tapVisible(WidgetTester t, Finder f, {Finder? within}) async {
 
 Future<void> snap(String name) async {
   if (!shots) return;
-  await expectLater(find.byType(KadePosApp), matchesGoldenFile('screenshots/$name.png'));
+  await expectLater(find.byType(KadePosApp), matchesGoldenFile('screenshots/${dark ? 'dark-' : ''}$name.png'));
 }
 
 Future<AppState> boot(WidgetTester t, BusinessType? type, {bool pin = false, BusinessRole? role}) async {
@@ -81,6 +85,7 @@ Future<AppState> boot(WidgetTester t, BusinessType? type, {bool pin = false, Bus
     addTearDown(() => dir.deleteSync(recursive: true));
     app = AppState(await BusinessRegistry.open(factory: databaseFactoryFfi, dir: dir.path));
     await app.load();
+    if (dark) appLook = AppLook.dark;
     if (type != null) {
       await app.createBusiness(
         type: type, name: switch (type) { BusinessType.restaurant => 'Hotel Nuwara', BusinessType.manufacturer => 'Ceylon Snacks', BusinessType.home => 'Sithara Cakes', _ => 'Lanka Mini Mart' }, address: 'Galle Road, Colombo 03',
@@ -1319,6 +1324,39 @@ void main() {
     await t.tap(find.text('Change monthly costs'));
     await settle(t, 20);
     expect(find.text('30000.00'), findsOneWidget);
+  });
+
+  testWidgets('language and look: dark in one tap, remembered, bills stay white', (t) async {
+    addTearDown(() => appLook = AppLook.normal);
+    final app = await boot(t, BusinessType.retail, role: BusinessRole.shop);
+    if (dark) return;
+    Brightness now() => Theme.of(t.element(find.text('Your money'))).brightness;
+    expect(now(), Brightness.light);
+    await t.tap(find.byTooltip('Dark mode'));
+    await settle(t);
+    expect(now(), Brightness.dark);
+    await snap('100-dark-home');
+    expect(await t.runAsync(() => app.registry.setting('look')), 'dark');
+    appLook = AppLook.normal;
+    await t.runAsync(app.load);
+    expect(appLook, AppLook.dark);
+    await settle(t);
+
+    await t.tap(find.text('More').last);
+    await settle(t);
+    await tapVisible(t, find.text('Settings'));
+    await settle(t);
+    await tapVisible(t, find.text('Dark or normal'));
+    await settle(t);
+    await snap('101-look-choices');
+    await t.tap(find.text('Same as my phone'));
+    await settle(t);
+    Brightness page() => Theme.of(t.element(find.text('Language'))).brightness;
+    expect(page(), Brightness.light);
+    t.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(t.platformDispatcher.clearPlatformBrightnessTestValue);
+    await settle(t);
+    expect(page(), Brightness.dark);
   });
 
   testWidgets('language: chosen on the first page, changed from Home, remembered', (t) async {

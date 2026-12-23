@@ -46,7 +46,7 @@ class ProductionScreen extends StatelessWidget {
                 subtitle: Text('${r.number} · ${uiDate('d MMM, h:mm a').format(DateTime.parse(r.createdAt).toLocal())}${r.note.isEmpty ? '' : ' · ${r.note}'}'),
                 trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
                   Text(app.money(r.materialCostCents + r.extraCostCents), style: const TextStyle(fontWeight: FontWeight.w600)),
-                  Text('${app.money(r.unitCostCents)} each', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                  Text('${app.money(r.unitCostCents)} each', style: TextStyle(fontSize: 12, color: inkSoft)),
                 ]),
               ),
           ]);
@@ -129,7 +129,7 @@ class _ProduceScreenState extends State<ProduceScreen> {
         TextField(controller: note, decoration: InputDecoration(labelText: tr('Note (optional)'))),
         if (product != null && recipe.isNotEmpty) ...[
           const SizedBox(height: 20),
-          const Text('Materials this uses', style: TextStyle(fontWeight: FontWeight.bold, color: brandPrimary)),
+          Text('Materials this uses', style: TextStyle(fontWeight: FontWeight.bold, color: inkNavy)),
           for (final e in recipe.entries)
             Builder(builder: (_) {
               final m = byId[e.key];
@@ -152,7 +152,7 @@ class _ProduceScreenState extends State<ProduceScreen> {
               padding: const EdgeInsets.only(top: 4),
               child: Row(children: [
                 const Expanded(child: Text('Cost of one unit')),
-                Text(app.money((total / q).round()), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: brandPrimary)),
+                Text(app.money((total / q).round()), style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: inkNavy)),
               ]),
             ),
           if (q > 0 && product!.priceCents > 0)
@@ -161,7 +161,7 @@ class _ProduceScreenState extends State<ProduceScreen> {
               child: Text(
                 'Profit per unit: ${app.money(product!.priceFor('wholesale') - (total / q).round())} at wholesale'
                 '${product!.wholesaleCents > 0 ? ', ${app.money(product!.priceCents - (total / q).round())} at retail' : ''}',
-                style: const TextStyle(color: Colors.black54),
+                style: TextStyle(color: inkSoft),
               ),
             ),
         ],

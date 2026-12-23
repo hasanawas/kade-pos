@@ -110,7 +110,7 @@ class SupplierDetail extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     child: Row(children: [
-                      Expanded(child: Kpi('You owe ${s.name}', app.money(owed), color: owed > 0 ? Colors.orange.shade50 : null)),
+                      Expanded(child: Kpi('You owe ${s.name}', app.money(owed), color: owed > 0 ? tintAmber : null)),
                       Expanded(child: Kpi('Other payments', app.money(paid))),
                     ]),
                   ),
@@ -124,11 +124,11 @@ class SupplierDetail extends StatelessWidget {
               },
             ),
             const Padding(padding: EdgeInsets.fromLTRB(16, 16, 16, 4), child: Text('Payments', style: TextStyle(fontWeight: FontWeight.bold))),
-            if (h.payments.isEmpty) const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Text('None yet', style: TextStyle(color: Colors.grey))),
+            if (h.payments.isEmpty) Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Text('None yet', style: TextStyle(color: inkSoft))),
             for (final e in h.payments)
               ListTile(dense: true, title: Text('${e.category}${e.description.isEmpty ? '' : ' · ${e.description}'}'), subtitle: Text(df.format(e.createdAt)), trailing: Text(amount(e.amountCents))),
             const Padding(padding: EdgeInsets.fromLTRB(16, 16, 16, 4), child: Text('Goods received', style: TextStyle(fontWeight: FontWeight.bold))),
-            if (h.deliveries.isEmpty) const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Text('Add goods with this supplier\'s name to see it here.', style: TextStyle(color: Colors.grey))),
+            if (h.deliveries.isEmpty) Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Text('Add goods with this supplier\'s name to see it here.', style: TextStyle(color: inkSoft))),
             for (final d in h.deliveries)
               ListTile(
                 dense: true,

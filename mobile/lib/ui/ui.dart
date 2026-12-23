@@ -10,6 +10,7 @@ import 'l10n.dart';
 export 'package:material_ui/material_ui.dart' hide Text;
 export 'package:intl/intl.dart' show DateFormat;
 export 'l10n.dart';
+export 'colors.dart';
 
 class Text extends StatelessWidget {
   final String? data;

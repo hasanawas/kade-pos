@@ -63,7 +63,7 @@ Future<void> scanAnything(BuildContext context, AppState app, {required VoidCall
       isScrollControlled: true,
       builder: (c) {
         Widget row(String id, IconData icon, String title, String hint) => ListTile(
-              leading: CircleAvatar(backgroundColor: brandSecondary.withValues(alpha: 0.14), child: Icon(icon, color: brandPrimary)),
+              leading: CircleAvatar(backgroundColor: brandSecondary.withValues(alpha: 0.14), child: Icon(icon, color: inkNavy)),
               title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
               subtitle: Text(hint),
               onTap: () => Navigator.pop(c, id),

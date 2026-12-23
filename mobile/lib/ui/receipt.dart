@@ -9,7 +9,6 @@ import 'package:share_plus/share_plus.dart';
 
 import '../data/models.dart';
 import '../state/app_state.dart';
-import 'common.dart';
 import 'detail_fields.dart' show detailLines;
 import 'design_screen.dart';
 import 'send.dart';

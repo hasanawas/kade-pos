@@ -14,7 +14,7 @@ class LabelBars extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (items.every((e) => e.$2 == 0)) return Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(empty, style: const TextStyle(color: Colors.black45)));
+    if (items.every((e) => e.$2 == 0)) return Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(empty, style: TextStyle(color: inkSoft)));
     final maxV = items.fold<int>(1, (m, e) => max(m, e.$2));
     return Column(children: [
       for (var i = 0; i < items.length; i++)
@@ -31,8 +31,8 @@ class LabelBars extends StatelessWidget {
               child: LinearProgressIndicator(
                 value: items[i].$2 / maxV,
                 minHeight: 8,
-                backgroundColor: brandBackground,
-                color: colors == null ? (i == 0 ? brandSecondary : brandPrimary.withValues(alpha: 0.7)) : colors![i % colors!.length],
+                backgroundColor: pageBg,
+                color: colors == null ? (i == 0 ? brandSecondary : inkNavy.withValues(alpha: 0.7)) : colors![i % colors!.length],
               ),
             ),
           ]),
@@ -54,8 +54,8 @@ class ChartCard extends StatelessWidget {
         onTap: onMore,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Expanded(child: Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: brandPrimary))),
-            if (onMore != null) const Padding(padding: EdgeInsets.all(8), child: Icon(Icons.chevron_right, color: Color(0xFF7A8CA0))),
+            Expanded(child: Text(title, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: inkNavy))),
+            if (onMore != null) Padding(padding: EdgeInsets.all(8), child: Icon(Icons.chevron_right, color: inkSoft)),
           ]),
           const SizedBox(height: 6),
           Padding(padding: const EdgeInsets.only(right: 10), child: child),

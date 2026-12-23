@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 import '../data/models.dart';
 import '../state/app_state.dart';
 import 'bill_slip.dart';
-import 'dashboard.dart';
 import 'common.dart';
 import 'invoice_settings.dart';
 import 'receipt.dart';
@@ -185,15 +184,15 @@ class _DesignCard extends StatelessWidget {
         selected: selected,
         label: tr(name),
         child: Material(
-          color: Colors.white,
+          color: cardBg,
           clipBehavior: Clip.antiAlias,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: selected ? brandSecondary : const Color(0xFFDCE4EC), width: selected ? 2.5 : 1)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: selected ? brandSecondary : hairline, width: selected ? 2.5 : 1)),
           child: InkWell(
             onTap: onTap,
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Expanded(
                 child: Container(
-                  color: const Color(0xFFE6ECF2),
+                  color: wellBg,
                   padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
                   child: ClipRect(child: ExcludeSemantics(child: IgnorePointer(child: picture))),
                 ),
@@ -204,7 +203,7 @@ class _DesignCard extends StatelessWidget {
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
-                      Text(hint, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, height: 1.2, color: inkSoft)),
+                      Text(hint, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, height: 1.2, color: inkSoft)),
                     ]),
                   ),
                   if (selected) const Icon(Icons.check_circle, color: brandSecondary, size: 22),

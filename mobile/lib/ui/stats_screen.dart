@@ -167,9 +167,9 @@ class _Chart extends StatelessWidget {
   Widget build(BuildContext context) => ChartCard(
         title,
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          if (note != null) Text(note!, style: const TextStyle(color: inkSoft, fontSize: 13)),
+          if (note != null) Text(note!, style: TextStyle(color: inkSoft, fontSize: 13)),
           const SizedBox(height: 14),
-          child ?? const Text('No sales in this period', style: TextStyle(color: Colors.black45)),
+          child ?? Text('No sales in this period', style: TextStyle(color: inkSoft)),
         ]),
       );
 }

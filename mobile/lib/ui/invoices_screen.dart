@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../data/currencies.dart';
 import '../data/industries.dart';
+import '../data/file_names.dart';
 import '../data/models.dart';
 import '../data/repo.dart';
 import '../state/app_state.dart';
@@ -26,12 +27,12 @@ import 'payment_picker.dart';
 DateFormat get _df => uiDate('d MMM yyyy');
 
 Color statusColor(String s) => switch (s) {
-      'Paid' || 'Fully paid' || 'Accepted' || 'Delivered' || 'Issued' || 'Invoiced' => Colors.green.shade700,
-      'Ordered' || 'Open' || 'To deliver' => brandAccent,
-      'Part paid' || 'Advance paid' => Colors.blue.shade700,
-      'Late' => Colors.red.shade700,
-      'Cancelled' => Colors.grey,
-      _ => Colors.orange.shade800,
+      'Paid' || 'Fully paid' || 'Accepted' || 'Delivered' || 'Issued' || 'Invoiced' => inkGreen,
+      'Ordered' || 'Open' || 'To deliver' => inkBlue,
+      'Part paid' || 'Advance paid' => inkBlue,
+      'Late' => inkRed,
+      'Cancelled' => inkSoft,
+      _ => inkAmber,
     };
 
 class StatusChip extends StatelessWidget {
@@ -201,20 +202,20 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     child: Row(children: [
                       Expanded(child: Kpi('Still to collect', app.money(owed))),
-                      Expanded(child: Kpi('Late', app.money(overdue), color: overdue > 0 ? Colors.red.shade50 : null)),
+                      Expanded(child: Kpi('Late', app.money(overdue), color: overdue > 0 ? tintRed : null)),
                     ]),
                   ),
                 if (list.isNotEmpty && (status != 'all' || range != null))
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-                    child: Text('${list.length} shown · total ${app.money(shownTotal)}', style: const TextStyle(color: Colors.black54)),
+                    child: Text('${list.length} shown · total ${app.money(shownTotal)}', style: TextStyle(color: inkSoft)),
                   ),
                 if (list.isEmpty)
                   EmptyState(docIcon(kind ?? InvoiceKind.invoice),
                       status != 'all' || range != null || q.isNotEmpty ? 'Nothing found.' : (locked ? 'No ${kind!.plural.toLowerCase()} yet. Tap the button below to add one.' : 'Nothing here yet.\nTap "New" to make an invoice, quotation, receipt or other document.')),
                 for (final i in list)
                   ListTile(
-                    leading: CircleAvatar(backgroundColor: brandSecondary.withValues(alpha: 0.15), child: Icon(docIcon(i.kind), color: brandPrimary, size: 20)),
+                    leading: CircleAvatar(backgroundColor: brandSecondary.withValues(alpha: 0.15), child: Icon(docIcon(i.kind), color: inkNavy, size: 20)),
                     onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => InvoiceDetail(id: i.id))),
                     title: Row(children: [
                       Expanded(child: Text(i.customerName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600))),
@@ -228,7 +229,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                           child: Text(
                             i.kind == InvoiceKind.salesOrder && i.dueDate != null ? '${i.number} · for ${friendlyDay(i.dueDate!)}' : '${i.number} · ${_df.format(i.issueDate)}',
                             overflow: TextOverflow.ellipsis,
-                            style: i.late && i.kind == InvoiceKind.salesOrder ? const TextStyle(color: inkRed, fontWeight: FontWeight.w600) : null,
+                            style: i.late && i.kind == InvoiceKind.salesOrder ? TextStyle(color: inkRed, fontWeight: FontWeight.w600) : null,
                           ),
                         ),
                         if (i.kind == InvoiceKind.salesOrder && !i.cancelled && i.convertedTo == null && (i.paidCents > 0 || app.portal == Portal.home)) ...[
@@ -315,9 +316,9 @@ Future<void> printOrSharePdf(BuildContext context, AppState app, InvoiceDoc d, {
           FlatCard(
             margin: const EdgeInsets.fromLTRB(16, 4, 16, 6),
             color: mint,
-            border: const Color(0xFFCFE6E3),
+            border: mintEdge,
             child: ListTile(
-              leading: const Icon(Icons.add_business, color: inkTeal),
+              leading: Icon(Icons.add_business, color: inkTeal),
               title: const Text('Want a detailed bill?', style: TextStyle(fontWeight: FontWeight.w700)),
               subtitle: const Text('Add your logo, phone and address first'),
               trailing: const Icon(Icons.chevron_right),
@@ -327,7 +328,7 @@ Future<void> printOrSharePdf(BuildContext context, AppState app, InvoiceDoc d, {
         ListTile(leading: const Icon(Icons.share, color: brandSecondary), title: const Text('Send PDF'), subtitle: const Text('WhatsApp, Gmail, Viber, Google Drive or any app'), onTap: () => Navigator.pop(c, 'share')),
         if (linkable)
           ListTile(
-            leading: const Icon(Icons.sync_alt, color: brandPrimary),
+            leading: Icon(Icons.sync_alt, color: inkNavy),
             title: const Text('Send to a shop that uses Mudalali'),
             subtitle: const Text('PDF plus a Mudalali file: the shop taps it once to add the stock and what they owe you'),
             onTap: () => Navigator.pop(c, 'kade'),
@@ -340,7 +341,7 @@ Future<void> printOrSharePdf(BuildContext context, AppState app, InvoiceDoc d, {
           onTap: () => Navigator.pop(c, 'whatsapp'),
         ),
         ListTile(
-          leading: const Icon(Icons.email, color: brandAccent),
+          leading: Icon(Icons.email, color: inkBlue),
           title: const Text('Email'),
           subtitle: Text(hasEmail ? 'PDF attached; send it to ${d.customerEmail}' : 'Opens Gmail or your email app with the PDF attached'),
           onTap: () => Navigator.pop(c, 'email'),
@@ -359,7 +360,7 @@ Future<void> printOrSharePdf(BuildContext context, AppState app, InvoiceDoc d, {
     return;
   }
   final bytes = await invoicePdf(app.config!, d, logo: await app.repo.logo());
-  final name = '${d.title}-${d.number}'.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
+  final name = businessFileName(app.config!.shopName, d.title, number: d.number, date: d.date);
   Future<XFile> file() async {
     return XFile.fromData(bytes, name: '$name.pdf', mimeType: 'application/pdf');
   }
@@ -500,7 +501,7 @@ class InvoiceDetail extends StatelessWidget {
                     _row('Total', app.money(inv.totalCents), bold: true),
                     if (showPaid) ...[
                       _row('Paid', app.money(inv.paidCents)),
-                      _row('Balance due', app.money(inv.balanceCents), bold: true, color: inv.balanceCents > 0 ? Colors.red.shade700 : Colors.green.shade700),
+                      _row('Balance due', app.money(inv.balanceCents), bold: true, color: inv.balanceCents > 0 ? inkRed : inkGreen),
                     ],
                   ]),
                 ),
@@ -510,7 +511,7 @@ class InvoiceDetail extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.fromLTRB(4, 6, 4, 6),
                 child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50), backgroundColor: Colors.white),
+                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50), backgroundColor: cardBg),
                   onPressed: () => recordPayment(context, app, inv),
                   icon: const Icon(Icons.payments),
                   label: Text(inv.paidCents > 0 ? 'Add another payment' : 'Add an advance payment'),
@@ -525,7 +526,7 @@ class InvoiceDetail extends StatelessWidget {
                   for (final p in pays)
                     ListTile(
                       dense: true,
-                      leading: const Icon(Icons.check_circle, color: Colors.green),
+                      leading: Icon(Icons.check_circle, color: inkGreen),
                       title: Text('${paymentLabels[p['method']] ?? p['method']}  ·  ${app.money(p['amount_cents'] as int)}'),
                       subtitle: Text([_df.format(DateTime.parse(p['created_at'] as String).toLocal()), p['note'] as String].where((s) => s.isNotEmpty).join(' · ')),
                       trailing: IconButton(
@@ -634,8 +635,8 @@ class ProfitBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) => FlatCard(
         margin: margin,
-        color: cents < 0 ? const Color(0xFFFDECEA) : mint,
-        border: cents < 0 ? const Color(0xFFF5C6C0) : const Color(0xFFCFE6E3),
+        color: cents < 0 ? tintRed : mint,
+        border: cents < 0 ? redEdge : mintEdge,
         padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
         child: Row(children: [
           Expanded(child: Text(cents < 0 ? 'You lose' : 'Your profit (only you see this)', style: TextStyle(fontWeight: FontWeight.w700, color: cents < 0 ? inkRed : inkTeal))),
@@ -767,7 +768,7 @@ class _InvoiceEditorState extends State<InvoiceEditor> {
           if (list.isEmpty) const EmptyState(Icons.people_outline, 'No saved customers yet. Type the details instead.'),
           for (final x in list)
             ListTile(
-              leading: Icon(x.isShop ? Icons.storefront : Icons.person_outline, color: brandPrimary),
+              leading: Icon(x.isShop ? Icons.storefront : Icons.person_outline, color: inkNavy),
               title: Text(x.name),
               subtitle: Text([x.phone, x.route, x.address].where((s) => s.isNotEmpty).join(' · ')),
               onTap: () => Navigator.pop(c, x),
@@ -907,7 +908,7 @@ class _InvoiceEditorState extends State<InvoiceEditor> {
           ]),
         ),
         actions: [
-          if (!isNew) TextButton(onPressed: () => Navigator.pop(d, 'remove'), child: Text('Remove', style: TextStyle(color: Colors.red.shade700))),
+          if (!isNew) TextButton(onPressed: () => Navigator.pop(d, 'remove'), child: Text('Remove', style: TextStyle(color: inkRed))),
           TextButton(onPressed: () => Navigator.pop(d), child: const Text('Cancel')),
           FilledButton(onPressed: () => Navigator.pop(d, 'ok'), child: const Text('OK')),
         ],
@@ -994,8 +995,8 @@ class _InvoiceEditorState extends State<InvoiceEditor> {
             Padding(
               padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
               child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                const Text('Total', style: TextStyle(color: inkSoft, fontSize: 15)),
-                Text(app.money(t.total), key: const ValueKey('total'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: brandText)),
+                Text('Total', style: TextStyle(color: inkSoft, fontSize: 15)),
+                Text(app.money(t.total), key: const ValueKey('total'), style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: ink)),
               ]),
             ),
             Row(children: [
@@ -1025,7 +1026,7 @@ class _InvoiceEditorState extends State<InvoiceEditor> {
         _head(widget.kind == InvoiceKind.purchaseOrder ? 'Who are you buying from?' : 'Who is it for?'),
         if (hasSaved) ...[
           OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50), backgroundColor: Colors.white),
+            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50), backgroundColor: cardBg),
             onPressed: () => chooseCustomer(app),
             icon: const Icon(Icons.person_search),
             label: const Text('Choose a saved customer'),
@@ -1057,7 +1058,7 @@ class _InvoiceEditorState extends State<InvoiceEditor> {
                     ]),
                   ),
                   Row(children: [
-                    Expanded(child: Text(['${amount(l.unitPriceCents)} each', if (l.discountCents > 0) '-${amount(l.discountCents)}', if (own && app.isManager && app.portal == Portal.home && l.costCents > 0) 'costs you ${amount(l.costCents)}'].join(' · '), style: const TextStyle(color: Colors.black54))),
+                    Expanded(child: Text(['${amount(l.unitPriceCents)} each', if (l.discountCents > 0) '-${amount(l.discountCents)}', if (own && app.isManager && app.portal == Portal.home && l.costCents > 0) 'costs you ${amount(l.costCents)}'].join(' · '), style: TextStyle(color: inkSoft))),
                     QtyStepper(qty: l.qty, unit: l.unit, onChanged: (n) => setState(() => n <= 0 ? lines.remove(l) : l.qty = round3(n))),
                   ]),
                 ]),
@@ -1090,7 +1091,7 @@ class _InvoiceEditorState extends State<InvoiceEditor> {
           ),
         if (widget.kind.dueLabel != null && !billToBill) ...[
           OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50), backgroundColor: Colors.white),
+            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50), backgroundColor: cardBg),
             onPressed: () => pickDate(true),
             icon: const Icon(Icons.event_available),
             label: Text('${widget.kind == InvoiceKind.salesOrder && app.portal == Portal.home ? 'Needed on' : widget.kind.dueLabel}: ${due == null ? 'choose a date' : _df.format(due!)}'),
@@ -1175,9 +1176,9 @@ class _InvoiceEditorState extends State<InvoiceEditor> {
   Widget _big(IconData icon, String label, VoidCallback onTap, {required bool filled}) => FilledButton.icon(
         style: FilledButton.styleFrom(
           minimumSize: const Size.fromHeight(60),
-          backgroundColor: filled ? brandSecondary : Colors.white,
-          foregroundColor: brandPrimary,
-          side: BorderSide(color: filled ? brandSecondary : const Color(0xFFC9D4E0)),
+          backgroundColor: filled ? brandSecondary : cardBg,
+          foregroundColor: filled ? brandPrimary : inkNavy,
+          side: BorderSide(color: filled ? brandSecondary : edge),
         ),
         onPressed: onTap,
         icon: Icon(icon, size: 26),
@@ -1223,7 +1224,7 @@ Future<void> startNewDoc(BuildContext context, AppState app, {Customer? customer
           const Padding(padding: EdgeInsets.only(bottom: 4), child: Text('What do you want to make?', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
           for (final k in kinds)
             ListTile(
-              leading: CircleAvatar(backgroundColor: brandSecondary.withValues(alpha: 0.14), child: Icon(docIcon(k), color: brandPrimary)),
+              leading: CircleAvatar(backgroundColor: brandSecondary.withValues(alpha: 0.14), child: Icon(docIcon(k), color: inkNavy)),
               title: Text(k.label, style: const TextStyle(fontWeight: FontWeight.w600)),
               subtitle: Text(k.hint),
               onTap: () => Navigator.pop(c, k),

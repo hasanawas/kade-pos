@@ -96,7 +96,7 @@ class _ScanScreenState extends State<ScanScreen> {
           ]),
         ),
         Material(
-          color: Colors.white,
+          color: cardBg,
           child: SafeArea(
             top: false,
             child: Padding(

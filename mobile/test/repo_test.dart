@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kade_pos/data/businesses.dart';
 import 'package:kade_pos/data/currencies.dart';
 import 'package:kade_pos/data/db.dart';
+import 'package:kade_pos/data/file_names.dart';
 import 'package:kade_pos/data/models.dart';
 import 'package:kade_pos/data/repo.dart';
 import 'package:kade_pos/data/setup.dart';
@@ -492,6 +493,15 @@ void main() {
     expect(waNumber('+94 77 123 4567', 'in'), '94771234567');
     expect(waNumber('9123 4567', 'sg'), '6591234567');
     expect(waNumber('0771234567', ''), '0771234567');
+  });
+
+  test('files are named with the business first', () {
+    final day = DateTime(2026, 12, 3);
+    expect(businessFileName('Lanka Mini Mart', 'Tax invoice', number: 'INV-0001', date: day), 'Lanka_Mini_Mart_Tax_invoice_INV-0001_2026-12-03');
+    expect(businessFileName("Perera & Sons (Pvt) Ltd.", 'Bill', number: 'INV/26/0007', date: day), 'Perera_Sons_Pvt_Ltd_Bill_INV_26_0007_2026-12-03');
+    expect(businessFileName('ලංකා කඩේ', 'Bill', number: 'A-1'), 'ලංකා_කඩේ_Bill_A-1');
+    expect(businessFileName('', 'Bill'), 'Bill');
+    expect(businessFileName('A' * 60, 'Bill'), '${'A' * 40}_Bill');
   });
 
   test('customer details and reminder text', () async {

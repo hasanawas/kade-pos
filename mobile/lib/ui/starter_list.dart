@@ -204,8 +204,8 @@ class _StarterListState extends State<StarterList> {
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(i.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5)),
-                      if (i.local.isNotEmpty) Text(i.local, style: const TextStyle(color: inkSoft, fontSize: 13)),
-                      if (p != null) Text('Already added · ${app.money(i.material ? p.costCents : p.priceCents)}', style: const TextStyle(color: inkTeal, fontSize: 13)),
+                      if (i.local.isNotEmpty) Text(i.local, style: TextStyle(color: inkSoft, fontSize: 13)),
+                      if (p != null) Text('Already added · ${app.money(i.material ? p.costCents : p.priceCents)}', style: TextStyle(color: inkTeal, fontSize: 13)),
                     ]),
                   ),
                   Padding(padding: const EdgeInsets.fromLTRB(8, 4, 10, 4), child: Icon(Icons.edit_outlined, size: 20, color: inkSoft, semanticLabel: tr('Change'))),
@@ -248,15 +248,15 @@ class _StarterListState extends State<StarterList> {
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Text('Type your price next to what you sell. Leave the rest empty.', style: TextStyle(color: inkSoft, fontSize: 14.5)),
-          const Text('Tap a name or a picture to change it.', style: TextStyle(color: inkSoft, fontSize: 14.5)),
+          Text('Type your price next to what you sell. Leave the rest empty.', style: TextStyle(color: inkSoft, fontSize: 14.5)),
+          Text('Tap a name or a picture to change it.', style: TextStyle(color: inkSoft, fontSize: 14.5)),
           for (final (g, (group, lines)) in groups.indexed)
             if (_materials || group != materialsGroup) ...[
               Padding(
                 padding: const EdgeInsets.fromLTRB(2, 14, 0, 4),
                 child: Row(children: [
                   Flexible(child: Text(group, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
-                  if (group != materialsGroup) IconButton(tooltip: tr('Change the group name'), visualDensity: VisualDensity.compact, onPressed: () => nameGroup(g), icon: const Icon(Icons.edit_outlined, size: 18, color: inkSoft)),
+                  if (group != materialsGroup) IconButton(tooltip: tr('Change the group name'), visualDensity: VisualDensity.compact, onPressed: () => nameGroup(g), icon: Icon(Icons.edit_outlined, size: 18, color: inkSoft)),
                 ]),
               ),
               FlatCard(
@@ -265,7 +265,7 @@ class _StarterListState extends State<StarterList> {
                   for (final i in lines) ...[row(g, i), const Divider(height: 1)],
                   InkWell(
                     onTap: () => edit(g),
-                    child: const Padding(
+                    child: Padding(
                       padding: EdgeInsets.all(14),
                       child: Row(children: [Icon(Icons.add, color: inkTeal), SizedBox(width: 10), Expanded(child: Text('Add your own', style: TextStyle(color: inkTeal, fontWeight: FontWeight.w700, fontSize: 15)))]),
                     ),
@@ -341,7 +341,7 @@ class _RowSheetState extends State<_RowSheet> {
                 child: Column(children: [
                   ProductThumb(photo.isEmpty ? null : base64Decode(photo), name: name.text, size: 78, icon: Icons.add_a_photo_outlined),
                   const SizedBox(height: 4),
-                  const Text('Change', style: TextStyle(color: inkTeal, fontWeight: FontWeight.w600, fontSize: 13)),
+                  Text('Change', style: TextStyle(color: inkTeal, fontWeight: FontWeight.w600, fontSize: 13)),
                 ]),
               ),
               const SizedBox(width: 14),
