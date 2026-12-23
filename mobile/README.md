@@ -55,3 +55,8 @@ flutter run                                    # on a connected phone or emulato
 Release builds are signed with a debug key unless these repository secrets exist:
 `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`,
 `ANDROID_KEY_PASSWORD`. The workflow then also produces a signed `.aab` for the Play Console.
+
+- The app's ID on Google Play is `io.github.hasanawas.pos`. It can never change after the first upload.
+- Keep the key file and its passwords in a safe place. Every update must be signed with the same key.
+- The privacy policy is `web/privacy.html`, live at https://hasanawas.github.io/kade-pos/privacy.html.
+  Update it, and the Data safety form in the Play Console, when the app starts to use data in a new way.
