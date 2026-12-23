@@ -51,10 +51,10 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
             if (app.isManager)
               FlatCard(
                 margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-                color: mint,
-                border: const Color(0xFFCFE6E3),
+                color: tint,
+                border: tintEdge,
                 child: ListTile(
-                  leading: const Icon(Icons.event_repeat, color: inkTeal),
+                  leading: Icon(Icons.event_repeat, color: inkAccent),
                   title: Text(list.any((e) => e.id.startsWith('monthly:')) ? 'Change monthly costs' : 'Fill in monthly costs', style: const TextStyle(fontWeight: FontWeight.w700)),
                   subtitle: Text([for (final n in app.config!.costNames.take(3)) tr(n)].join(', ')),
                   trailing: const Icon(Icons.chevron_right),
@@ -116,7 +116,7 @@ Future<void> addExpense(BuildContext context, AppState app, {Supplier? supplier}
             const SizedBox(height: 6),
             PaymentPicker(value: pay, onChanged: () => set(() {})),
             if (app.shift != null && pay.method == 'cash')
-              const Padding(padding: EdgeInsets.only(top: 8), child: Text('Cash is taken from the drawer for this shift.', style: TextStyle(color: Colors.grey))),
+              Padding(padding: EdgeInsets.only(top: 8), child: Text('Cash is taken from the drawer for this shift.', style: TextStyle(color: inkSoft))),
           ]),
         ),
         actions: [TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Save'))],

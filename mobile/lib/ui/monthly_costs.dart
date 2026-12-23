@@ -109,13 +109,13 @@ class _MonthlyCostsScreenState extends State<MonthlyCostsScreen> {
             : SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Text(uiDate('MMMM yyyy').format(widget.month), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: brandPrimary)),
+                  Text(uiDate('MMMM yyyy').format(widget.month), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: inkNavy)),
                   const SizedBox(height: 4),
-                  const Text('Type what you pay and leave the rest empty. It comes off your profit for this month.', style: TextStyle(color: inkSoft, fontSize: 14.5)),
+                  Text('Type what you pay and leave the rest empty. It comes off your profit for this month.', style: TextStyle(color: inkSoft, fontSize: 14.5)),
                   if (last.isNotEmpty) ...[
                     const SizedBox(height: 12),
                     OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48), backgroundColor: Colors.white),
+                      style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48), backgroundColor: cardBg),
                       onPressed: () => setState(() {
                         for (final e in last.entries) {
                           if (names.contains(e.key) && ctl[e.key]!.text.trim().isEmpty) ctl[e.key]!.text = fromCents(e.value);
@@ -137,9 +137,9 @@ class _MonthlyCostsScreenState extends State<MonthlyCostsScreen> {
                               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                 Text(n, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5)),
                                 if (others[n] != null)
-                                  Text('Already in expenses: ${amount(others[n]!)}', style: const TextStyle(color: inkAmber, fontSize: 12.5))
+                                  Text('Already in expenses: ${amount(others[n]!)}', style: TextStyle(color: inkAmber, fontSize: 12.5))
                                 else if (last[n] != null)
-                                  Text('Last month: ${amount(last[n]!)}', style: const TextStyle(color: inkSoft, fontSize: 12.5)),
+                                  Text('Last month: ${amount(last[n]!)}', style: TextStyle(color: inkSoft, fontSize: 12.5)),
                               ]),
                             ),
                             const SizedBox(width: 8),
@@ -159,7 +159,7 @@ class _MonthlyCostsScreenState extends State<MonthlyCostsScreen> {
                             IconButton(
                               tooltip: tr('Remove'),
                               visualDensity: VisualDensity.compact,
-                              icon: const Icon(Icons.close, size: 18, color: inkSoft),
+                              icon: Icon(Icons.close, size: 18, color: inkSoft),
                               onPressed: () => setState(() {
                                 names.remove(n);
                                 removed.add(n);
@@ -171,7 +171,7 @@ class _MonthlyCostsScreenState extends State<MonthlyCostsScreen> {
                     ]),
                   ),
                   const SizedBox(height: 12),
-                  OutlinedButton.icon(style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48), backgroundColor: Colors.white), onPressed: addName, icon: const Icon(Icons.add), label: const Text('Add another cost')),
+                  OutlinedButton.icon(style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48), backgroundColor: cardBg), onPressed: addName, icon: const Icon(Icons.add), label: const Text('Add another cost')),
                 ]),
               ),
       );

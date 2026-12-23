@@ -47,7 +47,7 @@ class BrandMark extends StatelessWidget {
         width: size,
         height: size,
         decoration: BoxDecoration(
-          gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [0.1, 1], colors: [brandPrimary, brandSecondary]),
+          gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [0.1, 1], colors: [logoNavy, logoTeal]),
           borderRadius: BorderRadius.circular(size * 0.23),
           boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: size * 0.3, offset: Offset(0, size * 0.08))],
         ),
@@ -104,8 +104,8 @@ class AboutScreen extends StatelessWidget {
             const SizedBox(width: 14),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: brandText)),
-                Text(line, style: const TextStyle(color: Color(0xFF5B6B7E), height: 1.35)),
+                Text(title, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: ink)),
+                Text(line, style: TextStyle(color: inkSoft, height: 1.35)),
               ]),
             ),
           ]),
@@ -147,7 +147,7 @@ class AboutScreen extends StatelessWidget {
         TextButton(onPressed: () => launchUrl(Uri.parse(privacyLink), mode: LaunchMode.externalApplication), child: const Text('Privacy policy')),
         TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const PhotoCredits())), child: const Text('Who took the photos')),
         const SizedBox(height: 6),
-        const Text('Mudalali 1.0. Works without internet. Your data stays on this phone unless you back it up.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF5B6B7E))),
+        Text('Mudalali 1.0. Works without internet. Your data stays on this phone unless you back it up.', textAlign: TextAlign.center, style: TextStyle(color: inkSoft)),
       ]),
     );
   }

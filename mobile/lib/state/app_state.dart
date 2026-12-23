@@ -10,6 +10,7 @@ import '../data/industries.dart';
 import '../data/models.dart';
 import '../data/repo.dart';
 import '../data/setup.dart';
+import '../ui/colors.dart';
 import '../ui/l10n.dart';
 
 /// What the app is doing right now: which business is open, who is logged in,
@@ -60,10 +61,26 @@ class AppState extends ChangeNotifier {
     await registry.setSetting('lang', l.name);
   }
 
+  /// Normal or dark from now on, for every business on this phone.
+  Future<void> setLook(AppLook l) async {
+    appLook = l;
+    notifyListeners();
+    await registry.setSetting('look', l.name);
+  }
+
+  /// The app's colours from now on, for every business on this phone.
+  Future<void> setTheme(AppTheme t) async {
+    appTheme = t;
+    notifyListeners();
+    await registry.setSetting('theme', t.name);
+  }
+
   /// Opens the business used last, if there is one.
   Future<void> load() async {
     final lang = await registry.setting('lang');
     appLang = AppLang.values.where((l) => l.name == lang).firstOrNull ?? AppLang.en;
+    appLook = AppLook.values.asNameMap()[await registry.setting('look')] ?? AppLook.normal;
+    appTheme = AppTheme.values.asNameMap()[await registry.setting('theme')] ?? AppTheme.teal;
     cloudEmail = await registry.setting('cloud_email');
     cloudSyncedAt = DateTime.tryParse(await registry.setting('cloud_synced_at') ?? '');
     if (cloudEmail != null) unawaited(GoogleAccount.resume());

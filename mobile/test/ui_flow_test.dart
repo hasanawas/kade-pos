@@ -1,6 +1,7 @@
 // Drives the real screens end to end on an in-memory database.
 // Run with SCREENSHOTS=1 and --update-goldens to save PNGs of each screen to test/screenshots/.
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,10 +11,12 @@ import 'package:kade_pos/data/models.dart';
 import 'package:kade_pos/data/pictures.dart';
 import 'package:kade_pos/data/repo.dart';
 import 'package:kade_pos/main.dart';
+import 'package:kade_pos/ui/colors.dart';
 import 'package:kade_pos/ui/businesses_screen.dart';
 import 'package:kade_pos/ui/expenses_screen.dart';
 import 'package:kade_pos/ui/item_picker.dart';
 import 'package:kade_pos/ui/picture_gallery.dart';
+import 'package:kade_pos/ui/accounts_screen.dart';
 import 'package:kade_pos/ui/products_screen.dart';
 import 'package:kade_pos/ui/starter_list.dart';
 import 'package:kade_pos/ui/l10n.dart';
@@ -31,6 +34,12 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 final shots = Platform.environment['SCREENSHOTS'] == '1';
 
+/// DARK=1 runs every page in dark mode, with its own pictures.
+final dark = Platform.environment['DARK'] == '1';
+
+/// THEME=pink runs every page in those colours, with its own pictures.
+final inTheme = Platform.environment['THEME'];
+
 Future<void> loadFonts() async {
   Future<void> load(String family, List<String> paths) async {
     final l = FontLoader(family);
@@ -40,7 +49,7 @@ Future<void> loadFonts() async {
     await l.load();
   }
 
-  const mf = '/opt/sdk/flutter/bin/cache/artifacts/material_fonts';
+  final mf = '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts';
   await load('Roboto', ['$mf/Roboto-Regular.ttf', '$mf/Roboto-Medium.ttf', '$mf/Roboto-Bold.ttf']);
   for (final l in ['Sinhala', 'Tamil']) {
     await load('Noto Sans $l', ['/usr/share/fonts/truetype/noto/NotoSans$l-Regular.ttf', '/usr/share/fonts/truetype/noto/NotoSans$l-Bold.ttf']);
@@ -67,7 +76,7 @@ Future<void> tapVisible(WidgetTester t, Finder f, {Finder? within}) async {
 
 Future<void> snap(String name) async {
   if (!shots) return;
-  await expectLater(find.byType(KadePosApp), matchesGoldenFile('screenshots/$name.png'));
+  await expectLater(find.byType(KadePosApp), matchesGoldenFile('screenshots/${inTheme == null ? '' : '$inTheme-'}${dark ? 'dark-' : ''}$name.png'));
 }
 
 Future<AppState> boot(WidgetTester t, BusinessType? type, {bool pin = false, BusinessRole? role}) async {
@@ -80,6 +89,8 @@ Future<AppState> boot(WidgetTester t, BusinessType? type, {bool pin = false, Bus
     addTearDown(() => dir.deleteSync(recursive: true));
     app = AppState(await BusinessRegistry.open(factory: databaseFactoryFfi, dir: dir.path));
     await app.load();
+    if (dark) appLook = AppLook.dark;
+    if (inTheme != null) appTheme = AppTheme.values.byName(inTheme!);
     if (type != null) {
       await app.createBusiness(
         type: type, name: switch (type) { BusinessType.restaurant => 'Hotel Nuwara', BusinessType.manufacturer => 'Ceylon Snacks', BusinessType.home => 'Sithara Cakes', _ => 'Lanka Mini Mart' }, address: 'Galle Road, Colombo 03',
@@ -139,6 +150,12 @@ void main() {
     await t.tap(find.textContaining('Tables'));
     await settle(t);
     await snap('02-tables');
+    t.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    await settle(t, 3);
+    expect(t.takeException(), isNull, reason: 'the tables page must fit large letters');
+    t.platformDispatcher.clearTextScaleFactorTestValue();
+    await settle(t, 3);
     await t.tap(find.text('Table 3'));
     await settle(t);
 
@@ -166,7 +183,7 @@ void main() {
     // No PIN lock: the app opens straight on Home.
     final app = await boot(t, BusinessType.grocery);
     expect(find.textContaining('Sales today'), findsOneWidget);
-    for (final b in ['New bill', 'Credit book', 'Items', 'Send bill', 'Profit today', 'Customers owe you']) {
+    for (final b in ['New bill', 'Credit book', 'Items', 'Send bill', 'Your money', 'Money received', 'Customers owe you']) {
       expect(find.text(b, skipOffstage: false), findsOneWidget, reason: b);
     }
     await snap('00-home');
@@ -579,8 +596,20 @@ void main() {
     expect(find.byType(SegmentedButton<Portal>), findsOneWidget);
     expect(find.widgetWithText(NavigationDestination, 'Orders'), findsOneWidget);
     expect(find.widgetWithText(NavigationDestination, 'Credit'), findsNothing);
-    expect(find.text('2 orders'), findsOneWidget);
+    // The money for the month is open; Today shows the day's. The lines add up to the profit.
+    for (final (tab, range) in [('This month', Period.thisMonth.range), ('Today', Period.today.range)]) {
+      await tapVisible(t, find.text(tab));
+      await settle(t);
+      final a = (await t.runAsync(() => app.repo.accounts(range.$1, range.$2)))!;
+      expect(a.income + a.vat - a.vat - a.cogs - a.expenseTotal, a.netProfit);
+      expect(find.text(app.money(a.netProfit.abs())), findsWidgets, reason: tab);
+      expect(find.text(app.money(a.inTotal)), findsWidgets, reason: tab);
+      expect(find.text(app.money(a.toCollect)), findsWidgets, reason: tab);
+    }
     await snap('26-both-supplier');
+    await t.scrollUntilVisible(find.text('2 orders'), 200, scrollable: find.byType(Scrollable).first);
+    await t.scrollUntilVisible(find.text('My shop'), -200, scrollable: find.byType(Scrollable).first);
+    await settle(t);
 
     await t.tap(find.text('My shop'));
     await settle(t, 20);
@@ -1306,6 +1335,67 @@ void main() {
     await t.tap(find.text('Change monthly costs'));
     await settle(t, 20);
     expect(find.text('30000.00'), findsOneWidget);
+  });
+
+  testWidgets('language and look: dark in one tap, remembered, bills stay white', (t) async {
+    addTearDown(() {
+      appLook = AppLook.normal;
+      appTheme = AppTheme.teal;
+    });
+    final app = await boot(t, BusinessType.retail, role: BusinessRole.shop);
+    if (dark || inTheme != null) return;
+    Brightness now() => Theme.of(t.element(find.text('Your money'))).brightness;
+    expect(now(), Brightness.light);
+    await t.tap(find.byTooltip('Dark mode'));
+    await settle(t);
+    expect(now(), Brightness.dark);
+    await snap('100-dark-home');
+    expect(await t.runAsync(() => app.registry.setting('look')), 'dark');
+    appLook = AppLook.normal;
+    await t.runAsync(app.load);
+    expect(appLook, AppLook.dark);
+    await settle(t);
+
+    await t.tap(find.text('More').last);
+    await settle(t);
+    await tapVisible(t, find.text('Settings'));
+    await settle(t);
+    await tapVisible(t, find.text('Colours').last);
+    await settle(t);
+    await snap('101-look-choices');
+    expect(find.text('Normal or dark'), findsOneWidget);
+    for (final (look, name) in [(AppLook.dark, 'dark'), (AppLook.normal, 'normal')]) {
+      await t.tap(find.text(look.label).last);
+      await settle(t);
+      for (final theme in AppTheme.values) {
+        await tapVisible(t, find.text(theme.label));
+        await settle(t, 6);
+        final c = Theme.of(t.element(find.text('Choose your colours'))).colorScheme;
+        expect(c.secondary, theme.accent);
+        expect(await t.runAsync(() => app.registry.setting('theme')), theme.name);
+        // Writing must be easy to read in every theme.
+        double ratio(Color a, Color b) {
+          final (x, y) = (a.computeLuminance(), b.computeLuminance());
+          return (max(x, y) + 0.05) / (min(x, y) + 0.05);
+        }
+        for (final (what, a, b) in [
+          ('words', ink, cardBg), ('small words', inkSoft, cardBg), ('small words on the page', inkSoft, pageBg), ('headings', inkNavy, pageBg), ('links', inkAccent, cardBg), ('links on the page', inkAccent, pageBg),
+          ('on the wash', inkAccent, tint), ('small words on the wash', inkSoft, tint), ('button', brandPrimary, brandSecondary), ('main button', c.onPrimary, c.primary), ('top of the page', Colors.white, brandOcean),
+          ('good', inkGood, goodBg), ('careful', inkAmber, cardBg), ('bad', inkRed, cardBg), ('faint tab', inkSoft, wellBg),
+        ]) {
+          expect(ratio(a, b), greaterThanOrEqualTo(4.5), reason: '${theme.name} $name: $what');
+        }
+        await snap('102-$name-${theme.name}');
+      }
+    }
+    await tapVisible(t, find.text('Same as my phone'));
+    await settle(t);
+    Brightness page() => Theme.of(t.element(find.text('Choose your colours'))).brightness;
+    expect(page(), Brightness.light);
+    t.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(t.platformDispatcher.clearPlatformBrightnessTestValue);
+    await settle(t);
+    expect(page(), Brightness.dark);
   });
 
   testWidgets('language: chosen on the first page, changed from Home, remembered', (t) async {

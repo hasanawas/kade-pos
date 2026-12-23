@@ -80,7 +80,7 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   child: Row(children: [
-                    Expanded(child: Kpi('Still to pay suppliers', app.money(owed), color: owed > 0 ? Colors.orange.shade50 : null)),
+                    Expanded(child: Kpi('Still to pay suppliers', app.money(owed), color: owed > 0 ? tintAmber : null)),
                     Expanded(child: Kpi('Bought this month', app.money(bought))),
                   ]),
                 ),
@@ -96,7 +96,7 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                   const EmptyState(Icons.add_shopping_cart, 'Nothing here yet.\nWhen you buy goods, add them here. Your count goes up and you can see what you still owe.'),
                 for (final p in list)
                   ListTile(
-                    leading: CircleAvatar(backgroundColor: brandSecondary.withValues(alpha: 0.15), child: const Icon(Icons.local_shipping, color: brandPrimary, size: 20)),
+                    leading: CircleAvatar(backgroundColor: brandSecondary.withValues(alpha: 0.15), child: Icon(Icons.local_shipping, color: inkNavy, size: 20)),
                     title: Row(children: [
                       Expanded(child: Text(p.supplierName, style: const TextStyle(fontWeight: FontWeight.w600), overflow: TextOverflow.ellipsis)),
                       Text(app.money(p.totalCents), style: TextStyle(fontWeight: FontWeight.w600, decoration: p.cancelled ? TextDecoration.lineThrough : null)),
@@ -346,7 +346,7 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
           ]),
         ]),
         actions: [
-          if (!isNew) TextButton(onPressed: () => Navigator.pop(d, 'remove'), child: Text('Remove', style: TextStyle(color: Colors.red.shade700))),
+          if (!isNew) TextButton(onPressed: () => Navigator.pop(d, 'remove'), child: Text('Remove', style: TextStyle(color: inkRed))),
           TextButton(onPressed: () => Navigator.pop(d), child: const Text('Cancel')),
           FilledButton(onPressed: () => Navigator.pop(d, 'ok'), child: const Text('OK')),
         ],
@@ -403,7 +403,7 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
         ),
       ),
       body: ListView(padding: const EdgeInsets.all(12), children: [
-        const Text('Add what you bought. Your count goes up and the cost is updated, so your profit is right.', style: TextStyle(color: Colors.grey)),
+        Text('Add what you bought. Your count goes up and the cost is updated, so your profit is right.', style: TextStyle(color: inkSoft)),
         const SizedBox(height: 12),
         TextField(
           controller: name,
@@ -446,7 +446,7 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
           ],
           Expanded(
             child: OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(60), backgroundColor: Colors.white),
+              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(60), backgroundColor: cardBg),
               onPressed: () => addProduct(app),
               icon: const Icon(Icons.touch_app, size: 26),
               label: const Text('Choose item', style: TextStyle(fontSize: 16)),
@@ -463,7 +463,7 @@ class _PurchaseEditorState extends State<PurchaseEditor> {
             label: const Text('Type something else'),
           ),
         ),
-        if (lines.isEmpty) const Padding(padding: EdgeInsets.all(16), child: Text('No items yet.', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey))),
+        if (lines.isEmpty) Padding(padding: EdgeInsets.all(16), child: Text('No items yet.', textAlign: TextAlign.center, style: TextStyle(color: inkSoft))),
         for (final l in lines)
           Card(
             margin: const EdgeInsets.symmetric(vertical: 3),

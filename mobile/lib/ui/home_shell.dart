@@ -1,3 +1,4 @@
+import 'look.dart';
 import 'ui.dart';
 import 'package:provider/provider.dart';
 
@@ -196,6 +197,7 @@ class _MoreScreenState extends State<MoreScreen> {
           go(Icons.backup, 'Backup', const BackupSettings(), 'google drive restore save'),
           go(Icons.badge, 'Staff and PIN', const StaffSettings(), 'cashier manager lock password'),
         ],
+        go(Icons.color_lens, 'Colours', const ColoursScreen(), 'theme dark normal light mode color blue green pink'),
         go(Icons.storefront, 'Businesses', BusinessesScreen(manage: app.isOwner), 'switch add another shop'),
         go(Icons.settings, 'Settings', const SettingsScreen(), 'about stock alerts history'),
       ]),
@@ -218,10 +220,10 @@ class _MoreScreenState extends State<MoreScreen> {
         if (app.isOwner && app.cloudEmail == null && _backupDue(cfg.lastBackupAt) && q.isEmpty)
           FlatCard(
             margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            color: const Color(0xFFFFF8E6),
-            border: const Color(0xFFF3E2B3),
+            color: tintAmber,
+            border: amberEdge,
             child: ListTile(
-              leading: const Icon(Icons.backup, color: inkAmber),
+              leading: Icon(Icons.backup, color: inkAmber),
               title: Text(cfg.lastBackupAt.isEmpty ? 'No backup yet' : 'Last backup was over a week ago', style: const TextStyle(fontWeight: FontWeight.w700)),
               subtitle: const Text('Save a copy in case the phone is lost'),
               onTap: () => open(const BackupSettings()),

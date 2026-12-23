@@ -96,7 +96,7 @@ class _InvoiceSettingsState extends State<InvoiceSettings> {
           padding: const EdgeInsets.fromLTRB(16, 20, 16, 6),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(t, style: text.titleMedium),
-            if (sub != null) Text(sub, style: const TextStyle(color: Colors.grey)),
+            if (sub != null) Text(sub, style: TextStyle(color: inkSoft)),
           ]),
         );
     Widget sw(String t, bool v, void Function(bool) on, [String? sub]) =>

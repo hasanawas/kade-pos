@@ -6,9 +6,9 @@ import 'package:provider/provider.dart';
 
 import 'data/businesses.dart';
 import 'state/app_state.dart';
-import 'ui/common.dart';
 import 'ui/home_shell.dart';
 import 'ui/login_screen.dart';
+import 'ui/look.dart';
 import 'ui/setup_screen.dart';
 import 'ui/brand.dart';
 import 'ui/theme.dart';
@@ -63,7 +63,7 @@ class SplashScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
         body: Container(
-          decoration: const BoxDecoration(gradient: brandGradient),
+          decoration: const BoxDecoration(gradient: logoGradient),
           alignment: Alignment.center,
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             const BrandMark(size: 104),
@@ -73,7 +73,7 @@ class SplashScreen extends StatelessWidget {
             Text(brandCaption, style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 15)),
             const SizedBox(height: 28),
             if (error == null)
-              const SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: brandSecondary))
+              const SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: logoTeal))
             else
               Padding(padding: const EdgeInsets.all(24), child: Text('Could not open your data: $error', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white))),
           ]),
@@ -81,8 +81,30 @@ class SplashScreen extends StatelessWidget {
       );
 }
 
-class KadePosApp extends StatelessWidget {
+class KadePosApp extends StatefulWidget {
   const KadePosApp({super.key});
+  @override
+  State<KadePosApp> createState() => _KadePosAppState();
+}
+
+class _KadePosAppState extends State<KadePosApp> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// The phone went dark or light by itself, for example at night.
+  @override
+  void didChangePlatformBrightness() {
+    if (appLook == AppLook.phone) redrawApp();
+  }
 
   @override
   Widget build(BuildContext context) {

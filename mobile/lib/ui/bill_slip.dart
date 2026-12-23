@@ -9,7 +9,7 @@ import 'package:pdf/widgets.dart' as pw;
 
 import '../data/models.dart';
 import '../state/app_state.dart' show amount, qtyText;
-import 'common.dart' show brandText;
+import 'colors.dart' show brandText;
 import 'detail_fields.dart' show detailLines;
 import 'receipt.dart';
 

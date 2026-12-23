@@ -1,6 +1,4 @@
 import '../data/industries.dart';
-import 'common.dart';
-import 'dashboard.dart';
 import 'ui.dart';
 
 /// Boxes for the details one kind of business writes down. [values] is changed as they are typed.
@@ -95,23 +93,23 @@ class BillDetailsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-        color: mint,
+        color: tint,
         child: InkWell(
           onTap: () => edit(context),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 9, 10, 9),
             child: Row(children: [
-              const Icon(Icons.edit_note, size: 21, color: inkTeal),
+              Icon(Icons.edit_note, size: 21, color: inkAccent),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   values.isEmpty ? [for (final f in fields) tr(f.label)].join(', ') : [for (final e in values.entries) '${tr(e.key)}: ${detailText(e.key, e.value)}'].join(' · '),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: brandText, fontWeight: FontWeight.w600, fontSize: 14),
+                  style: TextStyle(color: ink, fontWeight: FontWeight.w600, fontSize: 14),
                 ),
               ),
-              const Icon(Icons.chevron_right, color: inkTeal),
+              Icon(Icons.chevron_right, color: inkAccent),
             ]),
           ),
         ),

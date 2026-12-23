@@ -66,7 +66,7 @@ class _IndustryPickerState extends State<IndustryPicker> {
         ),
       ],
       for (final g in groups.entries) ...[
-        Padding(padding: const EdgeInsets.fromLTRB(4, 18, 4, 10), child: Text(g.key.isEmpty ? 'What we found' : g.key, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: brandPrimary))),
+        Padding(padding: const EdgeInsets.fromLTRB(4, 18, 4, 10), child: Text(g.key.isEmpty ? 'What we found' : g.key, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: inkNavy))),
         for (var i = 0; i < g.value.length; i += 2)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
@@ -94,9 +94,9 @@ class _Tile extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: cardBg,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: selected ? brandSecondary : const Color(0xFFE7EDF3), width: selected ? 2 : 1),
+          border: Border.all(color: selected ? brandSecondary : hairline, width: selected ? 2 : 1),
           boxShadow: softShadow,
         ),
         child: Material(
@@ -110,13 +110,13 @@ class _Tile extends StatelessWidget {
                 Container(
                   width: 44,
                   height: 44,
-                  decoration: BoxDecoration(color: tint.$1, borderRadius: BorderRadius.circular(14)),
-                  child: Icon(industryIcon(line), color: tint.$2, size: 25),
+                  decoration: BoxDecoration(color: appDark ? tint.$2.withValues(alpha: 0.4) : tint.$1, borderRadius: BorderRadius.circular(14)),
+                  child: Icon(industryIcon(line), color: appDark ? tint.$1 : tint.$2, size: 25),
                 ),
                 const SizedBox(height: 10),
-                Text(line.label, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5, height: 1.2, color: brandText)),
+                Text(line.label, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5, height: 1.2, color: ink)),
                 const SizedBox(height: 3),
-                Text(line.hint, style: const TextStyle(color: Color(0xFF5B6B7E), fontSize: 13, height: 1.25)),
+                Text(line.hint, style: TextStyle(color: inkSoft, fontSize: 13, height: 1.25)),
               ]),
             ),
           ),

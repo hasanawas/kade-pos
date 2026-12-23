@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 import '../data/models.dart';
 import '../state/app_state.dart';
 import 'bill_slip.dart';
-import 'dashboard.dart';
 import 'common.dart';
 import 'invoice_settings.dart';
 import 'receipt.dart';
@@ -185,15 +184,15 @@ class _DesignCard extends StatelessWidget {
         selected: selected,
         label: tr(name),
         child: Material(
-          color: Colors.white,
+          color: cardBg,
           clipBehavior: Clip.antiAlias,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: selected ? brandSecondary : const Color(0xFFDCE4EC), width: selected ? 2.5 : 1)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: selected ? brandSecondary : hairline, width: selected ? 2.5 : 1)),
           child: InkWell(
             onTap: onTap,
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Expanded(
                 child: Container(
-                  color: const Color(0xFFE6ECF2),
+                  color: wellBg,
                   padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
                   child: ClipRect(child: ExcludeSemantics(child: IgnorePointer(child: picture))),
                 ),
@@ -204,10 +203,10 @@ class _DesignCard extends StatelessWidget {
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
-                      Text(hint, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, height: 1.2, color: inkSoft)),
+                      Text(hint, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, height: 1.2, color: inkSoft)),
                     ]),
                   ),
-                  if (selected) const Icon(Icons.check_circle, color: brandSecondary, size: 22),
+                  if (selected) Icon(Icons.check_circle, color: brandSecondary, size: 22),
                 ]),
               ),
             ]),
@@ -236,7 +235,7 @@ class _InvoiceSketch extends StatelessWidget {
       const SizedBox(width: 8),
       Column(crossAxisAlignment: CrossAxisAlignment.end, children: [title, _bar(44, color: on.withValues(alpha: 0.45))]),
     ]);
-    final headBg = switch (id) { 'modern' => brandSecondary, 'classic' => c, 'side' => c.withValues(alpha: 0.14), _ => null };
+    final headBg = switch (id) { 'modern' => logoTeal, 'classic' => c, 'side' => c.withValues(alpha: 0.14), _ => null };
     final headInk = modern || id == 'classic' ? Colors.white : c;
     Widget cells(Widget Function(double) b) => Row(children: [b(110), const Spacer(), b(22), const SizedBox(width: 16), b(44)]);
     return MediaQuery.withNoTextScaling(
@@ -258,7 +257,7 @@ class _InvoiceSketch extends StatelessWidget {
                   Container(padding: const EdgeInsets.symmetric(vertical: 5), decoration: BoxDecoration(border: Border.symmetric(horizontal: BorderSide(color: c, width: 0.8))), child: Row(children: [title, const Spacer(), _bar(44)])),
                 ],
                 if (side) top,
-                if (id == 'classic' || simple) ...[top, const SizedBox(height: 8), Container(height: simple ? 1 : 4, color: simple ? Colors.black : brandSecondary)],
+                if (id == 'classic' || simple) ...[top, const SizedBox(height: 8), Container(height: simple ? 1 : 4, color: simple ? Colors.black : logoTeal)],
                 const SizedBox(height: 12),
                 Container(
                   padding: side ? const EdgeInsets.all(8) : null,

@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 
 import '../data/models.dart';
 import '../state/app_state.dart';
-import 'common.dart';
 
 /// Switches between the supplier portal and the shop portal, for a business that does both.
 class PortalSwitch extends StatelessWidget {
@@ -12,7 +11,7 @@ class PortalSwitch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    final fg = onDark ? Colors.white : brandPrimary;
+    final fg = onDark ? Colors.white : inkNavy;
     return SegmentedButton<Portal>(
       showSelectedIcon: false,
       style: SegmentedButton.styleFrom(

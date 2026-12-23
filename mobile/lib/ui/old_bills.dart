@@ -27,17 +27,17 @@ class OldBillsCard extends StatelessWidget {
             final due = bills.fold(0, (s, b) => s + b.balanceCents);
             return FlatCard(
               margin: const EdgeInsets.symmetric(vertical: 8),
-              color: const Color(0xFFFFF7E8),
-              border: const Color(0xFFF3DDB0),
+              color: tintAmber,
+              border: amberEdge,
               padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Row(children: [
-                  Expanded(child: Text(bills.length == 1 ? 'Last bill is not paid' : '${bills.length} old bills are not paid', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5, color: brandText))),
-                  Text(app.money(due), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: inkAmber)),
+                  Expanded(child: Text(bills.length == 1 ? 'Last bill is not paid' : '${bills.length} old bills are not paid', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5, color: ink))),
+                  Text(app.money(due), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: inkAmber)),
                 ]),
                 const SizedBox(height: 4),
-                for (final b in bills.take(3)) Text('${b.number} · ${uiDate('d MMM').format(b.issueDate)} · ${amount(b.balanceCents)}', style: const TextStyle(color: inkSoft)),
-                if (bills.length > 3) Text('and ${bills.length - 3} more', style: const TextStyle(color: inkSoft)),
+                for (final b in bills.take(3)) Text('${b.number} · ${uiDate('d MMM').format(b.issueDate)} · ${amount(b.balanceCents)}', style: TextStyle(color: inkSoft)),
+                if (bills.length > 3) Text('and ${bills.length - 3} more', style: TextStyle(color: inkSoft)),
                 const SizedBox(height: 10),
                 FilledButton.icon(
                   style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(46)),

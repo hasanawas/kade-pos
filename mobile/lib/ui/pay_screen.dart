@@ -98,8 +98,8 @@ class _PayScreenState extends State<PayScreen> {
         if (method == 'credit' && customer != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text('${customer!.name} owes ${app.money(balance)} now.')),
         const SizedBox(height: 16),
         if (method == 'cash' && typed > remaining)
-          Text('Change: ${app.money(typed - remaining)}', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold, color: brandPrimary)),
-        if (error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(error!, style: TextStyle(color: Colors.red.shade700))),
+          Text('Change: ${app.money(typed - remaining)}', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold, color: inkNavy)),
+        if (error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(error!, style: TextStyle(color: inkRed))),
         const SizedBox(height: 16),
         FilledButton(
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),

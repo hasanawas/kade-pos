@@ -6,22 +6,13 @@ import '../data/industries.dart';
 import '../data/models.dart';
 import '../state/app_state.dart';
 
-// Brand colours chosen by Hasan: navy, teal and white.
-const brandPrimary = Color(0xFF15304B); // navy
-const brandSecondary = Color(0xFF14B8A6); // teal
-const brandBackground = Color(0xFFF5F7FA);
-const brandText = Color(0xFF172033);
-const brandAccent = Color(0xFF3B82F6); // blue
 
 // Gradients for the dashboard look: deep navy into ocean teal.
-const brandDeep = Color(0xFF0F2438);
-const brandOcean = Color(0xFF1B5E70);
-const brandGradient = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [brandDeep, brandPrimary, brandOcean]);
-const navyCardGradient = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF1A3A5A), brandPrimary]);
-const tealCardGradient = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF1E7D86), Color(0xFF2A9D9B)]);
+LinearGradient get navyCardGradient => LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color.lerp(brandPrimary, Colors.white, 0.06)!, brandPrimary]);
+LinearGradient get tealCardGradient => LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [brandOcean, Color.lerp(brandOcean, brandSecondary, 0.35)!]);
 
 /// The soft shadow under white cards.
-final softShadow = [BoxShadow(color: brandPrimary.withValues(alpha: 0.08), blurRadius: 18, offset: const Offset(0, 6))];
+List<BoxShadow> get softShadow => [BoxShadow(color: (appDark ? Colors.black : brandPrimary).withValues(alpha: appDark ? 0.25 : 0.08), blurRadius: 18, offset: const Offset(0, 6))];
 
 /// A rounded panel: white with a soft shadow, or filled with a gradient.
 class Panel extends StatelessWidget {
@@ -35,10 +26,10 @@ class Panel extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         margin: margin,
         decoration: BoxDecoration(
-          color: gradient == null ? Colors.white : null,
+          color: gradient == null ? cardBg : null,
           gradient: gradient,
           borderRadius: BorderRadius.circular(radius),
-          boxShadow: gradient == null ? softShadow : [BoxShadow(color: brandPrimary.withValues(alpha: 0.22), blurRadius: 16, offset: const Offset(0, 6))],
+          boxShadow: gradient == null ? softShadow : [BoxShadow(color: (appDark ? Colors.black : brandPrimary).withValues(alpha: 0.22), blurRadius: 16, offset: const Offset(0, 6))],
         ),
         child: Material(
           type: MaterialType.transparency,
@@ -147,13 +138,13 @@ class _PinPadState extends State<PinPad> {
             height: 14,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: i < pin.length ? brandPrimary : null,
-              border: Border.all(color: i < pin.length ? brandPrimary : Colors.grey, width: 2),
+              color: i < pin.length ? inkNavy : null,
+              border: Border.all(color: i < pin.length ? inkNavy : inkSoft, width: 2),
             ),
           ),
         ),
       ),
-      SizedBox(height: 24, child: error == null ? null : Text(error!, style: TextStyle(color: Colors.red.shade700))),
+      SizedBox(height: 24, child: error == null ? null : Text(error!, style: TextStyle(color: inkRed))),
       for (final row in [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9']])
         Row(mainAxisSize: MainAxisSize.min, children: [for (final d in row) key(d, () => press(d))]),
       Row(mainAxisSize: MainAxisSize.min, children: [
@@ -208,9 +199,9 @@ class EmptyState extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(32),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Icon(icon, size: 48, color: Colors.grey.shade400),
+            Icon(icon, size: 48, color: inkFaint),
             const SizedBox(height: 12),
-            Text(text, textAlign: TextAlign.center, style: TextStyle(color: Colors.grey.shade700, fontSize: 16)),
+            Text(text, textAlign: TextAlign.center, style: TextStyle(color: inkSoft, fontSize: 16)),
             if (action != null) ...[
               const SizedBox(height: 18),
               FilledButton.icon(style: FilledButton.styleFrom(minimumSize: const Size(200, 52)), onPressed: onAction, icon: const Icon(Icons.add), label: Text(action!)),

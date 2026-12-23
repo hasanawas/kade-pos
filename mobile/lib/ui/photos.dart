@@ -43,11 +43,11 @@ class ProductThumb extends StatelessWidget {
         child: Container(
           width: size,
           height: size,
-          color: const Color(0xFFEAF0F5),
+          color: wellBg,
           child: own
               ? Image.memory(photo!, fit: BoxFit.cover, gaplessPlayback: true)
               : (usual == null
-                  ? Icon(icon, size: size * 0.5, color: const Color(0xFF8DA2B5))
+                  ? Icon(icon, size: size * 0.5, color: inkFaint)
                   : Padding(padding: EdgeInsets.all(size * 0.13), child: Image.asset(pictureAsset(usual), gaplessPlayback: true))),
         ),
       );

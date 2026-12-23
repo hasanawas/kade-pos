@@ -66,11 +66,11 @@ class BrandAvatar extends StatelessWidget {
         height: size,
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: logo == null ? const Color(0xFFDDF5F1) : Colors.white,
+          color: logo == null ? tint : cardBg,
           borderRadius: BorderRadius.circular(size * 0.22),
-          border: Border.all(color: Colors.black12),
+          border: Border.all(color: hairline),
         ),
-        child: logo == null ? Icon(industryIcon(config.line), color: brandPrimary, size: size * 0.55) : Image.memory(logo!, fit: BoxFit.contain),
+        child: logo == null ? Icon(industryIcon(config.line), color: inkNavy, size: size * 0.55) : Image.memory(logo!, fit: BoxFit.contain),
       );
 }
 
@@ -210,7 +210,7 @@ class _SetupScreenState extends State<SetupScreen> {
             child: Icon(industryIcon(industry!), color: Colors.white, size: 28),
           ),
           const SizedBox(width: 14),
-          Expanded(child: Text(industry!.label, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17, color: brandText))),
+          Expanded(child: Text(industry!.label, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17, color: ink))),
         ]),
         const SizedBox(height: 20),
         TextField(
@@ -236,8 +236,8 @@ class _SetupScreenState extends State<SetupScreen> {
           })
         else
           Row(children: [
-            const Expanded(child: Text('Money: Sri Lankan rupees (Rs)', style: TextStyle(color: Color(0xFF5B6B7E), fontSize: 14))),
-            TextButton(onPressed: () => setState(() => pickCurrency = true), child: const Text('Change', style: TextStyle(color: Color(0xFF0B5F58), fontWeight: FontWeight.w700))),
+            Expanded(child: Text('Money: Sri Lankan rupees (Rs)', style: TextStyle(color: inkSoft, fontSize: 14))),
+            TextButton(onPressed: () => setState(() => pickCurrency = true), child: Text('Change', style: TextStyle(color: inkAccent, fontWeight: FontWeight.w700))),
           ]),
       ]);
 }
@@ -249,7 +249,7 @@ class _RolePage extends StatelessWidget {
   const _RolePage({required this.onPick, this.onClose});
   @override
   Widget build(BuildContext context) => Container(
-        decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [brandDeep, brandPrimary, brandOcean])),
+        decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [brandDeep, brandPrimary, brandOcean])),
         child: LayoutBuilder(
           builder: (context, box) => SingleChildScrollView(
             padding: EdgeInsets.fromLTRB(20, MediaQuery.paddingOf(context).top + 18, 20, MediaQuery.paddingOf(context).bottom + 18),
@@ -301,7 +301,7 @@ class _RoleCard extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: Material(
-          color: Colors.white,
+          color: cardBg,
           borderRadius: BorderRadius.circular(22),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -313,13 +313,13 @@ class _RoleCard extends StatelessWidget {
                 const SizedBox(width: 16),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(title, style: const TextStyle(fontFamily: 'Outfit', fontWeight: FontWeight.w700, fontSize: 20, height: 1.2, color: brandPrimary)),
+                    Text(title, style: TextStyle(fontFamily: 'Outfit', fontWeight: FontWeight.w700, fontSize: 20, height: 1.2, color: inkNavy)),
                     const SizedBox(height: 4),
-                    Text(line, style: const TextStyle(color: Color(0xFF5B6B7E), fontSize: 14, height: 1.3)),
+                    Text(line, style: TextStyle(color: inkSoft, fontSize: 14, height: 1.3)),
                   ]),
                 ),
                 const SizedBox(width: 8),
-                const Icon(Icons.arrow_forward_ios, size: 16, color: Color(0xFF1E7D86)),
+                Icon(Icons.arrow_forward_ios, size: 16, color: inkAccent),
               ]),
             ),
           ),
@@ -338,7 +338,7 @@ class _StepPage extends StatelessWidget {
   Widget build(BuildContext context) => Column(children: [
         Container(
           width: double.infinity,
-          decoration: const BoxDecoration(gradient: brandGradient, borderRadius: BorderRadius.vertical(bottom: Radius.circular(28))),
+          decoration: BoxDecoration(gradient: brandGradient, borderRadius: BorderRadius.vertical(bottom: Radius.circular(28))),
           padding: EdgeInsets.fromLTRB(12, MediaQuery.paddingOf(context).top + 10, 20, 22),
           child: Center(
             child: ConstrainedBox(
@@ -384,16 +384,16 @@ class _GoogleRestoreCardState extends State<GoogleRestoreCard> {
 
   @override
   Widget build(BuildContext context) => Card(
-        color: const Color(0xFFEFFBF9),
+        color: tint,
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Text('Used Mudalali before, or got a new phone?', style: TextStyle(fontWeight: FontWeight.bold, color: brandPrimary)),
+            Text('Used Mudalali before, or got a new phone?', style: TextStyle(fontWeight: FontWeight.bold, color: inkNavy)),
             const SizedBox(height: 4),
             const Text('Sign in with the Google account you used, and your businesses come back with all their data.'),
             const SizedBox(height: 10),
             OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46), backgroundColor: Colors.white),
+              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46), backgroundColor: cardBg),
               icon: busy ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.cloud_download),
               label: const Text('Sign in with Google'),
               onPressed: busy

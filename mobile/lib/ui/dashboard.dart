@@ -2,29 +2,22 @@ import 'dart:math';
 
 import 'ui.dart';
 
-import 'common.dart';
 
-const inkSoft = Color(0xFF5B6B7E); // small text on white
-const inkTeal = Color(0xFF0B5F58); // teal dark enough to read on white
-const inkAmber = Color(0xFF9A5B00);
-const inkRed = Color(0xFFB42318);
-const mint = Color(0xFFE8F4F3);
-const hairline = Color(0xFFE1E7EE);
 
 /// A white card with a thin outline, as on the first page.
 class FlatCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry margin, padding;
   final VoidCallback? onTap;
-  final Color color, border;
-  const FlatCard({super.key, required this.child, this.margin = const EdgeInsets.symmetric(horizontal: 16), this.padding = EdgeInsets.zero, this.onTap, this.color = Colors.white, this.border = hairline});
+  final Color? color, border;
+  const FlatCard({super.key, required this.child, this.margin = const EdgeInsets.symmetric(horizontal: 16), this.padding = EdgeInsets.zero, this.onTap, this.color, this.border});
   @override
   Widget build(BuildContext context) => Padding(
         padding: margin,
         child: Material(
-          color: color,
+          color: color ?? cardBg,
           clipBehavior: Clip.antiAlias,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: border)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: border ?? hairline)),
           child: InkWell(onTap: onTap, child: Padding(padding: padding, child: child)),
         ),
       );
@@ -40,11 +33,11 @@ class SectionHead extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(18, 12, 8, 0),
         child: Row(children: [
-          Expanded(child: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: brandText))),
+          Expanded(child: Text(title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: ink))),
           if (link == null)
             const SizedBox(height: 44)
           else
-            TextButton(onPressed: onTap, child: Text(link!, style: const TextStyle(color: inkTeal, fontSize: 14, fontWeight: FontWeight.w700))),
+            TextButton(onPressed: onTap, child: Text(link!, style: TextStyle(color: inkAccent, fontSize: 14, fontWeight: FontWeight.w700))),
         ]),
       );
 }
@@ -58,8 +51,8 @@ class IconBox extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         width: size,
         height: size,
-        decoration: BoxDecoration(color: strong ? brandSecondary : mint, borderRadius: BorderRadius.circular(size * 0.27)),
-        child: Icon(icon, size: size * 0.52, color: strong ? brandPrimary : inkTeal),
+        decoration: BoxDecoration(color: strong ? brandSecondary : tint, borderRadius: BorderRadius.circular(size * 0.27)),
+        child: Icon(icon, size: size * 0.52, color: strong ? brandPrimary : inkAccent),
       );
 }
 
@@ -95,7 +88,7 @@ class ShortcutGrid extends StatelessWidget {
                             child: Column(children: [
                               IconBox(items[j].icon, size: iconSize, strong: strongFirst && j == 0),
                               const SizedBox(height: 6),
-                              Text(items[j].label, textAlign: TextAlign.center, maxLines: 2, style: TextStyle(fontSize: appLang == AppLang.en ? 13 : 11.5, height: 1.2, fontWeight: FontWeight.w600, color: brandText)),
+                              Text(items[j].label, textAlign: TextAlign.center, maxLines: 2, style: TextStyle(fontSize: appLang == AppLang.en ? 13 : 11.5, height: 1.2, fontWeight: FontWeight.w600, color: ink)),
                             ]),
                           ),
                         ),
@@ -119,11 +112,11 @@ class StatBox extends StatelessWidget {
         onTap: onTap,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: inkSoft, fontSize: 13.5))),
-            Icon(icon, size: 20, color: inkTeal),
+            Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: inkSoft, fontSize: 13.5))),
+            Icon(icon, size: 20, color: inkAccent),
           ]),
           const SizedBox(height: 5),
-          FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(value, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: brandText))),
+          FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(value, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: ink))),
           const SizedBox(height: 1),
           Text(note, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: noteColor ?? inkSoft, fontSize: 13)),
         ]),
@@ -174,7 +167,7 @@ class ColumnBars extends StatelessWidget {
               height: max(3, height * max(0, items[i].$2) / top),
               margin: EdgeInsets.symmetric(horizontal: gap),
               decoration: BoxDecoration(
-                color: strong == null || strong!(i) ? brandSecondary : const Color(0xFFC5D3DF),
+                color: strong == null || strong!(i) ? brandSecondary : edge,
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
               ),
             ),
@@ -183,7 +176,7 @@ class ColumnBars extends StatelessWidget {
               height: 16,
               child: i % labelEvery != 0
                   ? null
-                  : OverflowBox(maxWidth: 60, child: Text(items[i].$1, softWrap: false, style: const TextStyle(fontSize: 12, color: inkSoft))),
+                  : OverflowBox(maxWidth: 60, child: Text(items[i].$1, softWrap: false, style: TextStyle(fontSize: 12, color: inkSoft))),
             ),
           ]),
         ),
@@ -202,19 +195,19 @@ class LineRow extends StatelessWidget {
   Widget build(BuildContext context) => InkWell(
         onTap: onTap,
         child: Container(
-          decoration: first ? null : const BoxDecoration(border: Border(top: BorderSide(color: Color(0xFFEDF1F5)))),
+          decoration: first ? null : BoxDecoration(border: Border(top: BorderSide(color: hairline))),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
           child: Row(children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: brandText)),
+                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: ink)),
                 const SizedBox(height: 1),
-                Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: inkSoft)),
+                Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: inkSoft)),
               ]),
             ),
             const SizedBox(width: 10),
             Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Text(value, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: brandText)),
+              Text(value, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: ink)),
               if (status.isNotEmpty) Text(status, style: TextStyle(fontSize: 13, color: statusColor ?? inkSoft)),
             ]),
           ]),
@@ -223,7 +216,7 @@ class LineRow extends StatelessWidget {
 }
 
 Color billStatusColor(String s) => switch (s) {
-      'Paid' || 'Fully paid' || 'Invoiced' => inkTeal,
+      'Paid' || 'Fully paid' || 'Invoiced' => inkGood,
       'Late' || 'Cancelled' || 'Return' => inkRed,
       _ => inkAmber,
     };

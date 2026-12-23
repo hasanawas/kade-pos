@@ -100,7 +100,7 @@ class _StatsScreenState extends State<StatsScreen> {
       if (old <= 0) return StatBox(label, icon, app.money(cents), 'Nothing to compare yet');
       final pct = ((cents - old) * 100 / old).round();
       final good = lessIsGood ? pct <= 0 : pct >= 0;
-      return StatBox(label, icon, app.money(cents), pct == 0 ? 'Same as before' : '${pct > 0 ? 'Up' : 'Down'} ${pct.abs()}% from before', noteColor: good ? inkTeal : inkRed);
+      return StatBox(label, icon, app.money(cents), pct == 0 ? 'Same as before' : '${pct > 0 ? 'Up' : 'Down'} ${pct.abs()}% from before', noteColor: good ? inkGood : inkRed);
     }
 
     // A long period is drawn by month, a short one by day.
@@ -167,9 +167,9 @@ class _Chart extends StatelessWidget {
   Widget build(BuildContext context) => ChartCard(
         title,
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          if (note != null) Text(note!, style: const TextStyle(color: inkSoft, fontSize: 13)),
+          if (note != null) Text(note!, style: TextStyle(color: inkSoft, fontSize: 13)),
           const SizedBox(height: 14),
-          child ?? const Text('No sales in this period', style: TextStyle(color: Colors.black45)),
+          child ?? Text('No sales in this period', style: TextStyle(color: inkSoft)),
         ]),
       );
 }

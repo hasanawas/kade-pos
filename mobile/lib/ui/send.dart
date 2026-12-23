@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../data/currencies.dart';
+import '../data/file_names.dart';
 import '../data/models.dart';
 import '../data/repo.dart';
 import '../state/app_state.dart';
@@ -87,13 +88,13 @@ Future<void> sendBill(BuildContext context, AppState app, ReceiptData r) async {
           onTap: () => Navigator.pop(c, 'whatsapp'),
         ),
         ListTile(
-          leading: const Icon(Icons.image, color: Color(0xFF3B82F6)),
+          leading: Icon(Icons.image, color: inkBlue),
           title: const Text('Send as a picture'),
           subtitle: const Text('The bill in your design, on WhatsApp or any app'),
           onTap: () => Navigator.pop(c, 'picture'),
         ),
         ListTile(
-          leading: const Icon(Icons.picture_as_pdf, color: Color(0xFFDC2626)),
+          leading: Icon(Icons.picture_as_pdf, color: inkRed),
           title: const Text('Send as a PDF invoice'),
           subtitle: const Text('With your logo, on WhatsApp, email or print'),
           onTap: () => Navigator.pop(c, 'pdf'),
@@ -113,7 +114,7 @@ Future<void> sendBill(BuildContext context, AppState app, ReceiptData r) async {
       await whatsappTo(context, phone, 'Thank you for shopping at ${r.cfg.shopName}!\n```\n$text\n```');
     case 'picture':
       final png = await slipPicture(context, billSlip(app, r));
-      final name = 'Bill-${r.sale.billNo}.png';
+      final name = '${billFileName(r)}.png';
       await SharePlus.instance.share(ShareParams(files: [XFile.fromData(png, name: name, mimeType: 'image/png')], fileNameOverrides: [name]));
     case 'pdf':
       await printOrSharePdf(context, app, billAsDoc(r));
@@ -121,11 +122,14 @@ Future<void> sendBill(BuildContext context, AppState app, ReceiptData r) async {
       await SharePlus.instance.share(ShareParams(text: text, subject: 'Bill ${r.sale.billNo} from ${r.cfg.shopName}'));
     case 'print' when r.cfg.billDesign != 'plain':
       final bytes = await slipPdf(await slipPicture(context, billSlip(app, r)));
-      await Printing.layoutPdf(name: 'Bill ${r.sale.billNo}', onLayout: (_) async => bytes);
+      await Printing.layoutPdf(name: billFileName(r), onLayout: (_) async => bytes);
     case 'print':
-      await shareOrPrint(context, 'Bill ${r.sale.billNo}', text, printOnly: true);
+      await shareOrPrint(context, billFileName(r), text, printOnly: true);
   }
 }
+
+/// The file name of a counter bill, without the ending.
+String billFileName(ReceiptData r) => businessFileName(r.cfg.shopName, 'Bill', number: r.sale.billNo, date: r.sale.createdAt);
 
 /// A polite reminder of what a customer or shop owes, with the unpaid invoices and bank details.
 String reminderText(AppState app, Customer c, {required int creditCents, required List<Invoice> unpaid}) {

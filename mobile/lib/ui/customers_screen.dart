@@ -77,12 +77,12 @@ class _CustomersScreenState extends State<CustomersScreen> {
             for (final c in shown)
               ListTile(
                 leading: CircleAvatar(
-                  backgroundColor: (c.isShop ? brandSecondary : brandPrimary).withValues(alpha: 0.12),
-                  child: Icon(c.isShop ? Icons.storefront : Icons.person, color: c.isShop ? brandSecondary : brandPrimary),
+                  backgroundColor: (c.isShop ? brandSecondary : inkNavy).withValues(alpha: 0.12),
+                  child: Icon(c.isShop ? Icons.storefront : Icons.person, color: c.isShop ? brandSecondary : inkNavy),
                 ),
                 title: Text(c.name),
                 subtitle: Text([if (c.phone.isNotEmpty) c.phone, if (c.route.isNotEmpty) c.route, if (c.isShop) 'price for shops'].join(' · ')),
-                trailing: Text(amount(bal[c.id] ?? 0), style: TextStyle(fontWeight: FontWeight.bold, color: (bal[c.id] ?? 0) > 0 ? Colors.red.shade700 : null)),
+                trailing: Text(amount(bal[c.id] ?? 0), style: TextStyle(fontWeight: FontWeight.bold, color: (bal[c.id] ?? 0) > 0 ? inkRed : null)),
                 onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CustomerDetail(customer: c))),
               ),
             const SizedBox(height: 80),
@@ -158,7 +158,7 @@ class _CustomerFormState extends State<CustomerForm> {
         );
     Widget section(String title) => Padding(
           padding: const EdgeInsets.fromLTRB(2, 10, 0, 10),
-          child: Text(title, style: const TextStyle(fontWeight: FontWeight.w800, color: brandPrimary, fontSize: 15)),
+          child: Text(title, style: TextStyle(fontWeight: FontWeight.w800, color: inkNavy, fontSize: 15)),
         );
     return Scaffold(
       appBar: AppBar(title: Text(c == null ? (supplier ? 'New customer or shop' : 'New customer') : 'Edit ${c!.name}')),
@@ -227,7 +227,7 @@ class CustomerDetail extends StatelessWidget {
           var run = 0;
           final withBal = [for (final r in rows) (r, run += r['amount_cents'] as int)].reversed.toList();
           return ListView(children: [
-            Padding(padding: const EdgeInsets.all(8), child: Kpi(app.features.invoices ? 'Owes you now' : 'Owes the shop', app.money(run), color: run > 0 ? Colors.orange.shade50 : null)),
+            Padding(padding: const EdgeInsets.all(8), child: Kpi(app.features.invoices ? 'Owes you now' : 'Owes the shop', app.money(run), color: run > 0 ? tintAmber : null)),
             _Details(customer),
             _Remind(customer, creditCents: run),
             Padding(
@@ -263,11 +263,11 @@ class CustomerDetail extends StatelessWidget {
                   final mine = (s2.data ?? []).where((i) => i.customerId == customer.id).toList();
                   if (mine.isEmpty) return const SizedBox.shrink();
                   return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Padding(padding: EdgeInsets.fromLTRB(16, 16, 16, 4), child: Text('Invoices and orders', style: TextStyle(fontWeight: FontWeight.bold, color: brandPrimary))),
+                    Padding(padding: EdgeInsets.fromLTRB(16, 16, 16, 4), child: Text('Invoices and orders', style: TextStyle(fontWeight: FontWeight.bold, color: inkNavy))),
                     for (final i in mine.take(20))
                       ListTile(
                         dense: true,
-                        leading: Icon(docIcon(i.kind), color: brandPrimary),
+                        leading: Icon(docIcon(i.kind), color: inkNavy),
                         title: Text('${i.number} · ${app.money(i.totalCents)}'),
                         subtitle: Text(uiDate('d MMM yyyy').format(i.issueDate)),
                         trailing: StatusChip(i.status),
@@ -276,14 +276,14 @@ class CustomerDetail extends StatelessWidget {
                   ]);
                 },
               ),
-            if (withBal.isNotEmpty) const Padding(padding: EdgeInsets.fromLTRB(16, 16, 16, 4), child: Text('Credit book', style: TextStyle(fontWeight: FontWeight.bold, color: brandPrimary))),
+            if (withBal.isNotEmpty) Padding(padding: EdgeInsets.fromLTRB(16, 16, 16, 4), child: Text('Credit book', style: TextStyle(fontWeight: FontWeight.bold, color: inkNavy))),
             for (final (r, bal) in withBal)
               ListTile(
                 dense: true,
                 title: Text(r['note'] as String),
                 subtitle: Text(uiDate('d MMM yyyy').format(DateTime.parse(r['created_at'] as String).toLocal())),
                 trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Text(amount(r['amount_cents'] as int), style: TextStyle(color: (r['amount_cents'] as int) < 0 ? brandPrimary : null, fontWeight: FontWeight.w600)),
+                  Text(amount(r['amount_cents'] as int), style: TextStyle(color: (r['amount_cents'] as int) < 0 ? inkNavy : null, fontWeight: FontWeight.w600)),
                   Text('bal ${amount(bal)}', style: const TextStyle(fontSize: 11)),
                 ]),
               ),
@@ -347,7 +347,7 @@ class _Remind extends StatelessWidget {
         return Padding(
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
           child: OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF128C7E), minimumSize: const Size.fromHeight(46)),
+            style: OutlinedButton.styleFrom(foregroundColor: inkAccent, minimumSize: const Size.fromHeight(46)),
             icon: const Icon(Icons.chat),
             label: Text('Remind on WhatsApp: owes ${app.money(total)}'),
             onPressed: () async {

@@ -91,9 +91,9 @@ class _PaymentPickerState extends State<PaymentPicker> {
           icon: const Icon(Icons.event),
           label: Text('Cheque date ${uiDate('d MMM yyyy').format(chequeDate)}'),
         ),
-        const Padding(
+        Padding(
           padding: EdgeInsets.only(top: 4),
-          child: Text('Cheques are listed in Money report > Cheques until you mark them cleared.', style: TextStyle(color: Colors.grey, fontSize: 12)),
+          child: Text('Cheques are listed in Money report > Cheques until you mark them cleared.', style: TextStyle(color: inkSoft, fontSize: 12)),
         ),
       ] else if (v.method != 'cash' && v.method != 'credit') ...[
         const SizedBox(height: 12),

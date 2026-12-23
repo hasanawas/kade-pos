@@ -84,7 +84,7 @@ String _termsFor(ShopConfig cfg, InvoiceDoc d) =>
 Future<Uint8List> invoicePdf(ShopConfig cfg, InvoiceDoc d, {Uint8List? logo}) async {
   final st = cfg.style;
   final theme = await pdfTheme();
-  final doc = pw.Document(title: '${d.title} ${d.number}', author: _clean(cfg.shopName), theme: theme);
+  final doc = pw.Document(title: _clean('${cfg.shopName} - ${d.title} ${d.number}'), author: _clean(cfg.shopName), theme: theme);
   final simple = st.template == 'simple';
   final modern = st.template == 'modern';
   final brand = simple ? PdfColors.black : PdfColor.fromInt(st.color);

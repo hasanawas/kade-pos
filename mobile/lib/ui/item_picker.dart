@@ -30,7 +30,7 @@ class QtyStepper extends StatelessWidget {
             child: Text(qtyText(qty, unit), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
           ),
         ),
-        IconButton(tooltip: tr('More'), onPressed: () => onChanged(qty + 1), icon: const Icon(Icons.add_circle, size: 28, color: brandSecondary)),
+        IconButton(tooltip: tr('More'), onPressed: () => onChanged(qty + 1), icon: Icon(Icons.add_circle, size: 28, color: brandSecondary)),
       ]);
 }
 
@@ -122,7 +122,7 @@ class _ItemPickerState extends State<ItemPicker> {
                     ListTile(
                       selected: picked.containsKey(p.id),
                       selectedTileColor: brandSecondary.withValues(alpha: 0.1),
-                      selectedColor: brandText,
+                      selectedColor: ink,
                       leading: ProductThumb(photos[p.id], name: p.name),
                       title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w600)),
                       subtitle: Text('${app.money(widget.price(p))}${p.unit == 'each' ? '' : ' per ${p.unit}'}'),

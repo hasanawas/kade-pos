@@ -55,7 +55,7 @@ class _BillsScreenState extends State<BillsScreen> {
             Expanded(child: TextField(decoration: InputDecoration(prefixIcon: Icon(Icons.search), hintText: tr('Find a bill number')), onChanged: (v) => setState(() => q = v.trim()))),
             const SizedBox(width: 8),
             OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48), backgroundColor: Colors.white),
+              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48), backgroundColor: cardBg),
               icon: const Icon(Icons.calendar_today, size: 18),
               label: Text(friendlyDay(day)),
               onPressed: () async {
@@ -74,7 +74,7 @@ class _BillsScreenState extends State<BillsScreen> {
               if (snap.hasData && bills.isEmpty) return const EmptyState(Icons.receipt_long, 'No bills');
               final net = bills.where((b) => b.status != 'voided').fold(0, (s, b) => s + b.totalCents);
               return ListView(children: [
-                Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4), child: Text('${bills.length} bills · net ${app.money(net)}', style: TextStyle(color: Colors.grey.shade700))),
+                Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4), child: Text('${bills.length} bills · net ${app.money(net)}', style: TextStyle(color: inkSoft))),
                 FlatCard(
                   margin: const EdgeInsets.fromLTRB(16, 4, 16, 16),
                   child: Column(children: [
@@ -119,7 +119,7 @@ class _BillDetailScreenState extends State<BillDetailScreen> {
         return Scaffold(
           appBar: AppBar(title: Text('Bill ${r.sale.billNo}'), actions: [if (app.isOwner) const DesignButton()]),
           body: ListView(padding: const EdgeInsets.all(16), children: [
-            if (r.sale.voidReason != null) Card(color: Colors.orange.shade50, child: ListTile(title: Text(r.sale.status == 'voided' ? 'Cancelled' : 'Return'), subtitle: Text(r.sale.voidReason!))),
+            if (r.sale.voidReason != null) Card(color: tintAmber, child: ListTile(title: Text(r.sale.status == 'voided' ? 'Cancelled' : 'Return'), subtitle: Text(r.sale.voidReason!))),
             BillPaper(r, copy: true),
           ]),
           bottomNavigationBar: SafeArea(
@@ -131,7 +131,7 @@ class _BillDetailScreenState extends State<BillDetailScreen> {
                   OutlinedButton.icon(onPressed: () => printOrSharePdf(context, app, billAsDoc(r)), icon: const Icon(Icons.picture_as_pdf), label: const Text('A4 invoice')),
                 if (r.sale.status == 'completed') OutlinedButton.icon(onPressed: () => doReturn(app, r), icon: const Icon(Icons.undo), label: const Text('Return items')),
                 if (r.sale.status == 'completed')
-                  OutlinedButton.icon(style: OutlinedButton.styleFrom(foregroundColor: Colors.red.shade700), onPressed: () => doVoid(app, r), icon: const Icon(Icons.block), label: const Text('Cancel bill')),
+                  OutlinedButton.icon(style: OutlinedButton.styleFrom(foregroundColor: inkRed), onPressed: () => doVoid(app, r), icon: const Icon(Icons.block), label: const Text('Cancel bill')),
               ]),
             ),
           ),

@@ -63,7 +63,7 @@ class _LevelsState extends State<_Levels> {
             padding: const EdgeInsets.all(8),
             child: Row(children: [
               Expanded(child: Kpi('What they cost you', app.money(value))),
-              Expanded(child: Kpi('Buy soon', '${alerts.length}', color: alerts.isEmpty ? null : Colors.orange.shade50)),
+              Expanded(child: Kpi('Buy soon', '${alerts.length}', color: alerts.isEmpty ? null : tintAmber)),
             ]),
           ),
           Padding(
@@ -252,7 +252,7 @@ class _History extends StatelessWidget {
             dense: true,
             title: Text('${m['name'] ?? ''}'),
             subtitle: Text('${m['reason']} · ${uiDate('d MMM HH:mm').format(DateTime.parse(m['created_at'] as String).toLocal())}${(m['note'] as String).isEmpty ? '' : ' · ${m['note']}'}'),
-            trailing: Text('${(m['qty'] as num) > 0 ? '+' : ''}${m['qty']}', style: TextStyle(color: (m['qty'] as num) < 0 ? Colors.red.shade700 : brandPrimary, fontWeight: FontWeight.bold)),
+            trailing: Text('${(m['qty'] as num) > 0 ? '+' : ''}${m['qty']}', style: TextStyle(color: (m['qty'] as num) < 0 ? inkRed : inkNavy, fontWeight: FontWeight.bold)),
           ),
       ]),
     );
@@ -268,9 +268,9 @@ class _AlertTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = a.product;
     final color = switch (a.status) {
-      StockStatus.out => Colors.red.shade700,
-      StockStatus.low => Colors.deepOrange.shade700,
-      StockStatus.soon => Colors.amber.shade800,
+      StockStatus.out => inkRed,
+      StockStatus.low => inkAmber,
+      StockStatus.soon => inkAmber,
       StockStatus.ok => null,
     };
     final bits = [
@@ -283,7 +283,7 @@ class _AlertTile extends StatelessWidget {
       title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w600)),
       subtitle: Text([bits.join(' · '), if (a.status != StockStatus.ok && a.suggestOrder > 0) 'Buy about ${leftText(a.suggestOrder, p.unit)}'].join('\n')),
       isThreeLine: a.status != StockStatus.ok && a.suggestOrder > 0,
-      trailing: Text(a.level <= 0 ? 'None left' : '${leftText(a.level, p.unit)} left', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: color ?? brandText)),
+      trailing: Text(a.level <= 0 ? 'None left' : '${leftText(a.level, p.unit)} left', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: color ?? ink)),
       onTap: onTap,
     );
   }

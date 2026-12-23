@@ -78,7 +78,7 @@ class _ScanScreenState extends State<ScanScreen> {
                   decoration: BoxDecoration(border: Border.all(color: brandSecondary, width: 4), borderRadius: BorderRadius.circular(18)),
                 ),
               ),
-              errorBuilder: (_, _) => const ColoredBox(
+              errorBuilder: (_, _) => ColoredBox(
                 color: brandDeep,
                 child: Center(
                   child: Padding(
@@ -96,7 +96,7 @@ class _ScanScreenState extends State<ScanScreen> {
           ]),
         ),
         Material(
-          color: Colors.white,
+          color: cardBg,
           child: SafeArea(
             top: false,
             child: Padding(
@@ -108,7 +108,7 @@ class _ScanScreenState extends State<ScanScreen> {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 6),
                     child: Row(children: [
-                      const Icon(Icons.check_circle, color: brandSecondary),
+                      Icon(Icons.check_circle, color: brandSecondary),
                       const SizedBox(width: 10),
                       Expanded(child: Text(m, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16))),
                     ]),

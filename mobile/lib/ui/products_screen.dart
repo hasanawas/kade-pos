@@ -143,17 +143,17 @@ class _ProductsScreenState extends State<ProductsScreen> {
                         final low = app.features.stock && p.trackStock && st <= p.reorderLevel;
                         return ListTile(
                           leading: ProductThumb(photos[p.id], name: p.name, icon: p.isMaterial ? Icons.grain : Icons.inventory_2_outlined),
-                          title: Text(p.name, style: TextStyle(fontWeight: FontWeight.w600, color: p.active || p.isMaterial ? null : Colors.grey)),
+                          title: Text(p.name, style: TextStyle(fontWeight: FontWeight.w600, color: p.active || p.isMaterial ? null : inkSoft)),
                           subtitle: Text([
                             if (p.nameLocal.isNotEmpty) p.nameLocal,
                             if (app.features.stock && p.trackStock) st <= 0 ? 'none left' : '${qtyText(st, p.unit)} left${low ? ', running low' : ''}',
                             if (p.isMaterial) 'material',
                             if (!p.active && !p.isMaterial) 'hidden',
                             if (freshText(p) != null) freshText(p)!,
-                          ].join(' · '), style: TextStyle(color: low || (p.daysFresh ?? 99) < 0 ? Colors.red.shade700 : null)),
+                          ].join(' · '), style: TextStyle(color: low || (p.daysFresh ?? 99) < 0 ? inkRed : null)),
                           trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
                             Text(p.isMaterial ? 'cost ${app.money(p.costCents)}' : '${app.money(p.priceCents)}${perUnit(p.unit)}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-                            if (app.features.wholesale && p.wholesaleCents > 0) Text('for shops ${amount(p.wholesaleCents)}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                            if (app.features.wholesale && p.wholesaleCents > 0) Text('for shops ${amount(p.wholesaleCents)}', style: TextStyle(fontSize: 12, color: inkSoft)),
                           ]),
                           onTap: () => edit(p),
                         );
@@ -271,7 +271,7 @@ class _ProductFormState extends State<ProductForm> {
             child: Stack(children: [
               ProductThumb(photo, name: name.text, size: 84, icon: Icons.add_a_photo_outlined),
               if (photo == null && pictureFor(name.text) == null)
-                const Positioned(bottom: 6, left: 0, right: 0, child: Text('Photo', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Color(0xFF8DA2B5)))),
+                Positioned(bottom: 6, left: 0, right: 0, child: Text('Photo', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: inkFaint))),
             ]),
           ),
           const SizedBox(width: 14),

@@ -59,7 +59,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   ],
                   if (app.features.expenses) ...[
                     Kpi('Expenses', app.money(r.expensesCents)),
-                    Kpi('Profit left after expenses', app.money(r.netProfitCents), color: r.netProfitCents < 0 ? Colors.red.shade50 : Colors.green.shade50),
+                    Kpi('Profit left after expenses', app.money(r.netProfitCents), color: r.netProfitCents < 0 ? tintRed : goodBg),
                   ],
                 ],
               ),
@@ -110,7 +110,7 @@ class _Bars extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 2),
               child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
-                Flexible(child: FractionallySizedBox(heightFactor: (e.value / max).clamp(0.02, 1.0), child: Container(decoration: BoxDecoration(color: brandPrimary, borderRadius: BorderRadius.circular(3))))),
+                Flexible(child: FractionallySizedBox(heightFactor: (e.value / max).clamp(0.02, 1.0), child: Container(decoration: BoxDecoration(color: inkNavy, borderRadius: BorderRadius.circular(3))))),
                 const SizedBox(height: 4),
                 if (entries.length <= 10 || entries.indexOf(e) % 5 == 0)
                   Text(uiDate('d/M').format(DateTime.parse(e.key)), style: const TextStyle(fontSize: 10))
