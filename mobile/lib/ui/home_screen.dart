@@ -197,7 +197,7 @@ class HomeScreen extends StatelessWidget {
           TextSpan(text: app.money(cents), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
         ]));
     return Container(
-      decoration: const BoxDecoration(gradient: brandGradient, borderRadius: BorderRadius.vertical(bottom: Radius.circular(22))),
+      decoration: BoxDecoration(gradient: brandGradient, borderRadius: BorderRadius.vertical(bottom: Radius.circular(22))),
       padding: EdgeInsets.fromLTRB(18, MediaQuery.paddingOf(context).top + 14, 8, 18),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
@@ -331,7 +331,7 @@ class _MoneyCardState extends State<_MoneyCard> {
           if (a.cogs != 0) line('Cost of what you sold', a.cogs, minus: true),
           if (f.expenses || a.expenseTotal != 0) line('Expenses', a.expenseTotal, minus: true, onTap: () => open(const ExpensesScreen())),
           Container(
-            color: profit < 0 ? tintRed : mint,
+            color: profit < 0 ? tintRed : goodBg,
             margin: const EdgeInsets.only(top: 6),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
             child: Row(children: [
@@ -342,7 +342,7 @@ class _MoneyCardState extends State<_MoneyCard> {
                 ]),
               ),
               const SizedBox(width: 10),
-              ConstrainedBox(constraints: const BoxConstraints(maxWidth: 200), child: FittedBox(fit: BoxFit.scaleDown, child: Text(app.money(profit.abs()), style: TextStyle(fontSize: 23, fontWeight: FontWeight.w800, color: profit < 0 ? inkRed : inkTeal)))),
+              ConstrainedBox(constraints: const BoxConstraints(maxWidth: 200), child: FittedBox(fit: BoxFit.scaleDown, child: Text(app.money(profit.abs()), style: TextStyle(fontSize: 23, fontWeight: FontWeight.w800, color: profit < 0 ? inkRed : inkGood)))),
             ]),
           ),
           IntrinsicHeight(
@@ -471,12 +471,12 @@ class _Guide extends StatelessWidget {
       final next = steps.firstWhere((s) => !s.$3);
       return FlatCard(
         margin: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-        color: mint,
-        border: mintEdge,
+        color: tint,
+        border: tintEdge,
         padding: const EdgeInsets.fromLTRB(14, 8, 2, 8),
         onTap: next.$4,
         child: Row(children: [
-          Icon(Icons.lightbulb_outline, color: inkTeal),
+          Icon(Icons.lightbulb_outline, color: inkAccent),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

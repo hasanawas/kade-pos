@@ -37,7 +37,7 @@ class SectionHead extends StatelessWidget {
           if (link == null)
             const SizedBox(height: 44)
           else
-            TextButton(onPressed: onTap, child: Text(link!, style: TextStyle(color: inkTeal, fontSize: 14, fontWeight: FontWeight.w700))),
+            TextButton(onPressed: onTap, child: Text(link!, style: TextStyle(color: inkAccent, fontSize: 14, fontWeight: FontWeight.w700))),
         ]),
       );
 }
@@ -51,8 +51,8 @@ class IconBox extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         width: size,
         height: size,
-        decoration: BoxDecoration(color: strong ? brandSecondary : mint, borderRadius: BorderRadius.circular(size * 0.27)),
-        child: Icon(icon, size: size * 0.52, color: strong ? brandPrimary : inkTeal),
+        decoration: BoxDecoration(color: strong ? brandSecondary : tint, borderRadius: BorderRadius.circular(size * 0.27)),
+        child: Icon(icon, size: size * 0.52, color: strong ? brandPrimary : inkAccent),
       );
 }
 
@@ -113,7 +113,7 @@ class StatBox extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: inkSoft, fontSize: 13.5))),
-            Icon(icon, size: 20, color: inkTeal),
+            Icon(icon, size: 20, color: inkAccent),
           ]),
           const SizedBox(height: 5),
           FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(value, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: ink))),
@@ -216,7 +216,7 @@ class LineRow extends StatelessWidget {
 }
 
 Color billStatusColor(String s) => switch (s) {
-      'Paid' || 'Fully paid' || 'Invoiced' => inkTeal,
+      'Paid' || 'Fully paid' || 'Invoiced' => inkGood,
       'Late' || 'Cancelled' || 'Return' => inkRed,
       _ => inkAmber,
     };

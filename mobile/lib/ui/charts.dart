@@ -78,7 +78,7 @@ class SalesArea extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('Sales', style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 14)),
       FittedBox(fit: BoxFit.scaleDown, child: Text(money(total), style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w700))),
-      if (note.isNotEmpty) Text(note, style: const TextStyle(color: Color(0xFF5EEAD4), fontSize: 13)),
+      if (note.isNotEmpty) Text(note, style: TextStyle(color: appTheme.inkDark, fontSize: 13)),
       const SizedBox(height: 14),
       SizedBox(height: 130, width: double.infinity, child: CustomPaint(painter: _AreaPainter([for (final d in points) d.$2.toDouble()]))),
       const SizedBox(height: 6),
@@ -121,13 +121,13 @@ class _AreaPainter extends CustomPainter {
     canvas.drawPath(
       area,
       Paint()
-        ..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [brandSecondary.withValues(alpha: 0.55), brandAccent.withValues(alpha: 0.05)])
+        ..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [brandSecondary.withValues(alpha: 0.55), brandSecondary.withValues(alpha: 0.05)])
             .createShader(Offset.zero & size),
     );
     canvas.drawPath(
       line,
       Paint()
-        ..color = const Color(0xFF5EEAD4)
+        ..color = appTheme.inkDark
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2.6
         ..strokeCap = StrokeCap.round,

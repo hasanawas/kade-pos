@@ -30,7 +30,7 @@ class QtyStepper extends StatelessWidget {
             child: Text(qtyText(qty, unit), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
           ),
         ),
-        IconButton(tooltip: tr('More'), onPressed: () => onChanged(qty + 1), icon: const Icon(Icons.add_circle, size: 28, color: brandSecondary)),
+        IconButton(tooltip: tr('More'), onPressed: () => onChanged(qty + 1), icon: Icon(Icons.add_circle, size: 28, color: brandSecondary)),
       ]);
 }
 

@@ -347,7 +347,7 @@ class _Remind extends StatelessWidget {
         return Padding(
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
           child: OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(foregroundColor: inkTeal, minimumSize: const Size.fromHeight(46)),
+            style: OutlinedButton.styleFrom(foregroundColor: inkAccent, minimumSize: const Size.fromHeight(46)),
             icon: const Icon(Icons.chat),
             label: Text('Remind on WhatsApp: owes ${app.money(total)}'),
             onPressed: () async {

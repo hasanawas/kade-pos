@@ -168,13 +168,13 @@ class _Profit extends StatelessWidget {
     return ListView(padding: const EdgeInsets.only(bottom: 24), children: [
       Card(
         margin: const EdgeInsets.all(12),
-        color: good ? mint : tintRed,
+        color: good ? goodBg : tintRed,
         child: Padding(
           padding: const EdgeInsets.all(20),
           child: Column(children: [
-            Text(good ? 'Profit' : 'Loss', style: TextStyle(color: good ? inkTeal : inkRed, fontWeight: FontWeight.w600)),
+            Text(good ? 'Profit' : 'Loss', style: TextStyle(color: good ? inkGood : inkRed, fontWeight: FontWeight.w600)),
             const SizedBox(height: 4),
-            Text(app.money(a.netProfit.abs()), style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: good ? inkTeal : inkRed)),
+            Text(app.money(a.netProfit.abs()), style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: good ? inkGood : inkRed)),
             const SizedBox(height: 4),
             Text('What is left after paying for goods and expenses', textAlign: TextAlign.center, style: TextStyle(color: inkSoft)),
           ]),
@@ -198,7 +198,7 @@ class _Profit extends StatelessWidget {
         _line(context, 'All expenses', a.expenseTotal, bold: true, minus: true),
       ]),
       _card('Profit left', [
-        _line(context, good ? 'Profit' : 'Loss', a.netProfit, bold: true, color: good ? inkTeal : inkRed),
+        _line(context, good ? 'Profit' : 'Loss', a.netProfit, bold: true, color: good ? inkGood : inkRed),
         if (a.vat != 0) _line(context, 'VAT you must pay to the government', a.vat, hint: 'Not part of your profit'),
         if (a.purchased != 0) _line(context, 'Goods you bought', a.purchased, hint: 'Counted as cost only when sold'),
       ]),
@@ -216,7 +216,7 @@ class _Money extends StatelessWidget {
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8),
         child: Row(children: [
-          Expanded(child: Kpi('Money in', context.read<AppState>().money(a.inTotal), color: mint)),
+          Expanded(child: Kpi('Money in', context.read<AppState>().money(a.inTotal), color: goodBg)),
           Expanded(child: Kpi('Money out', context.read<AppState>().money(a.outTotal), color: tintAmber)),
         ]),
       ),
@@ -267,7 +267,7 @@ class _Owed extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
             child: Row(children: [
-              Expanded(child: Kpi('To collect', app.money(collect), color: mint)),
+              Expanded(child: Kpi('To collect', app.money(collect), color: goodBg)),
               Expanded(child: Kpi('To pay', app.money(toPay), color: toPay > 0 ? tintAmber : null)),
             ]),
           ),
@@ -312,8 +312,8 @@ class _Cheques extends StatelessWidget {
           for (final c in list)
             ListTile(
               leading: CircleAvatar(
-                backgroundColor: c['dir'] == 'in' ? mint : tintAmber,
-                child: Icon(c['dir'] == 'in' ? Icons.call_received : Icons.call_made, color: c['dir'] == 'in' ? inkTeal : inkAmber),
+                backgroundColor: c['dir'] == 'in' ? goodBg : tintAmber,
+                child: Icon(c['dir'] == 'in' ? Icons.call_received : Icons.call_made, color: c['dir'] == 'in' ? inkGood : inkAmber),
               ),
               title: Text('${c['party'] == '' ? c['doc'] : c['party']}  ·  ${app.money(c['amount_cents'] as int)}'),
               subtitle: Text([c['reference'] as String? ?? '', '${c['doc']} · ${df.format(DateTime.parse(c['created_at'] as String).toLocal())}'].where((s) => s.isNotEmpty).join('\n')),
@@ -331,7 +331,7 @@ class _Cheques extends StatelessWidget {
                 ],
                 child: Chip(
                   label: Text(switch (c['status']) { 'cleared' => 'Cleared', 'bounced' => 'Returned by bank', _ => 'Pending' }),
-                  backgroundColor: switch (c['status']) { 'cleared' => mint, 'bounced' => tintRed, _ => tintAmber },
+                  backgroundColor: switch (c['status']) { 'cleared' => goodBg, 'bounced' => tintRed, _ => tintAmber },
                 ),
               ),
             ),

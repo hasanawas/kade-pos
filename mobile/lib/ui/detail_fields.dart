@@ -93,13 +93,13 @@ class BillDetailsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-        color: mint,
+        color: tint,
         child: InkWell(
           onTap: () => edit(context),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 9, 10, 9),
             child: Row(children: [
-              Icon(Icons.edit_note, size: 21, color: inkTeal),
+              Icon(Icons.edit_note, size: 21, color: inkAccent),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -109,7 +109,7 @@ class BillDetailsRow extends StatelessWidget {
                   style: TextStyle(color: ink, fontWeight: FontWeight.w600, fontSize: 14),
                 ),
               ),
-              Icon(Icons.chevron_right, color: inkTeal),
+              Icon(Icons.chevron_right, color: inkAccent),
             ]),
           ),
         ),

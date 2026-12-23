@@ -41,7 +41,7 @@ class SettingsScreen extends StatelessWidget {
           ListTile(leading: const Icon(Icons.history), title: const Text('History of changes'), subtitle: const Text('Cancelled bills, returns, item changes'), onTap: () => open(const AuditScreen())),
         ] else
           const ListTile(leading: Icon(Icons.lock), title: Text('Only the owner can change settings')),
-        ListTile(leading: Icon(appLook.icon), title: const Text('Dark or normal'), subtitle: Text(appLook.label), onTap: () => chooseLook(context)),
+        ListTile(leading: const Icon(Icons.color_lens_outlined), title: const Text('Colours'), subtitle: Text('${tr(appTheme.label)} · ${tr(appLook.label)}'), onTap: () => open(const ColoursScreen())),
         ListTile(leading: const Icon(Icons.translate), title: const Text('Language'), subtitle: Text(appLang.label), onTap: () => chooseLanguage(context)),
         ListTile(leading: const Icon(Icons.info_outline), title: const Text('About Mudalali'), subtitle: const Text(brandCaption), onTap: () => open(const AboutScreen())),
       ]),

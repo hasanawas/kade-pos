@@ -66,7 +66,7 @@ class BrandAvatar extends StatelessWidget {
         height: size,
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: logo == null ? mint : cardBg,
+          color: logo == null ? tint : cardBg,
           borderRadius: BorderRadius.circular(size * 0.22),
           border: Border.all(color: hairline),
         ),
@@ -237,7 +237,7 @@ class _SetupScreenState extends State<SetupScreen> {
         else
           Row(children: [
             Expanded(child: Text('Money: Sri Lankan rupees (Rs)', style: TextStyle(color: inkSoft, fontSize: 14))),
-            TextButton(onPressed: () => setState(() => pickCurrency = true), child: Text('Change', style: TextStyle(color: inkTeal, fontWeight: FontWeight.w700))),
+            TextButton(onPressed: () => setState(() => pickCurrency = true), child: Text('Change', style: TextStyle(color: inkAccent, fontWeight: FontWeight.w700))),
           ]),
       ]);
 }
@@ -249,7 +249,7 @@ class _RolePage extends StatelessWidget {
   const _RolePage({required this.onPick, this.onClose});
   @override
   Widget build(BuildContext context) => Container(
-        decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [brandDeep, brandPrimary, brandOcean])),
+        decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [brandDeep, brandPrimary, brandOcean])),
         child: LayoutBuilder(
           builder: (context, box) => SingleChildScrollView(
             padding: EdgeInsets.fromLTRB(20, MediaQuery.paddingOf(context).top + 18, 20, MediaQuery.paddingOf(context).bottom + 18),
@@ -319,7 +319,7 @@ class _RoleCard extends StatelessWidget {
                   ]),
                 ),
                 const SizedBox(width: 8),
-                Icon(Icons.arrow_forward_ios, size: 16, color: inkTeal),
+                Icon(Icons.arrow_forward_ios, size: 16, color: inkAccent),
               ]),
             ),
           ),
@@ -338,7 +338,7 @@ class _StepPage extends StatelessWidget {
   Widget build(BuildContext context) => Column(children: [
         Container(
           width: double.infinity,
-          decoration: const BoxDecoration(gradient: brandGradient, borderRadius: BorderRadius.vertical(bottom: Radius.circular(28))),
+          decoration: BoxDecoration(gradient: brandGradient, borderRadius: BorderRadius.vertical(bottom: Radius.circular(28))),
           padding: EdgeInsets.fromLTRB(12, MediaQuery.paddingOf(context).top + 10, 20, 22),
           child: Center(
             child: ConstrainedBox(
@@ -384,7 +384,7 @@ class _GoogleRestoreCardState extends State<GoogleRestoreCard> {
 
   @override
   Widget build(BuildContext context) => Card(
-        color: mint,
+        color: tint,
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

@@ -194,7 +194,7 @@ class _SellScreenState extends State<SellScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 4),
           child: ChoiceChip(
             showCheckmark: false,
-            avatar: Icon(on ? Icons.receipt_long : Icons.pause_circle_outline, size: 18, color: on ? inkTeal : inkSoft),
+            avatar: Icon(on ? Icons.receipt_long : Icons.pause_circle_outline, size: 18, color: on ? inkAccent : inkSoft),
             label: Text(total > 0 ? '$name · ${app.money(total)}' : name),
             selected: on,
             onSelected: (_) => onTap?.call(),
@@ -207,7 +207,7 @@ class _SellScreenState extends State<SellScreen> {
         for (final o in _others(c)) chip(o['label'] as String, Cart.decode(o['cart_json'] as String).totalCents(service), false, () => switchBill(app, o)),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: ActionChip(avatar: Icon(Icons.add, size: 18, color: inkTeal), label: const Text('Another bill'), onPressed: c.isEmpty ? null : () => switchBill(app, null)),
+          child: ActionChip(avatar: Icon(Icons.add, size: 18, color: inkAccent), label: const Text('Another bill'), onPressed: c.isEmpty ? null : () => switchBill(app, null)),
         ),
       ]),
     );
@@ -257,7 +257,7 @@ class _SellScreenState extends State<SellScreen> {
               child: SizedBox(
                 height: 44,
                 child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Icon(icon, size: 19, color: on ? inkTeal : inkSoft),
+                  Icon(icon, size: 19, color: on ? inkAccent : inkSoft),
                   const SizedBox(width: 6),
                   Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(label, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: on ? inkNavy : inkSoft)))),
                 ]),
@@ -389,7 +389,7 @@ class _SellScreenState extends State<SellScreen> {
   }
 
   Widget _otherTile(AppState app) => Material(
-        color: mint,
+        color: tint,
         borderRadius: BorderRadius.circular(10),
         child: InkWell(
           borderRadius: BorderRadius.circular(10),
@@ -397,9 +397,9 @@ class _SellScreenState extends State<SellScreen> {
           child: Padding(
             padding: EdgeInsets.all(10),
             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Icon(Icons.edit_note, color: inkTeal, size: 30),
+              Icon(Icons.edit_note, color: inkAccent, size: 30),
               SizedBox(height: 6),
-              Text('Something not in the list', textAlign: TextAlign.center, style: TextStyle(color: inkTeal, fontWeight: FontWeight.w700)),
+              Text('Something not in the list', textAlign: TextAlign.center, style: TextStyle(color: inkAccent, fontWeight: FontWeight.w700)),
             ]),
           ),
         ),
@@ -417,7 +417,7 @@ class _SellScreenState extends State<SellScreen> {
           action: app.isManager ? (hasStarterList(app.config!) ? 'Choose from a ready list' : 'Add your first item') : null,
           onAction: hasStarterList(app.config!) ? () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StarterList())) : addItem,
         ),
-        Center(child: TextButton.icon(style: TextButton.styleFrom(foregroundColor: inkTeal), onPressed: () => addOther(app), icon: const Icon(Icons.edit_note), label: const Text('Or just type a price'))),
+        Center(child: TextButton.icon(style: TextButton.styleFrom(foregroundColor: inkAccent), onPressed: () => addOther(app), icon: const Icon(Icons.edit_note), label: const Text('Or just type a price'))),
       ]);
 
   Widget _bottomBar(AppState app) {
@@ -436,7 +436,7 @@ class _SellScreenState extends State<SellScreen> {
             Row(children: [
               if (!c.isEmpty) ...[
                 if (f.kitchenTickets) IconButton.outlined(tooltip: tr('Send to kitchen'), onPressed: () => sendToKitchen(app), icon: const Icon(Icons.soup_kitchen)),
-                if (f.discounts && view == _View.items) TextButton(onPressed: () => billDiscount(app), child: Text(c.billDiscountCents > 0 ? '-${amount(c.billDiscountCents)}' : 'Discount', style: TextStyle(color: inkTeal, fontWeight: FontWeight.w700))),
+                if (f.discounts && view == _View.items) TextButton(onPressed: () => billDiscount(app), child: Text(c.billDiscountCents > 0 ? '-${amount(c.billDiscountCents)}' : 'Discount', style: TextStyle(color: inkAccent, fontWeight: FontWeight.w700))),
               ],
               if (view == _View.bill || c.isEmpty) Text(c.discountCents > 0 ? 'Total after ${amount(c.discountCents)} off' : 'Total', style: TextStyle(color: inkSoft, fontSize: 15)),
               const SizedBox(width: 8),
@@ -629,7 +629,7 @@ class DiscountRow extends StatelessWidget {
         child: Row(children: [
           Expanded(child: Text('Discount', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: ink))),
           Text(cents == 0 ? '${context.watch<AppState>().config!.currency} or %' : '-${amount(cents)}${pct > 0 ? '  (${numText(pct)}%)' : ''}',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: cents == 0 ? inkTeal : inkRed)),
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: cents == 0 ? inkAccent : inkRed)),
           const SizedBox(width: 4),
           Icon(Icons.chevron_right, size: 20, color: inkSoft),
         ]),
@@ -1008,7 +1008,7 @@ class _TablesScreenState extends State<TablesScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(label, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
               const Spacer(),
-              Text(busy ? app.money(total) : 'Free', style: TextStyle(color: busy ? inkAmber : inkTeal)),
+              Text(busy ? app.money(total) : 'Free', style: TextStyle(color: busy ? inkAmber : inkAccent)),
             ]),
           ),
         ),

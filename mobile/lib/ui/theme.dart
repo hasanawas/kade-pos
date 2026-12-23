@@ -1,12 +1,10 @@
 import 'ui.dart';
 
-import 'common.dart';
-
-/// The app's look, normal or dark: navy and teal, rounded soft cards, no hard outlines.
+/// The app's look in the chosen colours, normal or dark: rounded soft cards, no hard outlines.
 ThemeData kadeTheme() {
   const radius12 = BorderRadius.all(Radius.circular(12));
   const radius14 = BorderRadius.all(Radius.circular(14));
-  final main = appDark ? const Color(0xFF2DD4BF) : brandPrimary;
+  final main = appDark ? Color.lerp(brandSecondary, Colors.white, 0.15)! : brandPrimary;
   final onMain = appDark ? brandDeep : Colors.white;
   final base = ThemeData(
     colorScheme: ColorScheme.fromSeed(
@@ -19,7 +17,7 @@ ThemeData kadeTheme() {
       onSecondary: brandPrimary,
       secondaryContainer: brandSecondary.withValues(alpha: 0.18),
       onSecondaryContainer: ink,
-      tertiary: brandAccent,
+      tertiary: inkBlue,
       surface: cardBg,
       onSurface: ink,
       outlineVariant: hairline,
@@ -29,7 +27,7 @@ ThemeData kadeTheme() {
     visualDensity: VisualDensity.standard,
   );
   return base.copyWith(
-    appBarTheme: const AppBarTheme(
+    appBarTheme: AppBarTheme(
       backgroundColor: brandPrimary,
       foregroundColor: Colors.white,
       surfaceTintColor: Colors.transparent,
@@ -57,7 +55,7 @@ ThemeData kadeTheme() {
     ),
     listTileTheme: ListTileThemeData(iconColor: inkNavy),
     dividerTheme: DividerThemeData(color: hairline, space: 1),
-    floatingActionButtonTheme: const FloatingActionButtonThemeData(
+    floatingActionButtonTheme: FloatingActionButtonThemeData(
       backgroundColor: brandSecondary,
       foregroundColor: brandPrimary,
       elevation: 3,
@@ -85,7 +83,7 @@ ThemeData kadeTheme() {
       labelStyle: base.textTheme.labelLarge!.copyWith(color: ink, fontWeight: FontWeight.w500),
       checkmarkColor: inkNavy,
     ),
-    tabBarTheme: const TabBarThemeData(labelColor: Colors.white, unselectedLabelColor: Colors.white70, indicatorColor: brandSecondary),
+    tabBarTheme: TabBarThemeData(labelColor: Colors.white, unselectedLabelColor: Colors.white70, indicatorColor: brandSecondary),
     inputDecorationTheme: InputDecorationTheme(
       isDense: true,
       filled: true,
@@ -95,7 +93,7 @@ ThemeData kadeTheme() {
       focusedBorder: OutlineInputBorder(borderRadius: radius12, borderSide: BorderSide(color: brandSecondary, width: 2)),
       prefixIconColor: inkSoft,
     ),
-    snackBarTheme: SnackBarThemeData(backgroundColor: appDark ? const Color(0xFF2C4660) : brandPrimary, contentTextStyle: base.textTheme.bodyMedium!.copyWith(color: Colors.white), shape: RoundedRectangleBorder(borderRadius: radius12)),
+    snackBarTheme: SnackBarThemeData(backgroundColor: appDark ? Color.lerp(brandPrimary, Colors.white, 0.14)! : brandPrimary, contentTextStyle: base.textTheme.bodyMedium!.copyWith(color: Colors.white), shape: RoundedRectangleBorder(borderRadius: radius12)),
     dialogTheme: DialogThemeData(backgroundColor: cardBg, surfaceTintColor: Colors.transparent, shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(22)))),
     bottomSheetTheme: BottomSheetThemeData(backgroundColor: cardBg, surfaceTintColor: Colors.transparent),
   );

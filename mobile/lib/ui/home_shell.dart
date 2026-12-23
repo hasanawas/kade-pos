@@ -1,3 +1,4 @@
+import 'look.dart';
 import 'ui.dart';
 import 'package:provider/provider.dart';
 
@@ -196,6 +197,7 @@ class _MoreScreenState extends State<MoreScreen> {
           go(Icons.backup, 'Backup', const BackupSettings(), 'google drive restore save'),
           go(Icons.badge, 'Staff and PIN', const StaffSettings(), 'cashier manager lock password'),
         ],
+        go(Icons.color_lens, 'Colours', const ColoursScreen(), 'theme dark normal light mode color blue green pink'),
         go(Icons.storefront, 'Businesses', BusinessesScreen(manage: app.isOwner), 'switch add another shop'),
         go(Icons.settings, 'Settings', const SettingsScreen(), 'about stock alerts history'),
       ]),

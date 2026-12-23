@@ -206,7 +206,7 @@ class _DesignCard extends StatelessWidget {
                       Text(hint, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, height: 1.2, color: inkSoft)),
                     ]),
                   ),
-                  if (selected) const Icon(Icons.check_circle, color: brandSecondary, size: 22),
+                  if (selected) Icon(Icons.check_circle, color: brandSecondary, size: 22),
                 ]),
               ),
             ]),
@@ -235,7 +235,7 @@ class _InvoiceSketch extends StatelessWidget {
       const SizedBox(width: 8),
       Column(crossAxisAlignment: CrossAxisAlignment.end, children: [title, _bar(44, color: on.withValues(alpha: 0.45))]),
     ]);
-    final headBg = switch (id) { 'modern' => brandSecondary, 'classic' => c, 'side' => c.withValues(alpha: 0.14), _ => null };
+    final headBg = switch (id) { 'modern' => logoTeal, 'classic' => c, 'side' => c.withValues(alpha: 0.14), _ => null };
     final headInk = modern || id == 'classic' ? Colors.white : c;
     Widget cells(Widget Function(double) b) => Row(children: [b(110), const Spacer(), b(22), const SizedBox(width: 16), b(44)]);
     return MediaQuery.withNoTextScaling(
@@ -257,7 +257,7 @@ class _InvoiceSketch extends StatelessWidget {
                   Container(padding: const EdgeInsets.symmetric(vertical: 5), decoration: BoxDecoration(border: Border.symmetric(horizontal: BorderSide(color: c, width: 0.8))), child: Row(children: [title, const Spacer(), _bar(44)])),
                 ],
                 if (side) top,
-                if (id == 'classic' || simple) ...[top, const SizedBox(height: 8), Container(height: simple ? 1 : 4, color: simple ? Colors.black : brandSecondary)],
+                if (id == 'classic' || simple) ...[top, const SizedBox(height: 8), Container(height: simple ? 1 : 4, color: simple ? Colors.black : logoTeal)],
                 const SizedBox(height: 12),
                 Container(
                   padding: side ? const EdgeInsets.all(8) : null,

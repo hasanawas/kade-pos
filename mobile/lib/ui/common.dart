@@ -8,11 +8,8 @@ import '../state/app_state.dart';
 
 
 // Gradients for the dashboard look: deep navy into ocean teal.
-const brandDeep = Color(0xFF0F2438);
-const brandOcean = Color(0xFF1B5E70);
-const brandGradient = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [brandDeep, brandPrimary, brandOcean]);
-const navyCardGradient = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF1A3A5A), brandPrimary]);
-const tealCardGradient = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF1E7D86), Color(0xFF2A9D9B)]);
+LinearGradient get navyCardGradient => LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color.lerp(brandPrimary, Colors.white, 0.06)!, brandPrimary]);
+LinearGradient get tealCardGradient => LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [brandOcean, Color.lerp(brandOcean, brandSecondary, 0.35)!]);
 
 /// The soft shadow under white cards.
 List<BoxShadow> get softShadow => [BoxShadow(color: (appDark ? Colors.black : brandPrimary).withValues(alpha: appDark ? 0.25 : 0.08), blurRadius: 18, offset: const Offset(0, 6))];

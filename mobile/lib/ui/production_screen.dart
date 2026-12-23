@@ -41,7 +41,7 @@ class ProductionScreen extends StatelessWidget {
             ),
             for (final r in runs)
               ListTile(
-                leading: const CircleAvatar(backgroundColor: Color(0x2214B8A6), child: Icon(Icons.precision_manufacturing, color: brandSecondary)),
+                leading: CircleAvatar(backgroundColor: brandSecondary.withValues(alpha: 0.14), child: Icon(Icons.precision_manufacturing, color: brandSecondary)),
                 title: Text('${r.productName} × ${qtyText(r.qty, 'each')}'.trim()),
                 subtitle: Text('${r.number} · ${uiDate('d MMM, h:mm a').format(DateTime.parse(r.createdAt).toLocal())}${r.note.isEmpty ? '' : ' · ${r.note}'}'),
                 trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [

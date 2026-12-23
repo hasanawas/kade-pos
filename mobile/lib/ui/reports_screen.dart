@@ -59,7 +59,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   ],
                   if (app.features.expenses) ...[
                     Kpi('Expenses', app.money(r.expensesCents)),
-                    Kpi('Profit left after expenses', app.money(r.netProfitCents), color: r.netProfitCents < 0 ? tintRed : mint),
+                    Kpi('Profit left after expenses', app.money(r.netProfitCents), color: r.netProfitCents < 0 ? tintRed : goodBg),
                   ],
                 ],
               ),

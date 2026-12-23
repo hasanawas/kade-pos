@@ -21,7 +21,7 @@ Future<void> chooseLanguage(BuildContext context) => showModalBottomSheet<void>(
             ListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
               title: Text(l.label, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
-              trailing: l == appLang ? const Icon(Icons.check_circle, color: brandSecondary) : null,
+              trailing: l == appLang ? Icon(Icons.check_circle, color: brandSecondary) : null,
               onTap: () {
                 Navigator.pop(sheet);
                 _use(context, l);

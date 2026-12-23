@@ -27,9 +27,9 @@ class _RolePainter extends CustomPainter {
       box(8, 22, 64, 44, Colors.white);
       box(14, 40, 28, 18, _glass, 2);
       box(17, 50, 6, 8, _amber, 1.5);
-      box(25, 47, 6, 11, brandSecondary, 1.5);
-      box(33, 52, 6, 6, brandPrimary, 1.5);
-      box(48, 40, 17, 26, brandPrimary, 2);
+      box(25, 47, 6, 11, logoTeal, 1.5);
+      box(33, 52, 6, 6, logoNavy, 1.5);
+      box(48, 40, 17, 26, logoNavy, 2);
       box(60, 53, 2.5, 2.5, _amber, 1.25);
       // The striped awning, with a scalloped edge.
       for (var i = 0; i < 6; i++) {
@@ -41,15 +41,15 @@ class _RolePainter extends CustomPainter {
             ..lineTo(x + 12, 30)
             ..arcToPoint(Offset(x, 30), radius: const Radius.circular(6))
             ..close(),
-          p..color = i.isEven ? brandSecondary : const Color(0xFFF4FBFA),
+          p..color = i.isEven ? logoTeal : const Color(0xFFF4FBFA),
         );
       }
-      box(6, 10, 68, 5, brandPrimary, 2);
+      box(6, 10, 68, 5, logoNavy, 2);
     }
 
     void truck() {
-      box(2, 20, 46, 36, brandPrimary, 3);
-      box(9, 35, 32, 5, brandSecondary, 2);
+      box(2, 20, 46, 36, logoNavy, 3);
+      box(9, 35, 32, 5, logoTeal, 2);
       canvas.drawPath(
         Path()
           ..moveTo(50, 30)
@@ -58,7 +58,7 @@ class _RolePainter extends CustomPainter {
           ..lineTo(74, 56)
           ..lineTo(50, 56)
           ..close(),
-        p..color = brandSecondary,
+        p..color = logoTeal,
       );
       canvas.drawPath(
         Path()

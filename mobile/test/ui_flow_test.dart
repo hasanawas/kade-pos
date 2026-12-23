@@ -1,6 +1,7 @@
 // Drives the real screens end to end on an in-memory database.
 // Run with SCREENSHOTS=1 and --update-goldens to save PNGs of each screen to test/screenshots/.
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -35,6 +36,9 @@ final shots = Platform.environment['SCREENSHOTS'] == '1';
 
 /// DARK=1 runs every page in dark mode, with its own pictures.
 final dark = Platform.environment['DARK'] == '1';
+
+/// THEME=pink runs every page in those colours, with its own pictures.
+final inTheme = Platform.environment['THEME'];
 
 Future<void> loadFonts() async {
   Future<void> load(String family, List<String> paths) async {
@@ -72,7 +76,7 @@ Future<void> tapVisible(WidgetTester t, Finder f, {Finder? within}) async {
 
 Future<void> snap(String name) async {
   if (!shots) return;
-  await expectLater(find.byType(KadePosApp), matchesGoldenFile('screenshots/${dark ? 'dark-' : ''}$name.png'));
+  await expectLater(find.byType(KadePosApp), matchesGoldenFile('screenshots/${inTheme == null ? '' : '$inTheme-'}${dark ? 'dark-' : ''}$name.png'));
 }
 
 Future<AppState> boot(WidgetTester t, BusinessType? type, {bool pin = false, BusinessRole? role}) async {
@@ -86,6 +90,7 @@ Future<AppState> boot(WidgetTester t, BusinessType? type, {bool pin = false, Bus
     app = AppState(await BusinessRegistry.open(factory: databaseFactoryFfi, dir: dir.path));
     await app.load();
     if (dark) appLook = AppLook.dark;
+    if (inTheme != null) appTheme = AppTheme.values.byName(inTheme!);
     if (type != null) {
       await app.createBusiness(
         type: type, name: switch (type) { BusinessType.restaurant => 'Hotel Nuwara', BusinessType.manufacturer => 'Ceylon Snacks', BusinessType.home => 'Sithara Cakes', _ => 'Lanka Mini Mart' }, address: 'Galle Road, Colombo 03',
@@ -1327,9 +1332,12 @@ void main() {
   });
 
   testWidgets('language and look: dark in one tap, remembered, bills stay white', (t) async {
-    addTearDown(() => appLook = AppLook.normal);
+    addTearDown(() {
+      appLook = AppLook.normal;
+      appTheme = AppTheme.teal;
+    });
     final app = await boot(t, BusinessType.retail, role: BusinessRole.shop);
-    if (dark) return;
+    if (dark || inTheme != null) return;
     Brightness now() => Theme.of(t.element(find.text('Your money'))).brightness;
     expect(now(), Brightness.light);
     await t.tap(find.byTooltip('Dark mode'));
@@ -1346,12 +1354,37 @@ void main() {
     await settle(t);
     await tapVisible(t, find.text('Settings'));
     await settle(t);
-    await tapVisible(t, find.text('Dark or normal'));
+    await tapVisible(t, find.text('Colours').last);
     await settle(t);
     await snap('101-look-choices');
-    await t.tap(find.text('Same as my phone'));
+    expect(find.text('Normal or dark'), findsOneWidget);
+    for (final (look, name) in [(AppLook.dark, 'dark'), (AppLook.normal, 'normal')]) {
+      await t.tap(find.text(look.label).last);
+      await settle(t);
+      for (final theme in AppTheme.values) {
+        await tapVisible(t, find.text(theme.label));
+        await settle(t, 6);
+        final c = Theme.of(t.element(find.text('Choose your colours'))).colorScheme;
+        expect(c.secondary, theme.accent);
+        expect(await t.runAsync(() => app.registry.setting('theme')), theme.name);
+        // Writing must be easy to read in every theme.
+        double ratio(Color a, Color b) {
+          final (x, y) = (a.computeLuminance(), b.computeLuminance());
+          return (max(x, y) + 0.05) / (min(x, y) + 0.05);
+        }
+        for (final (what, a, b) in [
+          ('words', ink, cardBg), ('small words', inkSoft, cardBg), ('small words on the page', inkSoft, pageBg), ('headings', inkNavy, pageBg), ('links', inkAccent, cardBg), ('links on the page', inkAccent, pageBg),
+          ('on the wash', inkAccent, tint), ('small words on the wash', inkSoft, tint), ('button', brandPrimary, brandSecondary), ('main button', c.onPrimary, c.primary), ('top of the page', Colors.white, brandOcean),
+          ('good', inkGood, goodBg), ('careful', inkAmber, cardBg), ('bad', inkRed, cardBg), ('faint tab', inkSoft, wellBg),
+        ]) {
+          expect(ratio(a, b), greaterThanOrEqualTo(4.5), reason: '${theme.name} $name: $what');
+        }
+        await snap('102-$name-${theme.name}');
+      }
+    }
+    await tapVisible(t, find.text('Same as my phone'));
     await settle(t);
-    Brightness page() => Theme.of(t.element(find.text('Language'))).brightness;
+    Brightness page() => Theme.of(t.element(find.text('Choose your colours'))).brightness;
     expect(page(), Brightness.light);
     t.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
     addTearDown(t.platformDispatcher.clearPlatformBrightnessTestValue);

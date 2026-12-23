@@ -68,11 +68,19 @@ class AppState extends ChangeNotifier {
     await registry.setSetting('look', l.name);
   }
 
+  /// The app's colours from now on, for every business on this phone.
+  Future<void> setTheme(AppTheme t) async {
+    appTheme = t;
+    notifyListeners();
+    await registry.setSetting('theme', t.name);
+  }
+
   /// Opens the business used last, if there is one.
   Future<void> load() async {
     final lang = await registry.setting('lang');
     appLang = AppLang.values.where((l) => l.name == lang).firstOrNull ?? AppLang.en;
     appLook = AppLook.values.asNameMap()[await registry.setting('look')] ?? AppLook.normal;
+    appTheme = AppTheme.values.asNameMap()[await registry.setting('theme')] ?? AppTheme.teal;
     cloudEmail = await registry.setting('cloud_email');
     cloudSyncedAt = DateTime.tryParse(await registry.setting('cloud_synced_at') ?? '');
     if (cloudEmail != null) unawaited(GoogleAccount.resume());

@@ -97,7 +97,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
       builder: (c) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           for (final o in ['Any date', 'This month', 'Last month', 'Last 3 months', 'This year', 'Pick dates…'])
-            ListTile(title: Text(o), trailing: rangeLabel == o ? const Icon(Icons.check, color: brandSecondary) : null, onTap: () => Navigator.pop(c, o)),
+            ListTile(title: Text(o), trailing: rangeLabel == o ? Icon(Icons.check, color: brandSecondary) : null, onTap: () => Navigator.pop(c, o)),
         ]),
       ),
     );
@@ -315,17 +315,17 @@ Future<void> printOrSharePdf(BuildContext context, AppState app, InvoiceDoc d, {
         if (app.isOwner && (app.config!.phone.isEmpty || app.config!.address.isEmpty || app.logo == null))
           FlatCard(
             margin: const EdgeInsets.fromLTRB(16, 4, 16, 6),
-            color: mint,
-            border: mintEdge,
+            color: tint,
+            border: tintEdge,
             child: ListTile(
-              leading: Icon(Icons.add_business, color: inkTeal),
+              leading: Icon(Icons.add_business, color: inkAccent),
               title: const Text('Want a detailed bill?', style: TextStyle(fontWeight: FontWeight.w700)),
               subtitle: const Text('Add your logo, phone and address first'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.pop(c, 'details'),
             ),
           ),
-        ListTile(leading: const Icon(Icons.share, color: brandSecondary), title: const Text('Send PDF'), subtitle: const Text('WhatsApp, Gmail, Viber, Google Drive or any app'), onTap: () => Navigator.pop(c, 'share')),
+        ListTile(leading: Icon(Icons.share, color: brandSecondary), title: const Text('Send PDF'), subtitle: const Text('WhatsApp, Gmail, Viber, Google Drive or any app'), onTap: () => Navigator.pop(c, 'share')),
         if (linkable)
           ListTile(
             leading: Icon(Icons.sync_alt, color: inkNavy),
@@ -635,12 +635,12 @@ class ProfitBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) => FlatCard(
         margin: margin,
-        color: cents < 0 ? tintRed : mint,
-        border: cents < 0 ? redEdge : mintEdge,
+        color: cents < 0 ? tintRed : goodBg,
+        border: cents < 0 ? redEdge : goodEdge,
         padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
         child: Row(children: [
-          Expanded(child: Text(cents < 0 ? 'You lose' : 'Your profit (only you see this)', style: TextStyle(fontWeight: FontWeight.w700, color: cents < 0 ? inkRed : inkTeal))),
-          Text(context.watch<AppState>().money(cents.abs()), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: cents < 0 ? inkRed : inkTeal)),
+          Expanded(child: Text(cents < 0 ? 'You lose' : 'Your profit (only you see this)', style: TextStyle(fontWeight: FontWeight.w700, color: cents < 0 ? inkRed : inkGood))),
+          Text(context.watch<AppState>().money(cents.abs()), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: cents < 0 ? inkRed : inkGood)),
         ]),
       );
 }

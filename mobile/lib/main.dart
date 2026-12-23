@@ -6,7 +6,6 @@ import 'package:provider/provider.dart';
 
 import 'data/businesses.dart';
 import 'state/app_state.dart';
-import 'ui/common.dart';
 import 'ui/home_shell.dart';
 import 'ui/login_screen.dart';
 import 'ui/look.dart';
@@ -64,7 +63,7 @@ class SplashScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
         body: Container(
-          decoration: const BoxDecoration(gradient: brandGradient),
+          decoration: const BoxDecoration(gradient: logoGradient),
           alignment: Alignment.center,
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             const BrandMark(size: 104),
@@ -74,7 +73,7 @@ class SplashScreen extends StatelessWidget {
             Text(brandCaption, style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 15)),
             const SizedBox(height: 28),
             if (error == null)
-              const SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: brandSecondary))
+              const SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: logoTeal))
             else
               Padding(padding: const EdgeInsets.all(24), child: Text('Could not open your data: $error', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white))),
           ]),

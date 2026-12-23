@@ -205,7 +205,7 @@ class _StarterListState extends State<StarterList> {
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(i.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5)),
                       if (i.local.isNotEmpty) Text(i.local, style: TextStyle(color: inkSoft, fontSize: 13)),
-                      if (p != null) Text('Already added · ${app.money(i.material ? p.costCents : p.priceCents)}', style: TextStyle(color: inkTeal, fontSize: 13)),
+                      if (p != null) Text('Already added · ${app.money(i.material ? p.costCents : p.priceCents)}', style: TextStyle(color: inkAccent, fontSize: 13)),
                     ]),
                   ),
                   Padding(padding: const EdgeInsets.fromLTRB(8, 4, 10, 4), child: Icon(Icons.edit_outlined, size: 20, color: inkSoft, semanticLabel: tr('Change'))),
@@ -267,7 +267,7 @@ class _StarterListState extends State<StarterList> {
                     onTap: () => edit(g),
                     child: Padding(
                       padding: EdgeInsets.all(14),
-                      child: Row(children: [Icon(Icons.add, color: inkTeal), SizedBox(width: 10), Expanded(child: Text('Add your own', style: TextStyle(color: inkTeal, fontWeight: FontWeight.w700, fontSize: 15)))]),
+                      child: Row(children: [Icon(Icons.add, color: inkAccent), SizedBox(width: 10), Expanded(child: Text('Add your own', style: TextStyle(color: inkAccent, fontWeight: FontWeight.w700, fontSize: 15)))]),
                     ),
                   ),
                 ]),
@@ -341,7 +341,7 @@ class _RowSheetState extends State<_RowSheet> {
                 child: Column(children: [
                   ProductThumb(photo.isEmpty ? null : base64Decode(photo), name: name.text, size: 78, icon: Icons.add_a_photo_outlined),
                   const SizedBox(height: 4),
-                  Text('Change', style: TextStyle(color: inkTeal, fontWeight: FontWeight.w600, fontSize: 13)),
+                  Text('Change', style: TextStyle(color: inkAccent, fontWeight: FontWeight.w600, fontSize: 13)),
                 ]),
               ),
               const SizedBox(width: 14),
