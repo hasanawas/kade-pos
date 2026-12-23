@@ -1421,6 +1421,7 @@ Photos|ෆොටෝ|புகைப்படங்கள்
 Drawings|ඇඳපු පින්තූර|வரைபடங்கள்
 For this item|මේ බඩුවට|இந்தப் பொருளுக்கு
 For your business|ඔබේ ව්‍යාපාරයට|உங்கள் வணிகத்திற்கு
+Privacy policy|පෞද්ගලිකත්ව ප්‍රතිපත්තිය|தனியுரிமைக் கொள்கை
 Who took the photos|ෆොටෝ ගත්තේ කවුද|புகைப்படம் எடுத்தவர்கள்
 Thank you to the people who share these photos for everyone to use. We cut each one to a square and made it smaller.|හැමෝටම පාවිච්චි කරන්න මේ ෆොටෝ දුන්න අයට ස්තූතියි. අපි ඒවා හතරැස් කරලා පොඩි කළා.|அனைவரும் பயன்படுத்த இந்தப் புகைப்படங்களைப் பகிர்ந்தவர்களுக்கு நன்றி. அவற்றைச் சதுரமாக வெட்டிச் சிறிதாக்கினோம்.
 Meals and short eats|කෑම සහ ෂෝට් ඊට්ස්|உணவு மற்றும் சிற்றுண்டி

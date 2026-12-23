@@ -1,6 +1,7 @@
 import 'picture_gallery.dart';
 import 'ui.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'common.dart';
 
@@ -10,6 +11,9 @@ const brandPromise = 'Send bills and invoices, track your stock and see who owes
 
 /// Where people get the app. Change this to the Play Store link after launch.
 const appLink = 'https://github.com/hasanawas/kade-pos/releases/latest/download/kade-pos.apk';
+
+/// The privacy policy (mobile/web/privacy.html). Google Play needs this link in the app and on the store page.
+const privacyLink = 'https://hasanawas.github.io/kade-pos/privacy.html';
 
 const shareMessage = 'I run my business with Mudalali. It sends bills and invoices, tracks stock and shows who owes me money. It works without internet.\n\nGet it for Android: $appLink';
 
@@ -140,6 +144,7 @@ class AboutScreen extends StatelessWidget {
           onPressed: () => SharePlus.instance.share(ShareParams(text: shareMessage, subject: 'Mudalali: $brandCaption')),
         ),
         const SizedBox(height: 6),
+        TextButton(onPressed: () => launchUrl(Uri.parse(privacyLink), mode: LaunchMode.externalApplication), child: const Text('Privacy policy')),
         TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const PhotoCredits())), child: const Text('Who took the photos')),
         const SizedBox(height: 6),
         const Text('Mudalali 1.0. Works without internet. Your data stays on this phone unless you back it up.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF5B6B7E))),

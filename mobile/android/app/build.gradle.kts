@@ -29,7 +29,9 @@ android {
     }
 
     defaultConfig {
-        applicationId = "lk.kadepos.kade_pos"
+        // The app's permanent ID on Google Play. It can never change after the first upload, so it
+        // leaves out the brand name. (The namespace above is only the code's own package name.)
+        applicationId = "io.github.hasanawas.pos"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
